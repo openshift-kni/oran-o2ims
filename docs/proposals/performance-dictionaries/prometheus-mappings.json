@@ -25,8 +25,8 @@
   },
   "templateVariables": {
     "scope": "Nonempty, inventory-derived, PromQL-escaped label matchers using the labels required by each entry; exclude all unmatched resources.",
-    "sourceScope": "Verified, PromQL-escaped runtime source-label matchers for the configured platform or user-workload channel. ConfigMap data-key names are not automatically labels. Do not execute a template until channel/series equivalence is resolved.",
-    "counterWindow": "Duration independent of query step, default max(5m, 2 * effective ACM forwarding interval), with at least two forwarded samples."
+    "sourceScope": "Optional suffix after scope: render a verified empty source-matcher list as an empty string; otherwise render a leading comma followed by comma-joined, PromQL-escaped runtime source-label matchers, with no trailing comma. ConfigMap data-key names are not automatically labels. Do not execute a template until channel/series equivalence is resolved.",
+    "counterWindow": "Duration independent of query step, default max(5m, 3 * effective ACM forwarding interval), retaining two samples through one missed forward on a regular cadence. Increase for forwarding delay or jitter; require at least two actual forwarded samples, otherwise report data unavailable."
   },
   "resultHandling": {
     "nonFiniteValues": "omit and report data unavailable",
@@ -413,7 +413,7 @@
       "sourceMetricKinds": {
         "descheduler:nodepressure:cpu:avg1m": "recordingRuleOutput"
       },
-      "promql": "descheduler:nodepressure:cpu:avg1m{${scope},${sourceScope}}",
+      "promql": "descheduler:nodepressure:cpu:avg1m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -503,7 +503,7 @@
       "sourceMetricKinds": {
         "descheduler:nodeutilization:cpu:avg1m": "recordingRuleOutput"
       },
-      "promql": "descheduler:nodeutilization:cpu:avg1m{${scope},${sourceScope}}",
+      "promql": "descheduler:nodeutilization:cpu:avg1m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -804,7 +804,7 @@
       "sourceMetricKinds": {
         "instance:node_filesystem_usage:sum": "recordingRuleOutput"
       },
-      "promql": "instance:node_filesystem_usage:sum{${scope},${sourceScope}}",
+      "promql": "instance:node_filesystem_usage:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster",
         "instance"
@@ -880,7 +880,7 @@
       "sourceMetricKinds": {
         "kube_node_labels": "UNVERIFIED"
       },
-      "promql": "kube_node_labels{${scope},${sourceScope}}",
+      "promql": "kube_node_labels{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster",
         "node"
@@ -956,7 +956,7 @@
       "sourceMetricKinds": {
         "kube_node_role": "UNVERIFIED"
       },
-      "promql": "kube_node_role{${scope},${sourceScope}}",
+      "promql": "kube_node_role{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster",
         "node"
@@ -1032,7 +1032,7 @@
       "sourceMetricKinds": {
         "kubelet_running_container_count": "UNVERIFIED"
       },
-      "promql": "kubelet_running_container_count{${scope},${sourceScope}}",
+      "promql": "kubelet_running_container_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1122,7 +1122,7 @@
       "sourceMetricKinds": {
         "kubelet_runtime_operations": "UNVERIFIED"
       },
-      "promql": "kubelet_runtime_operations{${scope},${sourceScope}}",
+      "promql": "kubelet_runtime_operations{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1212,7 +1212,7 @@
       "sourceMetricKinds": {
         "kubelet_runtime_operations_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "kubelet_runtime_operations_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "kubelet_runtime_operations_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1302,7 +1302,7 @@
       "sourceMetricKinds": {
         "kubelet_volume_stats_available_bytes": "UNVERIFIED"
       },
-      "promql": "kubelet_volume_stats_available_bytes{${scope},${sourceScope}}",
+      "promql": "kubelet_volume_stats_available_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1392,7 +1392,7 @@
       "sourceMetricKinds": {
         "kubelet_volume_stats_capacity_bytes": "UNVERIFIED"
       },
-      "promql": "kubelet_volume_stats_capacity_bytes{${scope},${sourceScope}}",
+      "promql": "kubelet_volume_stats_capacity_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1649,7 +1649,7 @@
       "sourceMetricKinds": {
         "machine_cpu_cores": "UNVERIFIED"
       },
-      "promql": "machine_cpu_cores{${scope},${sourceScope}}",
+      "promql": "machine_cpu_cores{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1739,7 +1739,7 @@
       "sourceMetricKinds": {
         "machine_memory_bytes": "UNVERIFIED"
       },
-      "promql": "machine_memory_bytes{${scope},${sourceScope}}",
+      "promql": "machine_memory_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -1911,9 +1911,12 @@
         "proposedMethod": "GAUGE"
       },
       "counterWindow": {
-        "default": "5m",
+        "default": "max(5m, 3 * effective ACM forwarding interval)",
+        "minimum": "5m",
+        "toleratedMissedForwards": 1,
+        "timingAssumption": "Regular forwarding cadence; increase the window for forwarding delay or jitter. Longer gaps still yield data unavailable.",
         "minimumForwardedSamples": 2,
-        "effectiveWindow": "max(5m, 2 * effective ACM forwarding interval)",
+        "effectiveWindow": "max(5m, 3 * effective ACM forwarding interval)",
         "independentOfQueryStep": true
       }
     },
@@ -2225,7 +2228,7 @@
       "sourceMetricKinds": {
         "node_accelerator_card_info": "UNVERIFIED"
       },
-      "promql": "node_accelerator_card_info{${scope},${sourceScope}}",
+      "promql": "node_accelerator_card_info{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2428,9 +2431,12 @@
         "proposedMethod": "GAUGE"
       },
       "counterWindow": {
-        "default": "5m",
+        "default": "max(5m, 3 * effective ACM forwarding interval)",
+        "minimum": "5m",
+        "toleratedMissedForwards": 1,
+        "timingAssumption": "Regular forwarding cadence; increase the window for forwarding delay or jitter. Longer gaps still yield data unavailable.",
         "minimumForwardedSamples": 2,
-        "effectiveWindow": "max(5m, 2 * effective ACM forwarding interval)",
+        "effectiveWindow": "max(5m, 3 * effective ACM forwarding interval)",
         "independentOfQueryStep": true
       },
       "notes": [
@@ -2468,9 +2474,12 @@
         "proposedMethod": "GAUGE"
       },
       "counterWindow": {
-        "default": "5m",
+        "default": "max(5m, 3 * effective ACM forwarding interval)",
+        "minimum": "5m",
+        "toleratedMissedForwards": 1,
+        "timingAssumption": "Regular forwarding cadence; increase the window for forwarding delay or jitter. Longer gaps still yield data unavailable.",
         "minimumForwardedSamples": 2,
-        "effectiveWindow": "max(5m, 2 * effective ACM forwarding interval)",
+        "effectiveWindow": "max(5m, 3 * effective ACM forwarding interval)",
         "independentOfQueryStep": true
       },
       "notes": [
@@ -2508,9 +2517,12 @@
         "proposedMethod": "GAUGE"
       },
       "counterWindow": {
-        "default": "5m",
+        "default": "max(5m, 3 * effective ACM forwarding interval)",
+        "minimum": "5m",
+        "toleratedMissedForwards": 1,
+        "timingAssumption": "Regular forwarding cadence; increase the window for forwarding delay or jitter. Longer gaps still yield data unavailable.",
         "minimumForwardedSamples": 2,
-        "effectiveWindow": "max(5m, 2 * effective ACM forwarding interval)",
+        "effectiveWindow": "max(5m, 3 * effective ACM forwarding interval)",
         "independentOfQueryStep": true
       },
       "notes": [
@@ -2528,7 +2540,7 @@
       "sourceMetricKinds": {
         "ALERTS": "UNVERIFIED"
       },
-      "promql": "ALERTS{${scope},${sourceScope}}",
+      "promql": "ALERTS{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2602,7 +2614,7 @@
       "sourceMetricKinds": {
         "acm_managed_cluster_labels": "UNVERIFIED"
       },
-      "promql": "acm_managed_cluster_labels{${scope},${sourceScope}}",
+      "promql": "acm_managed_cluster_labels{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2676,7 +2688,7 @@
       "sourceMetricKinds": {
         "acm_rs:cluster:cpu_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs:cluster:cpu_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs:cluster:cpu_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2750,7 +2762,7 @@
       "sourceMetricKinds": {
         "acm_rs:cluster:cpu_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs:cluster:cpu_request{${scope},${sourceScope}}",
+      "promql": "acm_rs:cluster:cpu_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2824,7 +2836,7 @@
       "sourceMetricKinds": {
         "acm_rs:cluster:cpu_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs:cluster:cpu_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs:cluster:cpu_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2898,7 +2910,7 @@
       "sourceMetricKinds": {
         "acm_rs:cluster:memory_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs:cluster:memory_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs:cluster:memory_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -2972,7 +2984,7 @@
       "sourceMetricKinds": {
         "acm_rs:cluster:memory_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs:cluster:memory_request{${scope},${sourceScope}}",
+      "promql": "acm_rs:cluster:memory_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3046,7 +3058,7 @@
       "sourceMetricKinds": {
         "acm_rs:cluster:memory_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs:cluster:memory_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs:cluster:memory_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3120,7 +3132,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:cpu_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:cpu_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:cpu_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3194,7 +3206,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:cpu_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:cpu_request{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:cpu_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3268,7 +3280,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:cpu_request_hard": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:cpu_request_hard{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:cpu_request_hard{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3342,7 +3354,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:cpu_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:cpu_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:cpu_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3416,7 +3428,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:memory_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:memory_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:memory_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3490,7 +3502,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:memory_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:memory_request{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:memory_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3564,7 +3576,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:memory_request_hard": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:memory_request_hard{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:memory_request_hard{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3638,7 +3650,7 @@
       "sourceMetricKinds": {
         "acm_rs:namespace:memory_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs:namespace:memory_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs:namespace:memory_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3712,7 +3724,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:cluster:cpu_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:cluster:cpu_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:cluster:cpu_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3786,7 +3798,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:cluster:cpu_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:cluster:cpu_request{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:cluster:cpu_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3860,7 +3872,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:cluster:cpu_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:cluster:cpu_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:cluster:cpu_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -3934,7 +3946,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:cluster:memory_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:cluster:memory_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:cluster:memory_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4008,7 +4020,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:cluster:memory_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:cluster:memory_request{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:cluster:memory_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4082,7 +4094,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:cluster:memory_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:cluster:memory_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:cluster:memory_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4156,7 +4168,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:namespace:cpu_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:namespace:cpu_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:namespace:cpu_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4230,7 +4242,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:namespace:cpu_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:namespace:cpu_request{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:namespace:cpu_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4304,7 +4316,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:namespace:cpu_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:namespace:cpu_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:namespace:cpu_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4378,7 +4390,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:namespace:memory_recommendation": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:namespace:memory_recommendation{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:namespace:memory_recommendation{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4452,7 +4464,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:namespace:memory_request": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:namespace:memory_request{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:namespace:memory_request{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4526,7 +4538,7 @@
       "sourceMetricKinds": {
         "acm_rs_vm:namespace:memory_usage": "recordingRuleOutput"
       },
-      "promql": "acm_rs_vm:namespace:memory_usage{${scope},${sourceScope}}",
+      "promql": "acm_rs_vm:namespace:memory_usage{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4600,7 +4612,7 @@
       "sourceMetricKinds": {
         "active_streams_lease:grpc_server_handled_total:sum": "recordingRuleOutput"
       },
-      "promql": "active_streams_lease:grpc_server_handled_total:sum{${scope},${sourceScope}}",
+      "promql": "active_streams_lease:grpc_server_handled_total:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4674,7 +4686,7 @@
       "sourceMetricKinds": {
         "active_streams_watch:grpc_server_handled_total:sum": "recordingRuleOutput"
       },
-      "promql": "active_streams_watch:grpc_server_handled_total:sum{${scope},${sourceScope}}",
+      "promql": "active_streams_watch:grpc_server_handled_total:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4748,7 +4760,7 @@
       "sourceMetricKinds": {
         "apiserver_request_duration_seconds:histogram_quantile_99": "recordingRuleOutput"
       },
-      "promql": "apiserver_request_duration_seconds:histogram_quantile_99{${scope},${sourceScope}}",
+      "promql": "apiserver_request_duration_seconds:histogram_quantile_99{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4822,7 +4834,7 @@
       "sourceMetricKinds": {
         "apiserver_request_duration_seconds:histogram_quantile_99:instance": "recordingRuleOutput"
       },
-      "promql": "apiserver_request_duration_seconds:histogram_quantile_99:instance{${scope},${sourceScope}}",
+      "promql": "apiserver_request_duration_seconds:histogram_quantile_99:instance{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4896,7 +4908,7 @@
       "sourceMetricKinds": {
         "authenticated_user_requests": "UNVERIFIED"
       },
-      "promql": "authenticated_user_requests{${scope},${sourceScope}}",
+      "promql": "authenticated_user_requests{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -4970,7 +4982,7 @@
       "sourceMetricKinds": {
         "authentication_attempts": "UNVERIFIED"
       },
-      "promql": "authentication_attempts{${scope},${sourceScope}}",
+      "promql": "authentication_attempts{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5044,7 +5056,7 @@
       "sourceMetricKinds": {
         "cluster:policy_governance_info:propagated_count": "recordingRuleOutput"
       },
-      "promql": "cluster:policy_governance_info:propagated_count{${scope},${sourceScope}}",
+      "promql": "cluster:policy_governance_info:propagated_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5118,7 +5130,7 @@
       "sourceMetricKinds": {
         "cluster:policy_governance_info:propagated_noncompliant_count": "recordingRuleOutput"
       },
-      "promql": "cluster:policy_governance_info:propagated_noncompliant_count{${scope},${sourceScope}}",
+      "promql": "cluster:policy_governance_info:propagated_noncompliant_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5192,7 +5204,7 @@
       "sourceMetricKinds": {
         "cluster:usage:resources:sum": "recordingRuleOutput"
       },
-      "promql": "cluster:usage:resources:sum{${scope},${sourceScope}}",
+      "promql": "cluster:usage:resources:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5596,7 +5608,7 @@
       "sourceMetricKinds": {
         "cluster_health_components_map": "UNVERIFIED"
       },
-      "promql": "cluster_health_components_map{${scope},${sourceScope}}",
+      "promql": "cluster_health_components_map{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5670,7 +5682,7 @@
       "sourceMetricKinds": {
         "cluster_infrastructure_provider": "UNVERIFIED"
       },
-      "promql": "cluster_infrastructure_provider{${scope},${sourceScope}}",
+      "promql": "cluster_infrastructure_provider{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5744,7 +5756,7 @@
       "sourceMetricKinds": {
         "cluster_operator_conditions": "UNVERIFIED"
       },
-      "promql": "cluster_operator_conditions{${scope},${sourceScope}}",
+      "promql": "cluster_operator_conditions{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5818,7 +5830,7 @@
       "sourceMetricKinds": {
         "cluster_operator_up": "UNVERIFIED"
       },
-      "promql": "cluster_operator_up{${scope},${sourceScope}}",
+      "promql": "cluster_operator_up{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5892,7 +5904,7 @@
       "sourceMetricKinds": {
         "cluster_policy_governance_info": "UNVERIFIED"
       },
-      "promql": "cluster_policy_governance_info{${scope},${sourceScope}}",
+      "promql": "cluster_policy_governance_info{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -5966,7 +5978,7 @@
       "sourceMetricKinds": {
         "cluster_version": "UNVERIFIED"
       },
-      "promql": "cluster_version{${scope},${sourceScope}}",
+      "promql": "cluster_version{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6040,7 +6052,7 @@
       "sourceMetricKinds": {
         "cluster_version_payload": "UNVERIFIED"
       },
-      "promql": "cluster_version_payload{${scope},${sourceScope}}",
+      "promql": "cluster_version_payload{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6114,7 +6126,7 @@
       "sourceMetricKinds": {
         "cnv:vmi_status_running:count": "recordingRuleOutput"
       },
-      "promql": "cnv:vmi_status_running:count{${scope},${sourceScope}}",
+      "promql": "cnv:vmi_status_running:count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6188,7 +6200,7 @@
       "sourceMetricKinds": {
         "console_url": "UNVERIFIED"
       },
-      "promql": "console_url{${scope},${sourceScope}}",
+      "promql": "console_url{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6262,7 +6274,7 @@
       "sourceMetricKinds": {
         "container_cpu_cfs_periods_total": "UNVERIFIED"
       },
-      "promql": "container_cpu_cfs_periods_total{${scope},${sourceScope}}",
+      "promql": "container_cpu_cfs_periods_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6356,7 +6368,7 @@
       "sourceMetricKinds": {
         "container_cpu_cfs_throttled_periods_total": "UNVERIFIED"
       },
-      "promql": "container_cpu_cfs_throttled_periods_total{${scope},${sourceScope}}",
+      "promql": "container_cpu_cfs_throttled_periods_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6450,7 +6462,7 @@
       "sourceMetricKinds": {
         "container_memory_cache": "UNVERIFIED"
       },
-      "promql": "container_memory_cache{${scope},${sourceScope},container!=\"\"}",
+      "promql": "container_memory_cache{${scope}${sourceScope},container!=\"\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6545,7 +6557,7 @@
       "sourceMetricKinds": {
         "container_memory_rss": "UNVERIFIED"
       },
-      "promql": "(container_memory_rss{${scope},${sourceScope},container!=\"\"}) or (container_memory_rss{${scope},${sourceScope},id=\"/system.slice\"})",
+      "promql": "(container_memory_rss{${scope}${sourceScope},container!=\"\"}) or (container_memory_rss{${scope}${sourceScope},id=\"/system.slice\"})",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6640,7 +6652,7 @@
       "sourceMetricKinds": {
         "container_memory_rss:sum": "recordingRuleOutput"
       },
-      "promql": "container_memory_rss:sum{${scope},${sourceScope}}",
+      "promql": "container_memory_rss:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6714,7 +6726,7 @@
       "sourceMetricKinds": {
         "container_memory_swap": "UNVERIFIED"
       },
-      "promql": "container_memory_swap{${scope},${sourceScope},container!=\"\"}",
+      "promql": "container_memory_swap{${scope}${sourceScope},container!=\"\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6809,7 +6821,7 @@
       "sourceMetricKinds": {
         "container_memory_working_set_bytes": "UNVERIFIED"
       },
-      "promql": "container_memory_working_set_bytes{${scope},${sourceScope},container!=\"\"}",
+      "promql": "container_memory_working_set_bytes{${scope}${sourceScope},container!=\"\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6904,7 +6916,7 @@
       "sourceMetricKinds": {
         "container_spec_cpu_quota": "UNVERIFIED"
       },
-      "promql": "container_spec_cpu_quota{${scope},${sourceScope}}",
+      "promql": "container_spec_cpu_quota{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -6978,7 +6990,7 @@
       "sourceMetricKinds": {
         "coredns_dns_request_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "coredns_dns_request_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "coredns_dns_request_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7052,7 +7064,7 @@
       "sourceMetricKinds": {
         "coredns_dns_requests_total": "UNVERIFIED"
       },
-      "promql": "coredns_dns_requests_total{${scope},${sourceScope}}",
+      "promql": "coredns_dns_requests_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7126,7 +7138,7 @@
       "sourceMetricKinds": {
         "coredns_forward_responses_total": "UNVERIFIED"
       },
-      "promql": "coredns_forward_responses_total{${scope},${sourceScope}}",
+      "promql": "coredns_forward_responses_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7200,7 +7212,7 @@
       "sourceMetricKinds": {
         "csv_abnormal": "UNVERIFIED"
       },
-      "promql": "csv_abnormal{${scope},${sourceScope}}",
+      "promql": "csv_abnormal{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7274,7 +7286,7 @@
       "sourceMetricKinds": {
         "csv_succeeded": "UNVERIFIED"
       },
-      "promql": "csv_succeeded{${scope},${sourceScope}}",
+      "promql": "csv_succeeded{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7348,7 +7360,7 @@
       "sourceMetricKinds": {
         "descheduler:averageworkersutilization:cpu:avg1m": "recordingRuleOutput"
       },
-      "promql": "descheduler:averageworkersutilization:cpu:avg1m{${scope},${sourceScope}}",
+      "promql": "descheduler:averageworkersutilization:cpu:avg1m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7422,7 +7434,7 @@
       "sourceMetricKinds": {
         "etcd_debugging_mvcc_db_total_size_in_bytes": "UNVERIFIED"
       },
-      "promql": "etcd_debugging_mvcc_db_total_size_in_bytes{${scope},${sourceScope}}",
+      "promql": "etcd_debugging_mvcc_db_total_size_in_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7496,7 +7508,7 @@
       "sourceMetricKinds": {
         "etcd_debugging_snap_save_total_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "etcd_debugging_snap_save_total_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "etcd_debugging_snap_save_total_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7570,7 +7582,7 @@
       "sourceMetricKinds": {
         "etcd_disk_backend_commit_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "etcd_disk_backend_commit_duration_seconds_bucket{${scope},${sourceScope}}",
+      "promql": "etcd_disk_backend_commit_duration_seconds_bucket{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7644,7 +7656,7 @@
       "sourceMetricKinds": {
         "etcd_disk_backend_commit_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "etcd_disk_backend_commit_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "etcd_disk_backend_commit_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7718,7 +7730,7 @@
       "sourceMetricKinds": {
         "etcd_disk_wal_fsync_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "etcd_disk_wal_fsync_duration_seconds_bucket{${scope},${sourceScope}}",
+      "promql": "etcd_disk_wal_fsync_duration_seconds_bucket{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7792,7 +7804,7 @@
       "sourceMetricKinds": {
         "etcd_disk_wal_fsync_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "etcd_disk_wal_fsync_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "etcd_disk_wal_fsync_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7866,7 +7878,7 @@
       "sourceMetricKinds": {
         "etcd_network_client_grpc_received_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_client_grpc_received_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_client_grpc_received_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -7940,7 +7952,7 @@
       "sourceMetricKinds": {
         "etcd_network_client_grpc_sent_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_client_grpc_sent_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_client_grpc_sent_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8014,7 +8026,7 @@
       "sourceMetricKinds": {
         "etcd_network_peer_received_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_peer_received_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_peer_received_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8088,7 +8100,7 @@
       "sourceMetricKinds": {
         "etcd_network_peer_sent_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_peer_sent_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_peer_sent_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8162,7 +8174,7 @@
       "sourceMetricKinds": {
         "etcd_object_counts": "UNVERIFIED"
       },
-      "promql": "etcd_object_counts{${scope},${sourceScope}}",
+      "promql": "etcd_object_counts{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8236,7 +8248,7 @@
       "sourceMetricKinds": {
         "etcd_server_client_requests_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_client_requests_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_client_requests_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8310,7 +8322,7 @@
       "sourceMetricKinds": {
         "etcd_server_has_leader": "UNVERIFIED"
       },
-      "promql": "etcd_server_has_leader{${scope},${sourceScope}}",
+      "promql": "etcd_server_has_leader{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8384,7 +8396,7 @@
       "sourceMetricKinds": {
         "etcd_server_health_failures": "UNVERIFIED"
       },
-      "promql": "etcd_server_health_failures{${scope},${sourceScope}}",
+      "promql": "etcd_server_health_failures{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8458,7 +8470,7 @@
       "sourceMetricKinds": {
         "etcd_server_leader_changes_seen_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_leader_changes_seen_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_leader_changes_seen_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8532,7 +8544,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_applied_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_applied_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_applied_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8606,7 +8618,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_committed_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_committed_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_committed_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8680,7 +8692,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_failed_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_failed_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_failed_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8754,7 +8766,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_pending": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_pending{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_pending{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8828,7 +8840,7 @@
       "sourceMetricKinds": {
         "etcd_server_quota_backend_bytes": "UNVERIFIED"
       },
-      "promql": "etcd_server_quota_backend_bytes{${scope},${sourceScope}}",
+      "promql": "etcd_server_quota_backend_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8902,7 +8914,7 @@
       "sourceMetricKinds": {
         "go_goroutines": "UNVERIFIED"
       },
-      "promql": "go_goroutines{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "go_goroutines{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -8976,7 +8988,7 @@
       "sourceMetricKinds": {
         "grpc_server_started_total": "UNVERIFIED"
       },
-      "promql": "grpc_server_started_total{${scope},${sourceScope}}",
+      "promql": "grpc_server_started_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9050,7 +9062,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_connection_errors_total": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_connection_errors_total{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_connection_errors_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9124,7 +9136,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_connections_total": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_connections_total{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_connections_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9198,7 +9210,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_current_queue": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_current_queue{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_current_queue{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9272,7 +9284,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_http_average_response_latency_milliseconds": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_http_average_response_latency_milliseconds{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_http_average_response_latency_milliseconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9346,7 +9358,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_max_sessions": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_max_sessions{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_max_sessions{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9420,7 +9432,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_response_errors_total": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_response_errors_total{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_response_errors_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9494,7 +9506,7 @@
       "sourceMetricKinds": {
         "haproxy_backend_up": "UNVERIFIED"
       },
-      "promql": "haproxy_backend_up{${scope},${sourceScope}}",
+      "promql": "haproxy_backend_up{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9568,7 +9580,7 @@
       "sourceMetricKinds": {
         "http_requests_total": "UNVERIFIED"
       },
-      "promql": "http_requests_total{${scope},${sourceScope}}",
+      "promql": "http_requests_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9642,7 +9654,7 @@
       "sourceMetricKinds": {
         "kube_daemonset_status_desired_number_scheduled": "UNVERIFIED"
       },
-      "promql": "kube_daemonset_status_desired_number_scheduled{${scope},${sourceScope}}",
+      "promql": "kube_daemonset_status_desired_number_scheduled{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9716,7 +9728,7 @@
       "sourceMetricKinds": {
         "kube_daemonset_status_number_unavailable": "UNVERIFIED"
       },
-      "promql": "kube_daemonset_status_number_unavailable{${scope},${sourceScope}}",
+      "promql": "kube_daemonset_status_number_unavailable{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9790,7 +9802,7 @@
       "sourceMetricKinds": {
         "kube_persistentvolume_status_phase": "UNVERIFIED"
       },
-      "promql": "kube_persistentvolume_status_phase{${scope},${sourceScope}}",
+      "promql": "kube_persistentvolume_status_phase{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9864,7 +9876,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_limits": "UNVERIFIED"
       },
-      "promql": "kube_pod_container_resource_limits{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_limits{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -9976,7 +9988,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_limits:sum": "recordingRuleOutput"
       },
-      "promql": "kube_pod_container_resource_limits:sum{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_limits:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10050,7 +10062,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_limits_cpu_cores": "UNVERIFIED"
       },
-      "promql": "kube_pod_container_resource_limits_cpu_cores{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_limits_cpu_cores{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10124,7 +10136,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_limits_memory_bytes": "UNVERIFIED"
       },
-      "promql": "kube_pod_container_resource_limits_memory_bytes{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_limits_memory_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10198,7 +10210,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_requests": "UNVERIFIED"
       },
-      "promql": "kube_pod_container_resource_requests{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_requests{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10310,7 +10322,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_requests:sum": "recordingRuleOutput"
       },
-      "promql": "kube_pod_container_resource_requests:sum{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_requests:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10384,7 +10396,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_requests_cpu_cores": "UNVERIFIED"
       },
-      "promql": "kube_pod_container_resource_requests_cpu_cores{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_requests_cpu_cores{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10458,7 +10470,7 @@
       "sourceMetricKinds": {
         "kube_pod_container_resource_requests_memory_bytes": "UNVERIFIED"
       },
-      "promql": "kube_pod_container_resource_requests_memory_bytes{${scope},${sourceScope}}",
+      "promql": "kube_pod_container_resource_requests_memory_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10532,7 +10544,7 @@
       "sourceMetricKinds": {
         "kube_pod_info": "UNVERIFIED"
       },
-      "promql": "kube_pod_info{${scope},${sourceScope}}",
+      "promql": "kube_pod_info{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10606,7 +10618,7 @@
       "sourceMetricKinds": {
         "kube_pod_labels": "UNVERIFIED"
       },
-      "promql": "kube_pod_labels{${scope},${sourceScope},label_vm_kubevirt_io_name!=\"\"}",
+      "promql": "kube_pod_labels{${scope}${sourceScope},label_vm_kubevirt_io_name!=\"\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10680,7 +10692,7 @@
       "sourceMetricKinds": {
         "kube_pod_owner": "UNVERIFIED"
       },
-      "promql": "kube_pod_owner{${scope},${sourceScope}}",
+      "promql": "kube_pod_owner{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10754,7 +10766,7 @@
       "sourceMetricKinds": {
         "kube_pod_resource_request": "UNVERIFIED"
       },
-      "promql": "kube_pod_resource_request{${scope},${sourceScope},resource=\"memory\"}",
+      "promql": "kube_pod_resource_request{${scope}${sourceScope},resource=\"memory\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10828,7 +10840,7 @@
       "sourceMetricKinds": {
         "kube_resourcequota": "UNVERIFIED"
       },
-      "promql": "kube_resourcequota{${scope},${sourceScope}}",
+      "promql": "kube_resourcequota{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10902,7 +10914,7 @@
       "sourceMetricKinds": {
         "kubevirt_hco_system_health_status": "UNVERIFIED"
       },
-      "promql": "kubevirt_hco_system_health_status{${scope},${sourceScope}}",
+      "promql": "kubevirt_hco_system_health_status{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -10976,7 +10988,7 @@
       "sourceMetricKinds": {
         "kubevirt_hyperconverged_operator_health_status": "UNVERIFIED"
       },
-      "promql": "kubevirt_hyperconverged_operator_health_status{${scope},${sourceScope}}",
+      "promql": "kubevirt_hyperconverged_operator_health_status{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11050,7 +11062,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_cpu_usage_seconds_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_cpu_usage_seconds_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_cpu_usage_seconds_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11124,7 +11136,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_create_date_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_create_date_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_create_date_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11198,7 +11210,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_disk_allocated_size_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_disk_allocated_size_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_disk_allocated_size_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11272,7 +11284,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_error_status_last_transition_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_error_status_last_transition_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_error_status_last_transition_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11346,7 +11358,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_info": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_info{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_info{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11420,7 +11432,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_migrating_status_last_transition_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_migrating_status_last_transition_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_migrating_status_last_transition_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11494,7 +11506,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_non_running_status_last_transition_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_non_running_status_last_transition_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_non_running_status_last_transition_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11568,7 +11580,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_resource_requests": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_resource_requests{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_resource_requests{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11642,7 +11654,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_running_status_last_transition_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_running_status_last_transition_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_running_status_last_transition_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11716,7 +11728,7 @@
       "sourceMetricKinds": {
         "kubevirt_vm_starting_status_last_transition_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vm_starting_status_last_transition_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vm_starting_status_last_transition_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11790,7 +11802,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_cpu_usage_seconds_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_cpu_usage_seconds_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_cpu_usage_seconds_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11864,7 +11876,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_filesystem_capacity_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_filesystem_capacity_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_filesystem_capacity_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -11938,7 +11950,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_filesystem_used_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_filesystem_used_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_filesystem_used_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12012,7 +12024,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_info": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_info{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_info{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12086,7 +12098,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_launcher_memory_overhead_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_launcher_memory_overhead_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_launcher_memory_overhead_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12160,7 +12172,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_memory_available_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_memory_available_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_memory_available_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12234,7 +12246,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_memory_cached_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_memory_cached_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_memory_cached_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12308,7 +12320,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_memory_swap_in_traffic_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_memory_swap_in_traffic_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_memory_swap_in_traffic_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12382,7 +12394,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_memory_swap_out_traffic_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_memory_swap_out_traffic_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_memory_swap_out_traffic_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12456,7 +12468,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_memory_unused_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_memory_unused_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_memory_unused_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12530,7 +12542,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_memory_used_bytes": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_memory_used_bytes{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_memory_used_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12604,7 +12616,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_migration_end_time_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_migration_end_time_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_migration_end_time_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12678,7 +12690,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_migration_succeeded": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_migration_succeeded{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_migration_succeeded{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12752,7 +12764,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_network_receive_bytes_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_network_receive_bytes_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_network_receive_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12826,7 +12838,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_network_receive_packets_dropped_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_network_receive_packets_dropped_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_network_receive_packets_dropped_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12900,7 +12912,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_network_receive_packets_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_network_receive_packets_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_network_receive_packets_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -12974,7 +12986,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_network_transmit_bytes_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_network_transmit_bytes_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_network_transmit_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13048,7 +13060,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_network_transmit_packets_dropped_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_network_transmit_packets_dropped_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_network_transmit_packets_dropped_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13122,7 +13134,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_network_transmit_packets_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_network_transmit_packets_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_network_transmit_packets_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13196,7 +13208,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_phase_count": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_phase_count{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_phase_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13270,7 +13282,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_status_addresses": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_status_addresses{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_status_addresses{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13344,7 +13356,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_storage_iops_read_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_storage_iops_read_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_storage_iops_read_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13418,7 +13430,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_storage_iops_write_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_storage_iops_write_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_storage_iops_write_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13492,7 +13504,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_storage_read_traffic_bytes_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_storage_read_traffic_bytes_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_storage_read_traffic_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13566,7 +13578,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_storage_write_traffic_bytes_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_storage_write_traffic_bytes_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_storage_write_traffic_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13640,7 +13652,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_vcpu_delay_seconds_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_vcpu_delay_seconds_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_vcpu_delay_seconds_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13714,7 +13726,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmi_vcpu_wait_seconds_total": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmi_vcpu_wait_seconds_total{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmi_vcpu_wait_seconds_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13788,7 +13800,7 @@
       "sourceMetricKinds": {
         "kubevirt_vmsnapshot_succeeded_timestamp_seconds": "UNVERIFIED"
       },
-      "promql": "kubevirt_vmsnapshot_succeeded_timestamp_seconds{${scope},${sourceScope}}",
+      "promql": "kubevirt_vmsnapshot_succeeded_timestamp_seconds{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13862,7 +13874,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_available_hosted_clusters_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_available_hosted_clusters_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_available_hosted_clusters_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -13936,7 +13948,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_available_hosted_control_planes_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_available_hosted_control_planes_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_available_hosted_control_planes_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14010,7 +14022,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_average_qps_based_hcp_capacity_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_average_qps_based_hcp_capacity_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_average_qps_based_hcp_capacity_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14084,7 +14096,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_deleted_hosted_clusters_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_deleted_hosted_clusters_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_deleted_hosted_clusters_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14158,7 +14170,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_high_qps_based_hcp_capacity_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_high_qps_based_hcp_capacity_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_high_qps_based_hcp_capacity_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14232,7 +14244,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_hosted_control_planes_status_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_hosted_control_planes_status_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_hosted_control_planes_status_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14306,7 +14318,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_hypershift_operator_degraded_bool": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_hypershift_operator_degraded_bool{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_hypershift_operator_degraded_bool{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14380,7 +14392,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_low_qps_based_hcp_capacity_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_low_qps_based_hcp_capacity_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_low_qps_based_hcp_capacity_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14454,7 +14466,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_medium_qps_based_hcp_capacity_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_medium_qps_based_hcp_capacity_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_medium_qps_based_hcp_capacity_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14528,7 +14540,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_qps_based_hcp_capacity_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_qps_based_hcp_capacity_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_qps_based_hcp_capacity_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14602,7 +14614,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_qps_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_qps_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_qps_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14676,7 +14688,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_request_based_hcp_capacity_current_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_request_based_hcp_capacity_current_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_request_based_hcp_capacity_current_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14750,7 +14762,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_request_based_hcp_capacity_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_request_based_hcp_capacity_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_request_based_hcp_capacity_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14824,7 +14836,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_total_hosted_control_planes_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_total_hosted_control_planes_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_total_hosted_control_planes_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14898,7 +14910,7 @@
       "sourceMetricKinds": {
         "mce_hs_addon_worker_node_resource_capacities_gauge": "UNVERIFIED"
       },
-      "promql": "mce_hs_addon_worker_node_resource_capacities_gauge{${scope},${sourceScope}}",
+      "promql": "mce_hs_addon_worker_node_resource_capacities_gauge{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -14972,7 +14984,7 @@
       "sourceMetricKinds": {
         "namespace:container_memory_usage_bytes:sum": "recordingRuleOutput"
       },
-      "promql": "namespace:container_memory_usage_bytes:sum{${scope},${sourceScope}}",
+      "promql": "namespace:container_memory_usage_bytes:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15046,7 +15058,7 @@
       "sourceMetricKinds": {
         "namespace_cpu:kube_pod_container_resource_requests:sum": "recordingRuleOutput"
       },
-      "promql": "namespace_cpu:kube_pod_container_resource_requests:sum{${scope},${sourceScope}}",
+      "promql": "namespace_cpu:kube_pod_container_resource_requests:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15120,7 +15132,7 @@
       "sourceMetricKinds": {
         "namespace_memory:kube_pod_container_resource_requests:sum": "recordingRuleOutput"
       },
-      "promql": "namespace_memory:kube_pod_container_resource_requests:sum{${scope},${sourceScope}}",
+      "promql": "namespace_memory:kube_pod_container_resource_requests:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15194,7 +15206,7 @@
       "sourceMetricKinds": {
         "namespace_workload_pod:kube_pod_owner:relabel": "recordingRuleOutput"
       },
-      "promql": "namespace_workload_pod:kube_pod_owner:relabel{${scope},${sourceScope}}",
+      "promql": "namespace_workload_pod:kube_pod_owner:relabel{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15306,7 +15318,7 @@
       "sourceMetricKinds": {
         "namespace_workload_pod:kube_pod_owner:relabel:avg": "recordingRuleOutput"
       },
-      "promql": "namespace_workload_pod:kube_pod_owner:relabel:avg{${scope},${sourceScope}}",
+      "promql": "namespace_workload_pod:kube_pod_owner:relabel:avg{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15380,7 +15392,7 @@
       "sourceMetricKinds": {
         "node_namespace_pod_container:container_cpu_usage_seconds_total:sum": "recordingRuleOutput"
       },
-      "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum{${scope},${sourceScope}}",
+      "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15444,23 +15456,23 @@
       "attributionRationale": "Infrastructure and workload telemetry is associated with the cluster that owns the observed series; it does not require a separate workload ResourceType or imply a cluster-total value."
     },
     {
-      "performanceMeasureDefinitionId": "c829411f-8ef7-580e-b990-6247cb1d5bb9",
-      "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+      "performanceMeasureDefinitionId": "93898e14-f72d-5e3f-8292-3ebd7cbf9bb1",
+      "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
       "measureObjectClass": "NodeCluster",
       "sourceChannel": "metrics_list.yaml",
       "sourceMetrics": [
-        "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m"
+        "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate"
       ],
       "sourceMetricKinds": {
-        "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m": "recordingRuleOutput"
+        "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate": "recordingRuleOutput"
       },
-      "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope},${sourceScope}}",
+      "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
       "measurementDimensionLabels": [],
       "scopeResolution": "Resolve the observed cluster label to NodeCluster.Name. This assigns the origin/owning cluster; retain VM, pod, service, namespace and hosted-control-plane labels as dimensions.",
-      "availability": "CONDITIONAL_ON_ACM_COLLECTION_POLICY",
+      "availability": "REQUIRES_VERIFIED_SOURCE_CALCULATION",
       "semanticsEvidence": "MAPPING_POLICY_NOT_LIVE_METADATA",
       "validationRequired": [
         "liveSeriesIdentity",
@@ -15469,7 +15481,8 @@
         "standardsCollectionMethod",
         "producerUnit",
         "sourceChannelDisambiguation",
-        "dimensionRepresentation"
+        "dimensionRepresentation",
+        "sourceRecordingRuleProvenance"
       ],
       "collectionMethodReview": {
         "status": "UNSPECIFIED",
@@ -15477,7 +15490,8 @@
         "queryBehavior": "READ_FORWARDED_VALUE_WITHOUT_ADDITIONAL_TRANSFORM"
       },
       "notes": [
-        "Resource-class attribution is independent of metric type, unit and O-RAN collection method."
+        "Resource-class attribution is independent of metric type, unit and O-RAN collection method.",
+        "The captured ACM rename can obscure whether a value was calculated with irate() or rate(...[5m]); resolve the source calculation and forwarding provenance before evaluation. Never substitute the other calculation as a fallback."
       ],
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
@@ -15535,7 +15549,130 @@
           "condition": "(1 - avg(rate(node_cpu_seconds_total{mode=\\\"idle\\\"}[5m]))) * 100 > 70",
           "for": "2m"
         }
-      ]
+      ],
+      "recordingRuleRequirement": {
+        "calculation": "irate",
+        "sampleBasis": "LAST_TWO_SOURCE_SAMPLES",
+        "verificationStatus": "REQUIRED_BEFORE_EVALUATION_OR_PUBLICATION",
+        "observedMetricNameProvesCalculation": false,
+        "forbiddenSubstitute": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+        "capturedRename": {
+          "sourceMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+          "targetMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+          "semanticAlias": false
+        },
+        "onUnverified": "Do not evaluate or publish this measurement; report data unavailable until source-rule and forwarding provenance establish the required calculation."
+      }
+    },
+    {
+      "performanceMeasureDefinitionId": "c829411f-8ef7-580e-b990-6247cb1d5bb9",
+      "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+      "measureObjectClass": "NodeCluster",
+      "sourceChannel": "metrics_list.yaml",
+      "sourceMetrics": [
+        "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m"
+      ],
+      "sourceMetricKinds": {
+        "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m": "recordingRuleOutput"
+      },
+      "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}",
+      "resourceIdentityLabels": [
+        "cluster"
+      ],
+      "measurementDimensionLabels": [],
+      "scopeResolution": "Resolve the observed cluster label to NodeCluster.Name. This assigns the origin/owning cluster; retain VM, pod, service, namespace and hosted-control-plane labels as dimensions.",
+      "availability": "REQUIRES_VERIFIED_SOURCE_CALCULATION",
+      "semanticsEvidence": "MAPPING_POLICY_NOT_LIVE_METADATA",
+      "validationRequired": [
+        "liveSeriesIdentity",
+        "liveMetricSemantics",
+        "seriesUniqueness",
+        "standardsCollectionMethod",
+        "producerUnit",
+        "sourceChannelDisambiguation",
+        "dimensionRepresentation",
+        "sourceRecordingRuleProvenance"
+      ],
+      "collectionMethodReview": {
+        "status": "UNSPECIFIED",
+        "reason": "Resource attribution is assigned. The O-RAN collection method is a separate measurement-contract decision and is not inferred from a Prometheus type or metric name.",
+        "queryBehavior": "READ_FORWARDED_VALUE_WITHOUT_ADDITIONAL_TRANSFORM"
+      },
+      "notes": [
+        "Resource-class attribution is independent of metric type, unit and O-RAN collection method.",
+        "The captured ACM rename can obscure whether a value was calculated with irate() or rate(...[5m]); resolve the source calculation and forwarding provenance before evaluation. Never substitute the other calculation as a fallback."
+      ],
+      "measurementRole": "SOURCE_MEASUREMENT",
+      "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
+      "measurementDimensionPolicy": {
+        "mode": "PRESERVE_ALL_REMAINING_LABELS",
+        "excludeLabels": [
+          "__name__",
+          "cluster"
+        ],
+        "examples": [
+          "namespace",
+          "pod",
+          "container",
+          "name",
+          "vm",
+          "vmi",
+          "service",
+          "instance",
+          "device",
+          "resource",
+          "unit",
+          "le",
+          "quantile",
+          "_id"
+        ]
+      },
+      "aggregationPolicy": "NONE; preserve each series as a dimensional observation associated with its owning resource",
+      "measurementUnitReview": {
+        "status": "POLICY_HINT_REQUIRES_PRODUCER_VALIDATION",
+        "basis": "Metric name, supplied recording expression or known metric-family convention; no live producer metadata was supplied."
+      },
+      "sourceScopeRequirement": {
+        "channel": "metrics_list.yaml",
+        "status": "REQUIRES_VERIFIED_RUNTIME_LABEL_MATCHERS",
+        "onNoDistinctChannelLabel": "Resolve equivalent configurations to the same forwarded series; do not count the same series twice.",
+        "onUnresolved": "Do not execute this query template"
+      },
+      "attributionRationale": "Infrastructure and workload telemetry is associated with the cluster that owns the observed series; it does not require a separate workload ResourceType or imply a cluster-total value.",
+      "collectionConditions": [
+        {
+          "kind": "dynamicName",
+          "group": "SNOResourceUsage",
+          "collect": "SNOHighCPUUsage",
+          "clusterSelector": {
+            "matchExpressions": [
+              {
+                "key": "clusterType",
+                "operator": "In",
+                "values": [
+                  "SNO"
+                ]
+              }
+            ]
+          },
+          "condition": "(1 - avg(rate(node_cpu_seconds_total{mode=\\\"idle\\\"}[5m]))) * 100 > 70",
+          "for": "2m"
+        }
+      ],
+      "recordingRuleRequirement": {
+        "calculation": "rate",
+        "sampleBasis": "FIVE_MINUTE_RANGE_AVERAGE",
+        "verificationStatus": "REQUIRED_BEFORE_EVALUATION_OR_PUBLICATION",
+        "observedMetricNameProvesCalculation": false,
+        "forbiddenSubstitute": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+        "capturedRename": {
+          "sourceMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+          "targetMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+          "semanticAlias": false
+        },
+        "onUnverified": "Do not evaluate or publish this measurement; report data unavailable until source-rule and forwarding provenance establish the required calculation.",
+        "sourceWindow": "5m"
+      }
     },
     {
       "performanceMeasureDefinitionId": "5495c459-3f6e-5dd3-9899-072445ac8b2f",
@@ -15548,7 +15685,7 @@
       "sourceMetricKinds": {
         "policy:policy_governance_info:propagated_count": "recordingRuleOutput"
       },
-      "promql": "policy:policy_governance_info:propagated_count{${scope},${sourceScope}}",
+      "promql": "policy:policy_governance_info:propagated_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15622,7 +15759,7 @@
       "sourceMetricKinds": {
         "policy:policy_governance_info:propagated_noncompliant_count": "recordingRuleOutput"
       },
-      "promql": "policy:policy_governance_info:propagated_noncompliant_count{${scope},${sourceScope}}",
+      "promql": "policy:policy_governance_info:propagated_noncompliant_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15696,7 +15833,7 @@
       "sourceMetricKinds": {
         "policyreport_info": "UNVERIFIED"
       },
-      "promql": "policyreport_info{${scope},${sourceScope}}",
+      "promql": "policyreport_info{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15770,7 +15907,7 @@
       "sourceMetricKinds": {
         "process_cpu_seconds_total": "UNVERIFIED"
       },
-      "promql": "process_cpu_seconds_total{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "process_cpu_seconds_total{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15844,7 +15981,7 @@
       "sourceMetricKinds": {
         "process_resident_memory_bytes": "UNVERIFIED"
       },
-      "promql": "process_resident_memory_bytes{${scope},${sourceScope},job=~\"apiserver|etcd\"}",
+      "promql": "process_resident_memory_bytes{${scope}${sourceScope},job=~\"apiserver|etcd\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15918,7 +16055,7 @@
       "sourceMetricKinds": {
         "prometheus_operator_reconcile_errors_total": "UNVERIFIED"
       },
-      "promql": "prometheus_operator_reconcile_errors_total{${scope},${sourceScope}}",
+      "promql": "prometheus_operator_reconcile_errors_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -15992,7 +16129,7 @@
       "sourceMetricKinds": {
         "prometheus_operator_reconcile_operations_total": "UNVERIFIED"
       },
-      "promql": "prometheus_operator_reconcile_operations_total{${scope},${sourceScope}}",
+      "promql": "prometheus_operator_reconcile_operations_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16066,7 +16203,7 @@
       "sourceMetricKinds": {
         "rpc_rate:grpc_server_handled_total:sum_rate": "recordingRuleOutput"
       },
-      "promql": "rpc_rate:grpc_server_handled_total:sum_rate{${scope},${sourceScope}}",
+      "promql": "rpc_rate:grpc_server_handled_total:sum_rate{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16140,7 +16277,7 @@
       "sourceMetricKinds": {
         "sli:apiserver_request_duration_seconds:trend:1m": "recordingRuleOutput"
       },
-      "promql": "sli:apiserver_request_duration_seconds:trend:1m{${scope},${sourceScope}}",
+      "promql": "sli:apiserver_request_duration_seconds:trend:1m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16214,7 +16351,7 @@
       "sourceMetricKinds": {
         "sum:apiserver_request_total:1h": "recordingRuleOutput"
       },
-      "promql": "sum:apiserver_request_total:1h{${scope},${sourceScope}}",
+      "promql": "sum:apiserver_request_total:1h{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16288,7 +16425,7 @@
       "sourceMetricKinds": {
         "sum:apiserver_request_total:5m": "recordingRuleOutput"
       },
-      "promql": "sum:apiserver_request_total:5m{${scope},${sourceScope}}",
+      "promql": "sum:apiserver_request_total:5m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16362,7 +16499,7 @@
       "sourceMetricKinds": {
         "up": "UNVERIFIED"
       },
-      "promql": "up{${scope},${sourceScope}}",
+      "promql": "up{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16436,7 +16573,7 @@
       "sourceMetricKinds": {
         "ALERTS": "UNVERIFIED"
       },
-      "promql": "ALERTS{${scope},${sourceScope}}",
+      "promql": "ALERTS{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16510,7 +16647,7 @@
       "sourceMetricKinds": {
         "active_streams_lease:grpc_server_handled_total:sum": "recordingRuleOutput"
       },
-      "promql": "active_streams_lease:grpc_server_handled_total:sum{${scope},${sourceScope}}",
+      "promql": "active_streams_lease:grpc_server_handled_total:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16584,7 +16721,7 @@
       "sourceMetricKinds": {
         "active_streams_watch:grpc_server_handled_total:sum": "recordingRuleOutput"
       },
-      "promql": "active_streams_watch:grpc_server_handled_total:sum{${scope},${sourceScope}}",
+      "promql": "active_streams_watch:grpc_server_handled_total:sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16658,7 +16795,7 @@
       "sourceMetricKinds": {
         "apiserver_current_inflight_requests": "UNVERIFIED"
       },
-      "promql": "apiserver_current_inflight_requests{${scope},${sourceScope}}",
+      "promql": "apiserver_current_inflight_requests{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16732,7 +16869,7 @@
       "sourceMetricKinds": {
         "apiserver_request_count": "UNVERIFIED"
       },
-      "promql": "apiserver_request_count{${scope},${sourceScope}}",
+      "promql": "apiserver_request_count{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16806,7 +16943,7 @@
       "sourceMetricKinds": {
         "apiserver_request_duration_seconds:histogram_quantile_99": "recordingRuleOutput"
       },
-      "promql": "apiserver_request_duration_seconds:histogram_quantile_99{${scope},${sourceScope}}",
+      "promql": "apiserver_request_duration_seconds:histogram_quantile_99{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16880,7 +17017,7 @@
       "sourceMetricKinds": {
         "apiserver_request_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "apiserver_request_duration_seconds_bucket{${scope},${sourceScope}}",
+      "promql": "apiserver_request_duration_seconds_bucket{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -16954,7 +17091,7 @@
       "sourceMetricKinds": {
         "apiserver_request_total": "UNVERIFIED"
       },
-      "promql": "apiserver_request_total{${scope},${sourceScope}}",
+      "promql": "apiserver_request_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17028,7 +17165,7 @@
       "sourceMetricKinds": {
         "apiserver_storage_objects": "UNVERIFIED"
       },
-      "promql": "apiserver_storage_objects{${scope},${sourceScope}}",
+      "promql": "apiserver_storage_objects{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17102,7 +17239,7 @@
       "sourceMetricKinds": {
         "etcd_debugging_mvcc_db_total_size_in_bytes": "UNVERIFIED"
       },
-      "promql": "etcd_debugging_mvcc_db_total_size_in_bytes{${scope},${sourceScope}}",
+      "promql": "etcd_debugging_mvcc_db_total_size_in_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17176,7 +17313,7 @@
       "sourceMetricKinds": {
         "etcd_debugging_snap_save_total_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "etcd_debugging_snap_save_total_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "etcd_debugging_snap_save_total_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17250,7 +17387,7 @@
       "sourceMetricKinds": {
         "etcd_disk_backend_commit_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "etcd_disk_backend_commit_duration_seconds_bucket{${scope},${sourceScope}}",
+      "promql": "etcd_disk_backend_commit_duration_seconds_bucket{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17324,7 +17461,7 @@
       "sourceMetricKinds": {
         "etcd_disk_backend_commit_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "etcd_disk_backend_commit_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "etcd_disk_backend_commit_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17398,7 +17535,7 @@
       "sourceMetricKinds": {
         "etcd_disk_wal_fsync_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "etcd_disk_wal_fsync_duration_seconds_bucket{${scope},${sourceScope}}",
+      "promql": "etcd_disk_wal_fsync_duration_seconds_bucket{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17472,7 +17609,7 @@
       "sourceMetricKinds": {
         "etcd_disk_wal_fsync_duration_seconds_sum": "UNVERIFIED"
       },
-      "promql": "etcd_disk_wal_fsync_duration_seconds_sum{${scope},${sourceScope}}",
+      "promql": "etcd_disk_wal_fsync_duration_seconds_sum{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17546,7 +17683,7 @@
       "sourceMetricKinds": {
         "etcd_network_client_grpc_received_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_client_grpc_received_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_client_grpc_received_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17620,7 +17757,7 @@
       "sourceMetricKinds": {
         "etcd_network_client_grpc_sent_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_client_grpc_sent_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_client_grpc_sent_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17694,7 +17831,7 @@
       "sourceMetricKinds": {
         "etcd_network_peer_received_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_peer_received_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_peer_received_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17768,7 +17905,7 @@
       "sourceMetricKinds": {
         "etcd_network_peer_sent_bytes_total": "UNVERIFIED"
       },
-      "promql": "etcd_network_peer_sent_bytes_total{${scope},${sourceScope}}",
+      "promql": "etcd_network_peer_sent_bytes_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17842,7 +17979,7 @@
       "sourceMetricKinds": {
         "etcd_object_counts": "UNVERIFIED"
       },
-      "promql": "etcd_object_counts{${scope},${sourceScope}}",
+      "promql": "etcd_object_counts{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17916,7 +18053,7 @@
       "sourceMetricKinds": {
         "etcd_server_client_requests_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_client_requests_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_client_requests_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -17990,7 +18127,7 @@
       "sourceMetricKinds": {
         "etcd_server_has_leader": "UNVERIFIED"
       },
-      "promql": "etcd_server_has_leader{${scope},${sourceScope}}",
+      "promql": "etcd_server_has_leader{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18064,7 +18201,7 @@
       "sourceMetricKinds": {
         "etcd_server_health_failures": "UNVERIFIED"
       },
-      "promql": "etcd_server_health_failures{${scope},${sourceScope}}",
+      "promql": "etcd_server_health_failures{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18138,7 +18275,7 @@
       "sourceMetricKinds": {
         "etcd_server_leader_changes_seen_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_leader_changes_seen_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_leader_changes_seen_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18212,7 +18349,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_applied_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_applied_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_applied_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18286,7 +18423,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_committed_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_committed_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_committed_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18360,7 +18497,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_failed_total": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_failed_total{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_failed_total{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18434,7 +18571,7 @@
       "sourceMetricKinds": {
         "etcd_server_proposals_pending": "UNVERIFIED"
       },
-      "promql": "etcd_server_proposals_pending{${scope},${sourceScope}}",
+      "promql": "etcd_server_proposals_pending{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18508,7 +18645,7 @@
       "sourceMetricKinds": {
         "etcd_server_quota_backend_bytes": "UNVERIFIED"
       },
-      "promql": "etcd_server_quota_backend_bytes{${scope},${sourceScope}}",
+      "promql": "etcd_server_quota_backend_bytes{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18582,7 +18719,7 @@
       "sourceMetricKinds": {
         "go_goroutines": "UNVERIFIED"
       },
-      "promql": "go_goroutines{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "go_goroutines{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18656,7 +18793,7 @@
       "sourceMetricKinds": {
         "grpc_server_handled_total": "UNVERIFIED"
       },
-      "promql": "grpc_server_handled_total{${scope},${sourceScope},job=\"etcd\"}",
+      "promql": "grpc_server_handled_total{${scope}${sourceScope},job=\"etcd\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18730,7 +18867,7 @@
       "sourceMetricKinds": {
         "grpc_server_started_total": "UNVERIFIED"
       },
-      "promql": "grpc_server_started_total{${scope},${sourceScope},job=\"etcd\"}",
+      "promql": "grpc_server_started_total{${scope}${sourceScope},job=\"etcd\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18804,7 +18941,7 @@
       "sourceMetricKinds": {
         "process_cpu_seconds_total": "UNVERIFIED"
       },
-      "promql": "process_cpu_seconds_total{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "process_cpu_seconds_total{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18878,7 +19015,7 @@
       "sourceMetricKinds": {
         "process_resident_memory_bytes": "UNVERIFIED"
       },
-      "promql": "process_resident_memory_bytes{${scope},${sourceScope},job=~\"apiserver|etcd\"}",
+      "promql": "process_resident_memory_bytes{${scope}${sourceScope},job=~\"apiserver|etcd\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -18952,7 +19089,7 @@
       "sourceMetricKinds": {
         "rpc_rate:grpc_server_handled_total:sum_rate": "recordingRuleOutput"
       },
-      "promql": "rpc_rate:grpc_server_handled_total:sum_rate{${scope},${sourceScope}}",
+      "promql": "rpc_rate:grpc_server_handled_total:sum_rate{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19026,7 +19163,7 @@
       "sourceMetricKinds": {
         "sum:apiserver_request_total:1h": "recordingRuleOutput"
       },
-      "promql": "sum:apiserver_request_total:1h{${scope},${sourceScope}}",
+      "promql": "sum:apiserver_request_total:1h{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19100,7 +19237,7 @@
       "sourceMetricKinds": {
         "sum:apiserver_request_total:5m": "recordingRuleOutput"
       },
-      "promql": "sum:apiserver_request_total:5m{${scope},${sourceScope}}",
+      "promql": "sum:apiserver_request_total:5m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19174,7 +19311,7 @@
       "sourceMetricKinds": {
         "up": "UNVERIFIED"
       },
-      "promql": "up{${scope},${sourceScope}}",
+      "promql": "up{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19248,7 +19385,7 @@
       "sourceMetricKinds": {
         "workqueue_adds_total": "UNVERIFIED"
       },
-      "promql": "workqueue_adds_total{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "workqueue_adds_total{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19322,7 +19459,7 @@
       "sourceMetricKinds": {
         "workqueue_depth": "UNVERIFIED"
       },
-      "promql": "workqueue_depth{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "workqueue_depth{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19396,7 +19533,7 @@
       "sourceMetricKinds": {
         "workqueue_queue_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "workqueue_queue_duration_seconds_bucket{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "workqueue_queue_duration_seconds_bucket{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19470,7 +19607,7 @@
       "sourceMetricKinds": {
         "workqueue_adds_total": "UNVERIFIED"
       },
-      "promql": "workqueue_adds_total{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "workqueue_adds_total{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19544,7 +19681,7 @@
       "sourceMetricKinds": {
         "workqueue_depth": "UNVERIFIED"
       },
-      "promql": "workqueue_depth{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "workqueue_depth{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],
@@ -19618,7 +19755,7 @@
       "sourceMetricKinds": {
         "workqueue_queue_duration_seconds_bucket": "UNVERIFIED"
       },
-      "promql": "workqueue_queue_duration_seconds_bucket{${scope},${sourceScope},service=\"kubernetes\"}",
+      "promql": "workqueue_queue_duration_seconds_bucket{${scope}${sourceScope},service=\"kubernetes\"}",
       "resourceIdentityLabels": [
         "cluster"
       ],

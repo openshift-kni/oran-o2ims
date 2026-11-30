@@ -25,15 +25,15 @@
   "summary": {
     "dictionaries": {
       "KubernetesNode": 52,
-      "NodeCluster": 235,
+      "NodeCluster": 236,
       "PhysicalServer": 20
     },
-    "definitions": 307,
+    "definitions": 308,
     "distinctChannelMetricPairs": 291,
     "dispositions": {
       "DEFERRED": 0,
-      "MAPPED_TO_DRAFT": 286,
-      "MAPPED_COMPATIBILITY_ALIAS": 5
+      "MAPPED_TO_DRAFT": 287,
+      "MAPPED_COMPATIBILITY_ALIAS": 4
     },
     "sourceSections": {
       "metrics_list.yaml": {
@@ -5292,13 +5292,12 @@
           "for": "2m"
         }
       ],
-      "disposition": "MAPPED_COMPATIBILITY_ALIAS",
-      "canonicalMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+      "disposition": "MAPPED_TO_DRAFT",
       "definitionReferences": [
         {
           "dictionary": "node-cluster.json",
-          "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
-          "performanceMeasureDefinitionId": "c829411f-8ef7-580e-b990-6247cb1d5bb9"
+          "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+          "performanceMeasureDefinitionId": "93898e14-f72d-5e3f-8292-3ebd7cbf9bb1"
         }
       ],
       "resourceClasses": [
@@ -5306,7 +5305,12 @@
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "collectionCaveat": "Subject to SNOResourceUsage conditions on matching SNO clusters; top-level allowlist membership does not guarantee continuous collection.",
-      "renameCaveat": "Compatibility rename retained as configured; source and target are not independent measurements. Confirm effective forwarded name with live series."
+      "renameCaveat": "The captured ACM rename is not a semantic alias: irate() and rate(...[5m]) require separate definitions. Verify the original recording rule and forwarding provenance before attributing a renamed value to either calculation.",
+      "renameInterpretation": {
+        "sourceMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+        "targetMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+        "semanticAlias": false
+      }
     },
     {
       "channel": "metrics_list.yaml",
@@ -5351,7 +5355,12 @@
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "collectionCaveat": "Subject to SNOResourceUsage conditions on matching SNO clusters; top-level allowlist membership does not guarantee continuous collection.",
-      "renameCaveat": "Compatibility rename retained as configured; source and target are not independent measurements. Confirm effective forwarded name with live series."
+      "renameCaveat": "The captured ACM rename is not a semantic alias: irate() and rate(...[5m]) require separate definitions. Verify the original recording rule and forwarding provenance before attributing a renamed value to either calculation.",
+      "renameInterpretation": {
+        "sourceMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+        "targetMetric": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
+        "semanticAlias": false
+      }
     },
     {
       "channel": "metrics_list.yaml",

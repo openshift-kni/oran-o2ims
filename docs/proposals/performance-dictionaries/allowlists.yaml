@@ -1,6 +1,10 @@
 ---
 # Source: ConfigMap contents supplied by the user on 2026-11-26.
 # Only the default ConfigMap was present in the supplied List.
+# Catalog annotation: the captured sum_irate -> sum_rate5m rename below does
+# not make instantaneous and five-minute CPU rates equivalent measurements.
+# Preserve the snapshot; verify recording-rule provenance before using a name
+# rewritten by that rule. The catalog assigns these calculations separate IDs.
 apiVersion: v1
 kind: List
 items:

@@ -22,16 +22,16 @@ supplied by the user, using the mapping model in
 The captured default snapshot contains `observability-metrics-allowlist` at
 resource version `27155623`. The custom ConfigMap is a separate generation
 input, [observability-metrics-custom-allowlist.yaml](observability-metrics-custom-allowlist.yaml);
-the original default snapshot remains unchanged.
+the captured default ConfigMap data remains unchanged.
 
 | Dictionary | Definitions | Scope |
 |------------|------------:|-------|
 | [ClusterResource (Kubernetes node)](cluster-resource.json) | 52 | Node capacity, operations, OS measurements, devices, volumes and metadata |
-| [NodeCluster](node-cluster.json) | 235 | Cluster measurements and cluster-associated workload, virtualization, storage, control-plane, health, policy and recommendation series |
+| [NodeCluster](node-cluster.json) | 236 | Cluster measurements and cluster-associated workload, virtualization, storage, control-plane, health, policy and recommendation series |
 | [PhysicalServer](physical-server.json) | 20 | Seven direct Ironic/BMC measurements and 13 host OS measurements conditional on a confirmed one-to-one bare-metal hosting relationship |
 
-The 307 definitions account for all 291 `(data section, metric name)` candidates.
-There are 286 canonical source candidates and five compatibility aliases.
+The 308 definitions account for all 291 `(data section, metric name)` candidates.
+There are 287 canonical source candidates and four compatibility aliases.
 Several definitions can share a source: capacity and allocatable gauges are
 split by resource/unit; raw counters and rates have separate meanings;
 physical-host definitions reuse node measurements through the inventory hosting
@@ -67,9 +67,14 @@ actual supported ResourceType.
   `(data section, metric name)` candidates, including selector-only metrics,
   recording-rule outputs, rename endpoints and dynamic collection entries.
   It assigns every candidate to a resource class and dictionary definition:
-  286 are `MAPPED_TO_DRAFT` and five are `MAPPED_COMPATIBILITY_ALIAS`, referring
+  287 are `MAPPED_TO_DRAFT` and four are `MAPPED_COMPATIBILITY_ALIAS`, referring
   to their canonical-name definitions. None is deferred. Original selectors,
   recording expressions, renames and SNO conditions are preserved.
+- [test_metric_semantics.py](test_metric_semantics.py) checks that instantaneous
+  and five-minute CPU rates keep distinct definitions, coverage references and
+  queries, and require source-rule verification before evaluation/publication.
+- [test_query_contracts.py](test_query_contracts.py) checks empty and nonempty
+  source-matcher rendering and rate-window recovery after one missed forward.
 
 The input combination here is the supplied name-only custom allowlist: its
 positive metric names extend the default platform list. This regeneration does
@@ -105,12 +110,22 @@ rules. From `docs/proposals`, apply the prepared configuration with:
 oc apply -f performance-dictionaries/observability-metrics-custom-allowlist.yaml
 ```
 
-Verify forwarding in ACM Thanos, including the hub's `local-cluster` collector
-for hub-hosted Ironic metrics, with:
+Verify the hub's `local-cluster` forwarding in ACM Thanos by listing the metric
+families returned by this query:
 
 ```promql
-{__name__=~"baremetal_(temp_cpu_celsius|temp_systemboard_celsius|temperature_status|fan_status|power_status|drive_status|last_payload_timestamp_seconds)"}
+count by (__name__) (
+  {__name__=~"baremetal_(temp_cpu_celsius|temp_systemboard_celsius|temperature_status|fan_status|power_status|drive_status|last_payload_timestamp_seconds)",cluster="local-cluster"}
+)
 ```
+
+Compare the returned `__name__` labels with all seven names in
+[the custom allowlist](observability-metrics-custom-allowlist.yaml). Mark each
+family present only if its name appears; mark every missing family **UNVERIFIED**.
+The check passes only when all seven families are present from `local-cluster`.
+A missing family needs investigation: the exporter may not expose every sensor
+on every host. This checks family presence, not per-host coverage or payload
+freshness; metrics from other clusters cannot satisfy it.
 
 This configuration is included as a local dictionary-generation input.
 `source.customAllowlistIncluded` is `true` and source metadata identifies both
@@ -176,6 +191,26 @@ mixed-resource gauges). A null unit is a local draft placeholder.
 
 ## Query and value semantics
 
+`node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate`
+and the corresponding `:sum_rate5m` have independent measurement definitions.
+[Prometheus `irate()`](https://prometheus.io/docs/prometheus/latest/querying/functions/#irate)
+uses the latest two samples;
+[`rate()`](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate)
+averages over its range, here five minutes. Equal units of cores do not make
+the two calculations interchangeable. Each query selects its own recording-rule
+output with no fallback to the other calculation.
+
+The supplied ACM snapshot contains a rename from `:sum_irate` to `:sum_rate5m`.
+It is preserved as source evidence, with a catalog annotation in
+`allowlists.yaml`; the snapshot is not a proposed replacement ACM configuration.
+That rename is explicitly excluded from semantic aliasing. Both mappings
+require verification of the original recording rule and forwarding provenance,
+because a stored metric name alone cannot prove how its values were computed.
+If the collector only exposes a renamed instantaneous result under the
+five-minute name, the catalog must report data unavailable for an unverified
+calculation, rather than label one result as the other. Both names remain in
+the captured SNO collection policy.
+
 Recording-rule outputs are queried directly. Existing rates, ratios and sums
 receive no additional `rate()` operation. The CPU utilization percentage
 explicitly multiplies the source ratio by 100; its source rule's scale must be
@@ -238,16 +273,28 @@ identity as described above.
 `${scope}` is a template placeholder for nonempty, inventory-derived, escaped
 label matchers appropriate to each mapping's identity labels. An empty resolved
 scope returns no records. `${counterWindow}` is independent of the query step:
-use at least `max(5m, 2 * effective ACM forwarding interval)` and require two
-forwarded samples. Templates are not executable until these variables are
-resolved. Recording rules are evaluated by ACM; raw metrics referenced only
-inside their expressions need not themselves be forwarded to Thanos.
+default to `max(5m, 3 * effective ACM forwarding interval)` to retain two samples
+through one missed forward on a regular cadence. Increase the window to account
+for forwarding delay or jitter. Require at least two actual forwarded samples;
+longer gaps still yield data unavailable, never zero. For a 180-second forwarding
+interval the default is 540 seconds: if the sample at 360 is missed, the samples
+at 180 and 540 remain available at evaluation time 541. PromQL ranges are
+[left-open and right-closed](https://prometheus.io/docs/prometheus/latest/querying/basics/#range-vector-selectors).
+Templates are not executable until these variables are resolved. Recording
+rules are evaluated by ACM; raw metrics referenced only inside their expressions
+need not themselves be forwarded to Thanos.
 
-New source templates also use `${sourceScope}` for verified runtime matchers
-that distinguish the configured platform and user-workload sources. A ConfigMap
-data-key name is not itself a series label. If two configurations resolve to
-the same forwarded series, resolve their equivalence and avoid duplicate
-counting. Do not execute these templates until source selection is resolved.
+New source templates use `${scope}${sourceScope}`. `${sourceScope}` is an optional
+suffix for verified runtime matchers that distinguish platform and user-workload
+sources: a verified empty matcher list renders as `""`; a nonempty list renders
+as `"," + ",".join(escapedMatchers)`, with no trailing comma. For example,
+`go_goroutines{${scope}${sourceScope},service="kubernetes"}` renders as
+`go_goroutines{cluster="example",service="kubernetes"}` when no source matcher
+is needed. The required resource scope and fixed matchers remain present.
+A ConfigMap data-key name is not itself a series label. If two configurations
+resolve to the same forwarded series, resolve their equivalence and avoid
+duplicate counting. An unresolved source selection still blocks execution;
+it must not be treated as a verified empty matcher list.
 For selector-only allow-list entries, the original matcher restrictions are
 included in the template; alternative selectors remain alternatives joined by
 PromQL `or`.
@@ -276,8 +323,15 @@ parsed data sections, serialized by Python `json.dumps(..., sort_keys=True)`.
 `source.effectiveDataSha256` hashes the effective sections after adding the
 custom names to the default platform list. Each dictionary's `contentSha256`
 similarly hashes its ordered definition array. No generation timestamp
-participates in identity or content hashes. The 300 existing definitions,
-their identifiers and their query mappings are unchanged by this regeneration.
+participates in identity or content hashes. Existing dictionary and definition
+identifiers remain stable. Adding the independent instantaneous CPU definition
+does not renumber the five-minute definition.
+
+CPU rate identity regression checks can be run from the repository root with:
+
+```bash
+python3 -B -m unittest discover -s docs/proposals/performance-dictionaries -p 'test_*.py'
+```
 
 All dictionaries remain `DRAFT_REQUIRES_VALIDATION`. The allow list establishes
 collection configuration, not current data availability or a complete metric

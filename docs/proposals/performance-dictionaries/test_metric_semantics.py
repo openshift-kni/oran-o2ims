@@ -1,0 +1,115 @@
+# SPDX-FileCopyrightText: Red Hat
+# SPDX-License-Identifier: Apache-2.0
+
+"""Regression checks for the sample dictionaries' CPU rate identities."""
+
+import json
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parent
+PREFIX = "node_namespace_pod_container:container_cpu_usage_seconds_total:"
+IRATE = PREFIX + "sum_irate"
+RATE5M = PREFIX + "sum_rate5m"
+
+
+class CpuRateIdentityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        dictionary = json.loads((ROOT / "node-cluster.json").read_text())
+        cls.definitions = {
+            definition["measurementName"]: definition
+            for definition in dictionary["performanceMeasureDefinitions"]
+        }
+        mappings = json.loads((ROOT / "prometheus-mappings.json").read_text())
+        cls.mappings = {
+            mapping["measurementName"]: mapping
+            for mapping in mappings["mappings"]
+            if mapping["sourceChannel"] == "metrics_list.yaml"
+            and mapping["measureObjectClass"] == "NodeCluster"
+        }
+        coverage = json.loads((ROOT / "coverage.json").read_text())
+        cls.coverage = {
+            candidate["metricName"]: candidate
+            for candidate in coverage["candidates"]
+            if candidate["channel"] == "metrics_list.yaml"
+        }
+
+    def test_instantaneous_and_five_minute_rates_have_distinct_definitions(self):
+        instantaneous = self.definitions[IRATE]
+        averaged = self.definitions[RATE5M]
+        self.assertNotEqual(
+            instantaneous["performanceMeasureDefinitionId"],
+            averaged["performanceMeasureDefinitionId"],
+        )
+        self.assertNotEqual(
+            instantaneous["performanceMeasureId"], averaged["performanceMeasureId"]
+        )
+        self.assertEqual(instantaneous["measurementUnit"], "cores")
+        self.assertEqual(averaged["measurementUnit"], "cores")
+        self.assertEqual(
+            averaged["performanceMeasureDefinitionId"],
+            "c829411f-8ef7-580e-b990-6247cb1d5bb9",
+        )
+
+    def test_each_candidate_references_its_own_definition(self):
+        for name in (IRATE, RATE5M):
+            with self.subTest(metric=name):
+                candidate = self.coverage[name]
+                self.assertEqual(candidate["disposition"], "MAPPED_TO_DRAFT")
+                self.assertNotIn("canonicalMetricName", candidate)
+                self.assertEqual(len(candidate["definitionReferences"]), 1)
+                reference = candidate["definitionReferences"][0]
+                self.assertEqual(reference["measurementName"], name)
+                self.assertEqual(
+                    reference["performanceMeasureDefinitionId"],
+                    self.definitions[name]["performanceMeasureDefinitionId"],
+                )
+                self.assertFalse(candidate["renameInterpretation"]["semanticAlias"])
+
+    def test_queries_do_not_substitute_one_rate_for_the_other(self):
+        for name, other in ((IRATE, RATE5M), (RATE5M, IRATE)):
+            with self.subTest(metric=name):
+                mapping = self.mappings[name]
+                self.assertEqual(mapping["sourceMetrics"], [name])
+                self.assertTrue(mapping["promql"].startswith(name + "{"))
+                self.assertNotIn(other, mapping["promql"])
+                self.assertNotIn(" or ", mapping["promql"])
+                self.assertNotRegex(mapping["promql"], r"\b(?:irate|rate|increase)\(")
+
+    def test_ambiguous_forwarded_names_require_source_rule_verification(self):
+        for name, other in ((IRATE, RATE5M), (RATE5M, IRATE)):
+            with self.subTest(metric=name):
+                mapping = self.mappings[name]
+                requirement = mapping["recordingRuleRequirement"]
+                self.assertEqual(
+                    requirement["verificationStatus"],
+                    "REQUIRED_BEFORE_EVALUATION_OR_PUBLICATION",
+                )
+                self.assertFalse(requirement["observedMetricNameProvesCalculation"])
+                self.assertEqual(requirement["forbiddenSubstitute"], other)
+                self.assertFalse(requirement["capturedRename"]["semanticAlias"])
+                self.assertIn(
+                    "sourceRecordingRuleProvenance", mapping["validationRequired"]
+                )
+                self.assertEqual(
+                    mapping["availability"], "REQUIRES_VERIFIED_SOURCE_CALCULATION"
+                )
+                self.assertTrue(requirement["onUnverified"].startswith("Do not evaluate"))
+        instantaneous = self.mappings[IRATE]["recordingRuleRequirement"]
+        averaged = self.mappings[RATE5M]["recordingRuleRequirement"]
+        self.assertEqual(instantaneous["calculation"], "irate")
+        self.assertEqual(instantaneous["sampleBasis"], "LAST_TWO_SOURCE_SAMPLES")
+        self.assertEqual(averaged["calculation"], "rate")
+        self.assertEqual(averaged["sourceWindow"], "5m")
+
+    def test_supplied_rename_is_preserved_as_source_evidence(self):
+        snapshot = (ROOT / "allowlists.yaml").read_text()
+        self.assertIn(f"{IRATE}: {RATE5M}", snapshot)
+        refs = self.coverage[IRATE]["configurationReferences"]
+        self.assertIn({"kind": "renameSource", "targetMetric": RATE5M}, refs)
+
+
+if __name__ == "__main__":
+    unittest.main()

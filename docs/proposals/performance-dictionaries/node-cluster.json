@@ -1635,6 +1635,15 @@
       "description": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
+      "performanceMeasureDefinitionId": "93898e14-f72d-5e3f-8292-3ebd7cbf9bb1",
+      "performanceMeasureId": 2092932017,
+      "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
+      "collectionMethod": null,
+      "measurementUnit": "cores",
+      "measureObjectClass": "NodeCluster",
+      "description": "Instantaneous CPU usage rate in cores using the latest two source samples; preserve per-series dimensions. This is a distinct measurement from the five-minute average rate."
+    },
+    {
       "performanceMeasureDefinitionId": "c829411f-8ef7-580e-b990-6247cb1d5bb9",
       "performanceMeasureId": 3407698873,
       "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
@@ -2148,5 +2157,5 @@
       "description": "workqueue_queue_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     }
   ],
-  "contentSha256": "3c2b085ec303eca5c0e0082cfd7185d1f8262b5e9a83fef31e35f2f0d91db7de"
+  "contentSha256": "fe07a197fbe90b7f1542a6e6bb49880565aae6a219511157cb3ce10a38a90efc"
 }

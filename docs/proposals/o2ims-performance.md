@@ -680,7 +680,7 @@ description: Average CPU utilization over the trailing counterWindow
 promql: '100 * (1 - avg by (cluster,instance)(rate(node_cpu_seconds_total{mode="idle", <scope>}[${counterWindow}])))'
 resourceIdentityLabels: [cluster, instance]   # instance = node FQDN = ClusterResource.Name (spike-confirmed)
 sourceMetrics: [node_cpu_seconds_total]
-counterWindow: 5m                             # rate()/increase() window; ≥2 samples, independent of the query step
+counterWindow: 'max(5m, 3 * effective ACM forwarding interval)' # resolve to a duration; independent of query step
 alsoAttachesTo:                               # overlap bucket only
   resourceType: PhysicalServer                # via ClusterResource.ResourceID (1:1)
   whenHosting: oneToOne                        # 1:N ⇒ use the separate aggregate definition
@@ -695,8 +695,10 @@ label in ACM (spike-confirmed).
 
 The query **`step`** is the job's `collectionInterval`; **`counterWindow`** is a
 *separate* `rate()`/`increase()` window for counter-backed recipes, set long
-enough to span at least two forwarded samples (default
-`max(5m, 2× the effective collection interval)`). Keeping it independent of the
+enough to retain two samples through one missed forward on a regular cadence
+(default `max(5m, 3 * effective ACM forwarding interval)`). Increase the window
+for forwarding delay or jitter, and require at least two actual forwarded
+samples; longer gaps yield data unavailable. Keeping it independent of the
 step matters: at the interval floor the step alone could contain a single
 forwarded sample, and `rate()` over a single-sample window returns no series —
 so counter-backed definitions could otherwise yield no data at a valid interval.
@@ -737,9 +739,11 @@ the hand-written part is small and per-*pattern*:
    stable within the resource class. Default source templates read the
    forwarded value and preserve remaining labels as dimensions. Counter rates
    are separate explicit derived definitions using `rate(...[counterWindow])`,
-   where the window is independent of the query step and long enough to span
-   at least two forwarded samples (default `max(5m, 2× the effective collection
-   interval)`). Unknown metadata does not prevent assigning a resource class.
+   where the window is independent of the query step and defaults to
+   `max(5m, 3 * effective ACM forwarding interval)` to tolerate one missed
+   forward on a regular cadence. Increase it for forwarding delay or jitter;
+   require at least two actual samples or report data unavailable. Unknown
+   metadata does not prevent assigning a resource class.
 3. **Hand-write only a compact mapping-policy file** (per-pattern, not
    per-metric): owning-layer rules that map a metric source/label-set to its
    ResourceType (`node-exporter {cluster,instance}` → KubernetesNode; BMC/Redfish →
