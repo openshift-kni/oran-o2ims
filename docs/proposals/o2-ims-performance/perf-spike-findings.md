@@ -7,8 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 # O2ims_InfrastructurePerformance — Feasibility Spike Findings
 
 Phase -1 feasibility results (see
-[docs/proposals/o2ims-performance.md](../proposals/o2ims-performance.md)),
-produced with `hack/perf-spike.sh` against a live ACM Observability hub.
+[o2ims-performance.md](o2ims-performance.md)),
+produced with `docs/proposals/o2-ims-performance/perf-spike.sh` against a live
+ACM Observability hub.
 
 ```yaml
 run-date: 2026-11-03

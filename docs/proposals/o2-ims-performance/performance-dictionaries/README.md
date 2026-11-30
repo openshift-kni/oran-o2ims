@@ -106,7 +106,8 @@ not an Ironic sensor metric, and is not included here.
 
 If the custom ConfigMap already exists, merge these names into its existing
 `data.metrics_list.yaml` content to retain other additions, exclusions and
-rules. From `docs/proposals`, apply the prepared configuration with:
+rules. From `docs/proposals/o2-ims-performance`, apply the prepared
+configuration with:
 
 ```bash
 oc apply -f performance-dictionaries/observability-metrics-custom-allowlist.yaml
@@ -212,8 +213,10 @@ queries. The instantaneous definition can read `:sum_irate`, or a forwarded
 `:sum_rate5m` only when provenance proves that it is the renamed instantaneous
 output. This does not assign the instantaneous calculation to the five-minute
 definition. The latter separately requires a verified `rate(...[5m])` output.
-The top-level `promql` is the nominal-name template; candidates are selected by
-verified binding, never by trying queries in order or joining them with `or`.
+For these two definitions, top-level `promql` illustrates the nominal name;
+publication uses a candidate's `rawSamplesPromql` under its binding's
+`sampleRead` contract. Select candidates by verified binding, never by trying
+queries in order or joining them with `or`.
 An unverified or conflicting binding yields data unavailable. Both names remain
 in the captured SNO collection policy.
 
@@ -222,15 +225,28 @@ matchers, forwarded name, source-rule and forwarding-configuration hashes, and
 a finite UTC validity interval `[validFrom, validUntil)`. Verification of the
 current configuration does not establish historical validity. Split range
 reads at binding boundaries; values outside verified intervals are unavailable.
-Query the candidate's `sampleTimestampPromql` alongside its value query on the
-same time grid, both with `max_source_resolution=0` to use raw forwarded samples.
-If raw samples are unavailable, report data unavailable; downsampled values and
-timestamps cannot establish this provenance coverage.
-Both evaluation time and original forwarded sample timestamp
-must fall within the same verified interval, so instant-selector lookback
-cannot carry an earlier calculation across a boundary. A rule or forwarding
-change ends the old binding and requires a new verification. `sourceWindow`
-still describes the calculation window, separately from provenance validity.
+Read each candidate's raw range vector through `/api/v1/query`, with
+`time` set to the segment's last evaluation and `max_source_resolution=0`.
+`${rawSampleWindow}` covers the evaluation segment plus its resolved freshness
+lookback before the first evaluation; it does not change the CPU calculation.
+The [range-vector response](https://prometheus.io/docs/prometheus/latest/querying/api/#range-vectors)
+contains `[originalSampleTimestamp, value]` pairs. Keep each pair intact when
+projecting onto the job's evaluation grid under the mapping's freshness policy.
+Check both evaluation time and that value's own sample timestamp against the
+same binding. Do not join a value response to an independent `timestamp()`
+response, even when their evaluation grids match. A retry replaces the whole
+sample pair. If raw samples or a trustworthy pair are unavailable, report data
+unavailable; downsampled values and timestamps cannot establish this coverage.
+
+For example, with a binding `[100, 200)`, a returned pair `[90, "0.2"]` is
+unavailable. If `[110, "0.8"]` arrives later, its timestamp cannot validate the
+earlier `0.2` value. Only the complete `[110, "0.8"]` pair can be considered
+under this binding. This rule applies to both fixed-calculation definitions
+and every forwarded-name candidate.
+
+A rule or forwarding change ends the old binding and requires a new
+verification. `sourceWindow` describes the calculation window, separately from
+the raw read window and provenance validity.
 These artifacts provide binding contracts and candidates; they contain no
 verified live bindings.
 
@@ -293,7 +309,7 @@ The supplied snapshot changes three assumptions in the proposal's golden set:
   definition is added; `baremetal_power_status` is a status code, not watts.
 
 Node-exporter mappings use `(cluster, instance)` according to the earlier
-[feasibility findings](../../spike/perf-spike-findings.md#risk-1--identity-join-make-or-break--green).
+[feasibility findings](../perf-spike-findings.md#risk-1--identity-join-make-or-break--green).
 Node-specific kube-state-metrics mappings use `(cluster, node)`, because its `instance` label
 identifies the exporter. Cluster mappings require `cluster`. Each join needs
 verification against the current series and inventory. Host OS PhysicalServer
@@ -378,7 +394,7 @@ does not renumber the five-minute definition.
 Dictionary and query regression checks can be run from the repository root with:
 
 ```bash
-python3 -B -m unittest discover -s docs/proposals/performance-dictionaries -p 'test_*.py'
+python3 -B -m unittest discover -s docs/proposals/o2-ims-performance/performance-dictionaries -p 'test_*.py'
 ```
 
 All dictionaries remain `DRAFT_REQUIRES_VALIDATION`. The allow list establishes

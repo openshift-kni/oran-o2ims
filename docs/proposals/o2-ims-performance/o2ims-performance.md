@@ -292,7 +292,9 @@ the **resource-scope resolver**, and the **subscription reporter** loop.
    binding. Issue a separate Thanos `query_range` with `step = collectionInterval`
    for each partition over its verified time coverage; map each validated
    series+sample into the spec's measurement representation
-   (`collectedMeasurements`).
+   (`collectedMeasurements`). The fixed-calculation CPU definitions instead
+   read raw sample pairs as described in [5.8.4](#584-translation), so provenance
+   checks use each value's own original sample timestamp.
 4. Health of the evaluation feeds `status`
    (`RUNNING`/`DEGRADED`/`FAILED`, [5.6](#56-state-and-status-model)).
 
@@ -399,7 +401,7 @@ How the catalog is structured, generated at scale, and kept compliant is
 detailed in [5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog).
 
 **The allowlist governs coverage** (spike-confirmed,
-[docs/spike/perf-spike-findings.md](../spike/perf-spike-findings.md)). ACM's
+[perf-spike-findings.md](perf-spike-findings.md)). ACM's
 allowlist is a curated subset of node-exporter, not the full set, and it often
 forwards **recording rules instead of raw counters**. Observed consequences:
 
@@ -463,7 +465,7 @@ of the scoped layer. An empty/match-nothing scope yields an empty result, not an
 error.
 
 Identity labels, as confirmed by the feasibility spike
-([docs/spike/perf-spike-findings.md](../spike/perf-spike-findings.md)):
+([perf-spike-findings.md](perf-spike-findings.md)):
 
 - **Node / overlap layer:** node-exporter series carry **`instance` = node FQDN**
   and a **`cluster`** label, but **no `node` label** (and `kube_node_info` is not
@@ -721,12 +723,18 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   deduplicate equivalent forwarded series, and reject conflicting overlaps.
   For CPU mappings that require recording-rule provenance, select the forwarded
   name by the verified calculation and split reads at finite provenance validity
-  boundaries. Query original sample timestamps alongside values; both sample
-  and evaluation timestamps must be covered by the same binding. A current-rule
-  check does not verify historical points. Uncovered timestamps are DATA
-  UNAVAILABLE. These provenance-sensitive queries use `max_source_resolution=0`;
-  missing raw samples yield DATA UNAVAILABLE. The sample catalog documents this
-  in `sourceBindingPolicy` and `recordingRuleRequirement.sourceBinding`.
+  boundaries. These definitions use `/api/v1/query` with a candidate's raw range
+  selector (`rawSamplesPromql`) and `max_source_resolution=0`, rather than separate
+  value and timestamp queries. The range vector returns original timestamp/value
+  pairs from stored samples. Keep each pair intact while projecting onto the
+  evaluation grid under the freshness policy; both its sample timestamp and the
+  evaluation time must be covered by the same binding. Never attach a timestamp
+  from another request to a previously read value, including after a retry or
+  delayed ingestion. Reject an out-of-interval pair even if a later sample is
+  in the interval. A current-rule check does not verify historical points;
+  uncovered timestamps, missing raw samples or unpaired values are DATA
+  UNAVAILABLE. The sample catalog documents this in `sourceBindingPolicy` and
+  `recordingRuleRequirement.sourceBinding.sampleRead`.
 - **Reverse (project):** each returned series → read its `resourceIdentityLabels`
   → resolve to the entity at the **scoped layer** (ClusterResource directly, or
   the physical `Resource` through the hosting edge) → emit a
@@ -823,7 +831,7 @@ cluster before committing to P1+.
 
 | Phase | PR theme | Scope |
 |-------|----------|-------|
-| **P-1** | Feasibility spike (gate) | Validate three risks on a live ACM hub via `hack/perf-spike.sh` — identity join, coverage, hardware telemetry (`docs/spike/perf-spike-findings.md`). **Gates P1+**; rescope (e.g. k8s-node only) if the join or coverage is weak. |
+| **P-1** | Feasibility spike (gate) | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Gates P1+**; rescope (e.g. k8s-node only) if the join or coverage is weak. |
 | **P0** | Proposal + contract | This document; hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` covering all clause-3.7 resources/types. No handlers yet. |
 | **P1** | Service scaffolding | New `internal/service/performance` tree (cmd, `serve.go`, generated handlers, Postgres `performance` DB + baseline migrations, serviceconfig stub). Inventory-controller deploy wiring, RBAC, SA, bundle. Health/`apiVersions` only. See [Appendix B](#appendix-b-files-to-create-and-modify). |
 | **P2** | Read path + mapping catalog | Measurement Mapping Catalog ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)): dictionary generator (from ACM allowlist + Thanos metadata), mapping-policy file, Tier-0 golden-set KPIs. Thanos query client + PromQL translation; resource-scope resolver; preinstalled PM Jobs; `GET /measurementJobs`, `GET /measurementJobs/{id}` (filter/field selection/paging per ETSI SOL 013); `GET /performanceServiceConfiguration`. |

@@ -26,7 +26,8 @@
   "templateVariables": {
     "scope": "Nonempty, inventory-derived, PromQL-escaped label matchers using the labels required by each entry; exclude all unmatched resources.",
     "sourceScope": "Optional suffix after scope: render a verified empty source-matcher list as an empty string; otherwise render a leading comma followed by comma-joined, PromQL-escaped runtime source-label matchers, with no trailing comma. Resolve independently for each cluster under sourceBindingPolicy. ConfigMap data-key names are not automatically labels. Do not execute a template until channel/series equivalence is resolved.",
-    "counterWindow": "Duration independent of query step, default max(5m, 3 * effective ACM forwarding interval), retaining two samples through one missed forward on a regular cadence. Increase for forwarding delay or jitter; require at least two actual forwarded samples, otherwise report data unavailable."
+    "counterWindow": "Duration independent of query step, default max(5m, 3 * effective ACM forwarding interval), retaining two samples through one missed forward on a regular cadence. Increase for forwarding delay or jitter; require at least two actual forwarded samples, otherwise report data unavailable.",
+    "rawSampleWindow": "Positive duration covering a requested evaluation segment plus its resolved freshness lookback before the first evaluation; read a candidate raw range vector using /api/v1/query at the last evaluation time. This read window does not alter sourceWindow or counterWindow."
   },
   "sourceBindingPolicy": {
     "appliesTo": "Mappings with sourceScopeRequirement, including recordingRuleRequirement.sourceBinding candidates.",
@@ -15512,7 +15513,7 @@
       },
       "notes": [
         "Resource-class attribution is independent of metric type, unit and O-RAN collection method.",
-        "The top-level promql is the nominal-name template. Select a sourceBinding candidate only after verifying its required calculation, exact cluster/source matchers and bounded provenance interval. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
+        "The top-level promql illustrates the nominal series name and is not the publication read path. Select a sourceBinding candidate only after verifying its calculation, exact cluster/source matchers and bounded provenance interval; publish only checked timestamp/value pairs from its rawSamplesPromql response under sampleRead. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
       ],
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
@@ -15599,6 +15600,19 @@
             "max_source_resolution": "0"
           },
           "onRawSamplesUnavailable": "DATA_UNAVAILABLE; do not use downsampled values or timestamps to establish provenance coverage.",
+          "sampleRead": {
+            "endpoint": "/api/v1/query",
+            "queryTemplateField": "rawSamplesPromql",
+            "resultType": "matrix",
+            "time": "Last evaluation timestamp in the requested segment.",
+            "window": "rawSampleWindow covers the evaluation segment plus the resolved freshness lookback before its first evaluation; it is a read window, not a new CPU calculation window.",
+            "pairing": "SAME_RAW_SAMPLE_TUPLE",
+            "sampleFormat": "[originalSampleTimestamp, value]",
+            "allowIndependentTimestampQuery": false,
+            "onUnpairedValue": "DATA_UNAVAILABLE",
+            "onSampleOutsideBinding": "DATA_UNAVAILABLE",
+            "projection": "Project only retained timestamp/value tuples from this raw range-vector response onto the evaluation grid, subject to the mapping freshness policy. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair."
+          },
           "validityInterval": {
             "timestampFormat": "RFC3339_UTC",
             "bounds": "[validFrom, validUntil)",
@@ -15609,7 +15623,7 @@
             "onMissingHistoricalEvidence": "DATA_UNAVAILABLE",
             "onConflictingBindings": "DATA_UNAVAILABLE",
             "onRuleOrForwardingChange": "End the old binding at the configuration-change timestamp and verify a new binding; split historical queries at the boundary. Current-rule verification does not establish historical coverage.",
-            "sampleTimestampCheck": "Evaluate the candidate sampleTimestampPromql alongside its value query on the same time grid; discard a value unless both timestamps are covered by the same binding. Never use instant-selector lookback to carry a sample across a provenance boundary."
+            "sampleTimestampCheck": "Check the evaluation timestamp and the timestamp of the raw-sample tuple containing the value against the same binding. Reject an out-of-interval tuple even if a later in-interval sample exists. Separate value and timestamp requests are forbidden; an evaluation grid does not establish sample identity."
           },
           "candidates": [
             {
@@ -15617,16 +15631,14 @@
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
               "requiredCalculation": "irate",
               "forwardingRename": false,
-              "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}",
-              "sampleTimestampPromql": "timestamp(node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}})"
+              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}[${rawSampleWindow}]"
             },
             {
               "forwardedMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
               "requiredCalculation": "irate",
               "forwardingRename": true,
-              "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}",
-              "sampleTimestampPromql": "timestamp(node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}})"
+              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]"
             }
           ]
         }
@@ -15668,7 +15680,7 @@
       },
       "notes": [
         "Resource-class attribution is independent of metric type, unit and O-RAN collection method.",
-        "The top-level promql is the nominal-name template. Select a sourceBinding candidate only after verifying its required calculation, exact cluster/source matchers and bounded provenance interval. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
+        "The top-level promql illustrates the nominal series name and is not the publication read path. Select a sourceBinding candidate only after verifying its calculation, exact cluster/source matchers and bounded provenance interval; publish only checked timestamp/value pairs from its rawSamplesPromql response under sampleRead. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
       ],
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
@@ -15755,6 +15767,19 @@
             "max_source_resolution": "0"
           },
           "onRawSamplesUnavailable": "DATA_UNAVAILABLE; do not use downsampled values or timestamps to establish provenance coverage.",
+          "sampleRead": {
+            "endpoint": "/api/v1/query",
+            "queryTemplateField": "rawSamplesPromql",
+            "resultType": "matrix",
+            "time": "Last evaluation timestamp in the requested segment.",
+            "window": "rawSampleWindow covers the evaluation segment plus the resolved freshness lookback before its first evaluation; it is a read window, not a new CPU calculation window.",
+            "pairing": "SAME_RAW_SAMPLE_TUPLE",
+            "sampleFormat": "[originalSampleTimestamp, value]",
+            "allowIndependentTimestampQuery": false,
+            "onUnpairedValue": "DATA_UNAVAILABLE",
+            "onSampleOutsideBinding": "DATA_UNAVAILABLE",
+            "projection": "Project only retained timestamp/value tuples from this raw range-vector response onto the evaluation grid, subject to the mapping freshness policy. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair."
+          },
           "validityInterval": {
             "timestampFormat": "RFC3339_UTC",
             "bounds": "[validFrom, validUntil)",
@@ -15765,7 +15790,7 @@
             "onMissingHistoricalEvidence": "DATA_UNAVAILABLE",
             "onConflictingBindings": "DATA_UNAVAILABLE",
             "onRuleOrForwardingChange": "End the old binding at the configuration-change timestamp and verify a new binding; split historical queries at the boundary. Current-rule verification does not establish historical coverage.",
-            "sampleTimestampCheck": "Evaluate the candidate sampleTimestampPromql alongside its value query on the same time grid; discard a value unless both timestamps are covered by the same binding. Never use instant-selector lookback to carry a sample across a provenance boundary."
+            "sampleTimestampCheck": "Check the evaluation timestamp and the timestamp of the raw-sample tuple containing the value against the same binding. Reject an out-of-interval tuple even if a later in-interval sample exists. Separate value and timestamp requests are forbidden; an evaluation grid does not establish sample identity."
           },
           "candidates": [
             {
@@ -15773,8 +15798,7 @@
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
               "requiredCalculation": "rate",
               "forwardingRename": false,
-              "promql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}",
-              "sampleTimestampPromql": "timestamp(node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}})",
+              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]",
               "requiredSourceWindow": "5m"
             }
           ]

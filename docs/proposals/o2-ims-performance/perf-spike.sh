@@ -5,8 +5,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Feasibility spike for the O2ims_InfrastructurePerformance service (see
-# docs/proposals/o2ims-performance.md, Phase -1). Validates three risks against a
-# live ACM Observability hub + managed cluster, read-only:
+# docs/proposals/o2-ims-performance/o2ims-performance.md, Phase -1).
+# Validates three risks against a live ACM Observability hub + managed cluster,
+# read-only:
 #   1. Identity join  : can a Prometheus node series be resolved to an inventory
 #                       ClusterResource/Resource by string identity?
 #   2. Coverage       : what node/cluster metrics are actually in the allowlist
@@ -153,6 +154,6 @@ curl -s "${THANOS_URL}/api/v1/query_range" \
     | jq '.data.result[0] // "NO RESULT - check node_cpu_seconds_total is collected and has an instance label"' 2>/dev/null
 
 hr "Done"
-echo "Record findings in docs/spike/perf-spike-findings.md (go/no-go per risk + exact join key)."
+echo "Record findings in docs/proposals/o2-ims-performance/perf-spike-findings.md (go/no-go per risk + exact join key)."
 rm -f "${METRICS_FILE}"
 

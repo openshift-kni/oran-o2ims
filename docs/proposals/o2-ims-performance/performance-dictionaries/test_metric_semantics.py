@@ -128,12 +128,9 @@ class CpuRateIdentityTests(unittest.TestCase):
                 self.assertEqual(candidate["sourceRecordingMetricName"], IRATE)
                 self.assertEqual(candidate["requiredCalculation"], "irate")
                 self.assertEqual(
-                    candidate["promql"],
-                    candidate["forwardedMetricName"] + "{${scope}${sourceScope}}",
-                )
-                self.assertEqual(
-                    candidate["sampleTimestampPromql"],
-                    "timestamp(" + candidate["promql"] + ")",
+                    candidate["rawSamplesPromql"],
+                    candidate["forwardedMetricName"]
+                    + "{${scope}${sourceScope}}[${rawSampleWindow}]",
                 )
         self.assertEqual(binding["selection"], "EXACTLY_ONE_VERIFIED_BINDING_PER_SERIES_AND_TIMESTAMP")
 
@@ -163,6 +160,29 @@ class CpuRateIdentityTests(unittest.TestCase):
                 self.assertEqual(validity["onOutsideInterval"], "DATA_UNAVAILABLE")
                 self.assertEqual(validity["onMissingHistoricalEvidence"], "DATA_UNAVAILABLE")
                 self.assertEqual(validity["onConflictingBindings"], "DATA_UNAVAILABLE")
+
+    def test_cpu_values_and_timestamps_require_the_same_raw_sample_pair(self):
+        for name in (IRATE, RATE5M):
+            with self.subTest(metric=name):
+                binding = self.mappings[name]["recordingRuleRequirement"]["sourceBinding"]
+                read = binding["sampleRead"]
+                self.assertEqual(read["endpoint"], "/api/v1/query")
+                self.assertEqual(read["resultType"], "matrix")
+                self.assertEqual(read["queryTemplateField"], "rawSamplesPromql")
+                self.assertEqual(read["pairing"], "SAME_RAW_SAMPLE_TUPLE")
+                self.assertFalse(read["allowIndependentTimestampQuery"])
+                self.assertEqual(read["onUnpairedValue"], "DATA_UNAVAILABLE")
+                self.assertEqual(
+                    read["onSampleOutsideBinding"], "DATA_UNAVAILABLE"
+                )
+                for candidate in binding["candidates"]:
+                    self.assertNotIn("sampleTimestampPromql", candidate)
+                    self.assertNotIn("promql", candidate)
+                    self.assertEqual(
+                        candidate["rawSamplesPromql"],
+                        candidate["forwardedMetricName"]
+                        + "{${scope}${sourceScope}}[${rawSampleWindow}]",
+                    )
 
     def test_namespace_aggregate_discloses_switching_calculation(self):
         mapping = self.mappings[AGGREGATE]
