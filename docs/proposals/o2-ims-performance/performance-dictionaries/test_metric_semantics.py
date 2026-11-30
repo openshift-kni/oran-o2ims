@@ -184,6 +184,31 @@ class CpuRateIdentityTests(unittest.TestCase):
                         + "{${scope}${sourceScope}}[${rawSampleWindow}]",
                     )
 
+    def test_cpu_projection_requires_instant_series_presence_at_each_evaluation(self):
+        for name in (IRATE, RATE5M):
+            with self.subTest(metric=name):
+                binding = self.mappings[name]["recordingRuleRequirement"]["sourceBinding"]
+                presence = binding["sampleRead"]["seriesPresence"]
+                self.assertTrue(presence["required"])
+                self.assertEqual(presence["endpoint"], "/api/v1/query_range")
+                self.assertEqual(presence["queryTemplateField"], "seriesPresencePromql")
+                self.assertEqual(presence["resultType"], "matrix")
+                self.assertEqual(presence["readOrder"], "AFTER_RAW_SAMPLE_RESPONSE")
+                self.assertEqual(presence["evaluationGrid"], "ORIGINAL_JOB_GRID_CLIPPED_TO_BINDING")
+                self.assertEqual(presence["seriesKey"], "EXACT_LABEL_SET_EXCLUDING_METRIC_NAME")
+                self.assertEqual(presence["requiredValue"], 1)
+                self.assertFalse(presence["carryForwardPresence"])
+                self.assertEqual(presence["role"], "VETO_ONLY")
+                self.assertEqual(presence["onAbsentOrUnmatchedSeries"], "DATA_UNAVAILABLE")
+                self.assertEqual(presence["onFailedOrPartialResponse"], "DATA_UNAVAILABLE")
+                for candidate in binding["candidates"]:
+                    self.assertEqual(
+                        candidate["seriesPresencePromql"],
+                        "group without (__name__) ("
+                        + candidate["forwardedMetricName"]
+                        + "{${scope}${sourceScope}})",
+                    )
+
     def test_namespace_aggregate_discloses_switching_calculation(self):
         mapping = self.mappings[AGGREGATE]
         semantics = mapping["recordingRuleSemantics"]

@@ -215,7 +215,8 @@ output. This does not assign the instantaneous calculation to the five-minute
 definition. The latter separately requires a verified `rate(...[5m])` output.
 For these two definitions, top-level `promql` illustrates the nominal name;
 publication uses a candidate's `rawSamplesPromql` under its binding's
-`sampleRead` contract. Select candidates by verified binding, never by trying
+`sampleRead` contract, with a per-evaluation `seriesPresencePromql` guard.
+Select candidates by verified binding, never by trying
 queries in order or joining them with `or`.
 An unverified or conflicting binding yields data unavailable. Both names remain
 in the captured SNO collection policy.
@@ -243,6 +244,28 @@ unavailable. If `[110, "0.8"]` arrives later, its timestamp cannot validate the
 earlier `0.2` value. Only the complete `[110, "0.8"]` pair can be considered
 under this binding. This rule applies to both fixed-calculation definitions
 and every forwarded-name candidate.
+
+Raw range vectors omit stale markers, so retaining a recent sample does not
+establish that its series exists at a later evaluation. After the raw response,
+run the same candidate's `seriesPresencePromql` through `/api/v1/query_range`,
+also with `max_source_resolution=0`, on the original job grid clipped to the
+binding's coverage. The template applies `group without (__name__)` to the
+instant selector, returning `1` only for series present at that evaluation.
+This retains Prometheus's
+[staleness behavior](https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness).
+
+Require a presence point of `1` at that exact evaluation timestamp with the
+same full source-label set, excluding only `__name__`. Do not match only by
+resource ID, drop dimensions, or carry a previous presence point forward. An
+absent or unmatched series, or a failed or partial presence query, yields data
+unavailable. For example, a raw sample at 90 followed by a stale marker at 100
+must be unavailable at evaluation 110, even if the sample is still within the
+freshness and provenance intervals.
+
+The presence response can only veto publication. It cannot supply a sample
+timestamp, validate provenance, replace the value, or turn a missing raw pair
+into data. The timestamp and value remain the original pair, checked against
+the binding separately. A raw-read retry also requires a new presence check.
 
 A rule or forwarding change ends the old binding and requires a new
 verification. `sourceWindow` describes the calculation window, separately from

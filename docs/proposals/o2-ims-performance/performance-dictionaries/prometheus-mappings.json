@@ -15611,7 +15611,22 @@
             "allowIndependentTimestampQuery": false,
             "onUnpairedValue": "DATA_UNAVAILABLE",
             "onSampleOutsideBinding": "DATA_UNAVAILABLE",
-            "projection": "Project only retained timestamp/value tuples from this raw range-vector response onto the evaluation grid, subject to the mapping freshness policy. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair."
+            "seriesPresence": {
+              "required": true,
+              "endpoint": "/api/v1/query_range",
+              "queryTemplateField": "seriesPresencePromql",
+              "resultType": "matrix",
+              "readOrder": "AFTER_RAW_SAMPLE_RESPONSE",
+              "evaluationGrid": "ORIGINAL_JOB_GRID_CLIPPED_TO_BINDING",
+              "seriesKey": "EXACT_LABEL_SET_EXCLUDING_METRIC_NAME",
+              "requiredValue": 1,
+              "carryForwardPresence": false,
+              "role": "VETO_ONLY",
+              "onAbsentOrUnmatchedSeries": "DATA_UNAVAILABLE",
+              "onFailedOrPartialResponse": "DATA_UNAVAILABLE",
+              "timestampIdentity": "Presence cannot supply or validate the raw sample timestamp or replace its value; both still come from the same raw-sample tuple and require independent provenance checks."
+            },
+            "projection": "Project a retained timestamp/value tuple only when the subsequent instant-selector presence query returns 1 for the exact non-name source-label set at that evaluation timestamp. Missing presence, a stale series or an unresolved presence read yields data unavailable; never carry presence across evaluations. Freshness and provenance checks still apply to the original tuple. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair and repeat the presence check."
           },
           "validityInterval": {
             "timestampFormat": "RFC3339_UTC",
@@ -15631,14 +15646,16 @@
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
               "requiredCalculation": "irate",
               "forwardingRename": false,
-              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}[${rawSampleWindow}]"
+              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}[${rawSampleWindow}]",
+              "seriesPresencePromql": "group without (__name__) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}})"
             },
             {
               "forwardedMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
               "requiredCalculation": "irate",
               "forwardingRename": true,
-              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]"
+              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]",
+              "seriesPresencePromql": "group without (__name__) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}})"
             }
           ]
         }
@@ -15778,7 +15795,22 @@
             "allowIndependentTimestampQuery": false,
             "onUnpairedValue": "DATA_UNAVAILABLE",
             "onSampleOutsideBinding": "DATA_UNAVAILABLE",
-            "projection": "Project only retained timestamp/value tuples from this raw range-vector response onto the evaluation grid, subject to the mapping freshness policy. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair."
+            "seriesPresence": {
+              "required": true,
+              "endpoint": "/api/v1/query_range",
+              "queryTemplateField": "seriesPresencePromql",
+              "resultType": "matrix",
+              "readOrder": "AFTER_RAW_SAMPLE_RESPONSE",
+              "evaluationGrid": "ORIGINAL_JOB_GRID_CLIPPED_TO_BINDING",
+              "seriesKey": "EXACT_LABEL_SET_EXCLUDING_METRIC_NAME",
+              "requiredValue": 1,
+              "carryForwardPresence": false,
+              "role": "VETO_ONLY",
+              "onAbsentOrUnmatchedSeries": "DATA_UNAVAILABLE",
+              "onFailedOrPartialResponse": "DATA_UNAVAILABLE",
+              "timestampIdentity": "Presence cannot supply or validate the raw sample timestamp or replace its value; both still come from the same raw-sample tuple and require independent provenance checks."
+            },
+            "projection": "Project a retained timestamp/value tuple only when the subsequent instant-selector presence query returns 1 for the exact non-name source-label set at that evaluation timestamp. Missing presence, a stale series or an unresolved presence read yields data unavailable; never carry presence across evaluations. Freshness and provenance checks still apply to the original tuple. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair and repeat the presence check."
           },
           "validityInterval": {
             "timestampFormat": "RFC3339_UTC",
@@ -15799,6 +15831,7 @@
               "requiredCalculation": "rate",
               "forwardingRename": false,
               "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]",
+              "seriesPresencePromql": "group without (__name__) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}})",
               "requiredSourceWindow": "5m"
             }
           ]

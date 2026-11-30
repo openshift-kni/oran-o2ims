@@ -733,7 +733,15 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   delayed ingestion. Reject an out-of-interval pair even if a later sample is
   in the interval. A current-rule check does not verify historical points;
   uncovered timestamps, missing raw samples or unpaired values are DATA
-  UNAVAILABLE. The sample catalog documents this in `sourceBindingPolicy` and
+  UNAVAILABLE. Raw range vectors omit stale markers, so subsequently evaluate
+  the candidate's `seriesPresencePromql` instant selector via `query_range`,
+  with raw resolution on the original job grid clipped to the binding. Publish
+  a pair only when this guard returns `1` for its exact non-name source-label
+  set at that evaluation. Missing presence, a stale series, or a failed or
+  partial guard response is DATA UNAVAILABLE; never carry presence forward.
+  This guard only suppresses output; it cannot supply a source timestamp or
+  replace the pair's provenance checks. Repeat it after a raw-read retry.
+  The sample catalog documents this in `sourceBindingPolicy` and
   `recordingRuleRequirement.sourceBinding.sampleRead`.
 - **Reverse (project):** each returned series → read its `resourceIdentityLabels`
   → resolve to the entity at the **scoped layer** (ClusterResource directly, or
