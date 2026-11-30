@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 PREFIX = "node_namespace_pod_container:container_cpu_usage_seconds_total:"
 IRATE = PREFIX + "sum_irate"
 RATE5M = PREFIX + "sum_rate5m"
+AGGREGATE = PREFIX + "sum"
 
 
 class CpuRateIdentityTests(unittest.TestCase):
@@ -68,6 +69,14 @@ class CpuRateIdentityTests(unittest.TestCase):
                 )
                 self.assertFalse(candidate["renameInterpretation"]["semanticAlias"])
 
+    def test_each_cpu_mapping_uses_its_own_dictionary_uuid(self):
+        for name in (IRATE, RATE5M, AGGREGATE):
+            with self.subTest(metric=name):
+                self.assertEqual(
+                    self.mappings[name]["performanceMeasureDefinitionId"],
+                    self.definitions[name]["performanceMeasureDefinitionId"],
+                )
+
     def test_queries_do_not_substitute_one_rate_for_the_other(self):
         for name, other in ((IRATE, RATE5M), (RATE5M, IRATE)):
             with self.subTest(metric=name):
@@ -79,7 +88,7 @@ class CpuRateIdentityTests(unittest.TestCase):
                 self.assertNotRegex(mapping["promql"], r"\b(?:irate|rate|increase)\(")
 
     def test_ambiguous_forwarded_names_require_source_rule_verification(self):
-        for name, other in ((IRATE, RATE5M), (RATE5M, IRATE)):
+        for name in (IRATE, RATE5M):
             with self.subTest(metric=name):
                 mapping = self.mappings[name]
                 requirement = mapping["recordingRuleRequirement"]
@@ -88,7 +97,10 @@ class CpuRateIdentityTests(unittest.TestCase):
                     "REQUIRED_BEFORE_EVALUATION_OR_PUBLICATION",
                 )
                 self.assertFalse(requirement["observedMetricNameProvesCalculation"])
-                self.assertEqual(requirement["forbiddenSubstitute"], other)
+                self.assertEqual(
+                    requirement["forbiddenCalculation"],
+                    "rate(...[5m])" if name == IRATE else "irate()",
+                )
                 self.assertFalse(requirement["capturedRename"]["semanticAlias"])
                 self.assertIn(
                     "sourceRecordingRuleProvenance", mapping["validationRequired"]
@@ -103,6 +115,72 @@ class CpuRateIdentityTests(unittest.TestCase):
         self.assertEqual(instantaneous["sampleBasis"], "LAST_TWO_SOURCE_SAMPLES")
         self.assertEqual(averaged["calculation"], "rate")
         self.assertEqual(averaged["sourceWindow"], "5m")
+
+    def test_renamed_instantaneous_output_requires_verified_binding(self):
+        requirement = self.mappings[IRATE]["recordingRuleRequirement"]
+        binding = requirement["sourceBinding"]
+        candidates = binding["candidates"]
+        self.assertEqual(
+            {entry["forwardedMetricName"] for entry in candidates}, {IRATE, RATE5M}
+        )
+        for candidate in candidates:
+            with self.subTest(forwarded=candidate["forwardedMetricName"]):
+                self.assertEqual(candidate["sourceRecordingMetricName"], IRATE)
+                self.assertEqual(candidate["requiredCalculation"], "irate")
+                self.assertEqual(
+                    candidate["promql"],
+                    candidate["forwardedMetricName"] + "{${scope}${sourceScope}}",
+                )
+                self.assertEqual(
+                    candidate["sampleTimestampPromql"],
+                    "timestamp(" + candidate["promql"] + ")",
+                )
+        self.assertEqual(binding["selection"], "EXACTLY_ONE_VERIFIED_BINDING_PER_SERIES_AND_TIMESTAMP")
+
+    def test_five_minute_binding_cannot_accept_instantaneous_calculation(self):
+        requirement = self.mappings[RATE5M]["recordingRuleRequirement"]
+        candidates = requirement["sourceBinding"]["candidates"]
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(candidates[0]["forwardedMetricName"], RATE5M)
+        self.assertEqual(candidates[0]["sourceRecordingMetricName"], RATE5M)
+        self.assertEqual(candidates[0]["requiredCalculation"], "rate")
+        self.assertEqual(candidates[0]["requiredSourceWindow"], "5m")
+
+    def test_provenance_requires_bounded_timestamp_coverage(self):
+        for name in (IRATE, RATE5M):
+            with self.subTest(metric=name):
+                binding = self.mappings[name]["recordingRuleRequirement"]["sourceBinding"]
+                self.assertTrue({
+                    "cluster", "sourceChannel", "sourceMatchers", "forwardedMetricName",
+                    "sourceRuleSha256", "forwardingConfigSha256", "validFrom", "validUntil",
+                }.issubset(binding["requiredFields"]))
+                self.assertEqual(binding["queryParameters"]["max_source_resolution"], "0")
+                validity = binding["validityInterval"]
+                self.assertEqual(validity["bounds"], "[validFrom, validUntil)")
+                self.assertTrue(validity["requireFiniteEndpoints"])
+                self.assertTrue(validity["evaluationTimestampMustBeCovered"])
+                self.assertTrue(validity["originalSampleTimestampMustBeCovered"])
+                self.assertEqual(validity["onOutsideInterval"], "DATA_UNAVAILABLE")
+                self.assertEqual(validity["onMissingHistoricalEvidence"], "DATA_UNAVAILABLE")
+                self.assertEqual(validity["onConflictingBindings"], "DATA_UNAVAILABLE")
+
+    def test_namespace_aggregate_discloses_switching_calculation(self):
+        mapping = self.mappings[AGGREGATE]
+        semantics = mapping["recordingRuleSemantics"]
+        self.assertEqual(semantics["groupBy"], ["namespace"])
+        self.assertEqual(semantics["preferredInput"], IRATE)
+        self.assertEqual(semantics["fallbackInput"], RATE5M)
+        self.assertTrue(semantics["mayChangeCalculationBetweenEvaluations"])
+        self.assertFalse(semantics["semanticAlias"])
+        self.assertEqual(len({
+            self.definitions[name]["performanceMeasureDefinitionId"]
+            for name in (AGGREGATE, IRATE, RATE5M)
+        }), 3)
+        description = self.definitions[AGGREGATE]["description"]
+        self.assertIn("each evaluation", description)
+        self.assertIn("namespace", description)
+        self.assertIn("instantaneous", description)
+        self.assertIn("five-minute", description)
 
     def test_supplied_rename_is_preserved_as_source_evidence(self):
         snapshot = (ROOT / "allowlists.yaml").read_text()

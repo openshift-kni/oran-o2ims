@@ -10,7 +10,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parent
-MAPPINGS = json.loads((ROOT / "prometheus-mappings.json").read_text())["mappings"]
+CATALOG = json.loads((ROOT / "prometheus-mappings.json").read_text())
+MAPPINGS = CATALOG["mappings"]
 
 
 class SourceScopeRenderingTests(unittest.TestCase):
@@ -47,7 +48,7 @@ class SourceScopeRenderingTests(unittest.TestCase):
 
     def test_every_source_template_handles_both_matcher_cases(self):
         for mapping in MAPPINGS:
-            if "${sourceScope}" not in mapping["promql"]:
+            if "sourceScopeRequirement" not in mapping:
                 continue
             for matchers in ([], ['source="platform"']):
                 with self.subTest(metric=mapping["measurementName"], matchers=matchers):
@@ -55,10 +56,12 @@ class SourceScopeRenderingTests(unittest.TestCase):
                     self.assertNotRegex(query, r",\s*,|,\s*}")
                     self.assertIn('cluster="example"', query)
                     self.assertNotIn("${sourceScope}", query)
+                    for matcher in matchers:
+                        self.assertIn(matcher, query)
 
     def test_unresolved_channels_remain_blocked(self):
         for mapping in MAPPINGS:
-            if "${sourceScope}" in mapping["promql"]:
+            if "sourceScopeRequirement" in mapping:
                 with self.subTest(metric=mapping["measurementName"]):
                     self.assertEqual(
                         mapping["sourceScopeRequirement"]["onUnresolved"],
@@ -103,6 +106,27 @@ class CounterWindowTests(unittest.TestCase):
                 self.assertTrue(mapping["counterWindow"]["independentOfQueryStep"])
                 self.assertEqual(mapping["counterWindow"]["minimumForwardedSamples"], 2)
                 self.assertNotIn("${step}", mapping["promql"])
+
+    def test_hourly_samples_cannot_supply_default_fifteen_minute_rate(self):
+        mapping = next(entry for entry in MAPPINGS if "counterWindow" in entry)
+        window = self.window_seconds(mapping, 300)
+        self.assertEqual(window, 900)
+        evaluation = 7200
+        hourly_samples = (0, 3600, 7200)
+        five_minute_samples = range(0, evaluation + 1, 300)
+
+        def in_window(samples):
+            return [
+                sample for sample in samples
+                if evaluation - window < sample <= evaluation
+            ]
+
+        self.assertLess(len(in_window(hourly_samples)), 2)
+        self.assertGreaterEqual(len(in_window(five_minute_samples)), 2)
+        self.assertEqual(
+            CATALOG["resultHandling"]["insufficientCounterSamples"],
+            "DATA_UNAVAILABLE",
+        )
 
 
 if __name__ == "__main__":

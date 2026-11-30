@@ -288,9 +288,11 @@ the **resource-scope resolver**, and the **subscription reporter** loop.
    (e.g. `{cluster="...", node="..."}`). See [5.3](#53-resource-scope-resolution-and-layered-attribution).
 2. Resolve `measurementSelectionCriteria` to PromQL metric name(s) via the PM
    Dictionary ([5.2](#52-the-pm-dictionary-metric-catalog)).
-3. Issue a Thanos `query_range` with `step = collectionInterval` over the
-   requested window; map each returned series+sample into the spec's
-   measurement representation (`collectedMeasurements`).
+3. Partition the resolved scope by collecting cluster and verified source
+   binding. Issue a separate Thanos `query_range` with `step = collectionInterval`
+   for each partition over its verified time coverage; map each validated
+   series+sample into the spec's measurement representation
+   (`collectedMeasurements`).
 4. Health of the evaluation feeds `status`
    (`RUNNING`/`DEGRADED`/`FAILED`, [5.6](#56-state-and-status-model)).
 
@@ -709,9 +711,22 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   resolver ([5.3](#53-resource-scope-resolution-and-layered-attribution)) yields
   the matching entities and their identity-label matchers (walking the
   `ClusterResource.ResourceID` hosting edge when the scope is the physical layer);
-  `measurementSelectionCriteria` → catalog entries → `promql` with `${step}`
-  (= `collectionInterval`), `${counterWindow}`, and `<scope>` substituted →
-  Thanos `query_range`.
+  `measurementSelectionCriteria` → catalog entries → partition by collecting
+  cluster and verified source binding → render `promql` with `${step}`
+  (= `collectionInterval`), `${counterWindow}`, and the resource/source matchers
+  → one Thanos `query_range` per binding. Each selector intersects the resource
+  scope with one exact cluster and that cluster's verified source matchers;
+  never combine independent cluster and source regex alternatives. Unresolved
+  bindings block execution of their partition. Merge only validated results,
+  deduplicate equivalent forwarded series, and reject conflicting overlaps.
+  For CPU mappings that require recording-rule provenance, select the forwarded
+  name by the verified calculation and split reads at finite provenance validity
+  boundaries. Query original sample timestamps alongside values; both sample
+  and evaluation timestamps must be covered by the same binding. A current-rule
+  check does not verify historical points. Uncovered timestamps are DATA
+  UNAVAILABLE. These provenance-sensitive queries use `max_source_resolution=0`;
+  missing raw samples yield DATA UNAVAILABLE. The sample catalog documents this
+  in `sourceBindingPolicy` and `recordingRuleRequirement.sourceBinding`.
 - **Reverse (project):** each returned series → read its `resourceIdentityLabels`
   → resolve to the entity at the **scoped layer** (ClusterResource directly, or
   the physical `Resource` through the hosting edge) → emit a
@@ -770,10 +785,17 @@ generated coverage alone does not establish compliance.
 
 #### 5.8.6 Edge cases
 
-Unmappable series (labels resolve to no Resource) are dropped and logged;
-Resources with no series → omitted or `isSuspect`, feeding DATA UNAVAILABLE /
-`status=DEGRADED`; windows served from 5m/1h downsample → `isSuspect=true` with
-the actual step noted.
+Unmappable series (labels resolve to no Resource) are dropped and logged.
+Resources with no series produce no value, feeding DATA UNAVAILABLE /
+`status=DEGRADED`. Returned values served from 5m downsampled data are marked
+`isSuspect=true`, with the source resolution and evaluation step noted.
+Counter-derived `rate(...[counterWindow])` still requires at least two actual
+samples in its window. With a 5m forwarding interval, the default window is
+15m: if only 1h-spaced samples are available, the rate returns no series and is
+reported as DATA UNAVAILABLE, rather than as a suspect value or zero. The same
+sample-count rule applies to other resolutions; returned values at a coarser
+resolution remain suspect. The source resolution and query step are separate
+from `counterWindow`; changing the step cannot supply missing source samples.
 
 ---
 

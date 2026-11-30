@@ -72,9 +72,11 @@ actual supported ResourceType.
   recording expressions, renames and SNO conditions are preserved.
 - [test_metric_semantics.py](test_metric_semantics.py) checks that instantaneous
   and five-minute CPU rates keep distinct definitions, coverage references and
-  queries, and require source-rule verification before evaluation/publication.
+  mapping UUIDs, and require source-rule verification, explicit forwarded-source
+  bindings and provenance validity intervals before evaluation/publication.
 - [test_query_contracts.py](test_query_contracts.py) checks empty and nonempty
-  source-matcher rendering and rate-window recovery after one missed forward.
+  source-matcher rendering, rate-window recovery after one missed forward and
+  insufficient samples at an hourly resolution.
 
 The input combination here is the supplied name-only custom allowlist: its
 positive metric names extend the default platform list. This regeneration does
@@ -197,19 +199,49 @@ and the corresponding `:sum_rate5m` have independent measurement definitions.
 uses the latest two samples;
 [`rate()`](https://prometheus.io/docs/prometheus/latest/querying/functions/#rate)
 averages over its range, here five minutes. Equal units of cores do not make
-the two calculations interchangeable. Each query selects its own recording-rule
-output with no fallback to the other calculation.
+the two calculations interchangeable. These two fixed-calculation definitions
+select a verified output for their required calculation, with no fallback to
+the other calculation.
 
 The supplied ACM snapshot contains a rename from `:sum_irate` to `:sum_rate5m`.
 It is preserved as source evidence, with a catalog annotation in
 `allowlists.yaml`; the snapshot is not a proposed replacement ACM configuration.
-That rename is explicitly excluded from semantic aliasing. Both mappings
-require verification of the original recording rule and forwarding provenance,
-because a stored metric name alone cannot prove how its values were computed.
-If the collector only exposes a renamed instantaneous result under the
-five-minute name, the catalog must report data unavailable for an unverified
-calculation, rather than label one result as the other. Both names remain in
-the captured SNO collection policy.
+That rename is explicitly excluded from semantic aliasing. Each mapping's
+`recordingRuleRequirement.sourceBinding` lists candidate forwarded names and
+queries. The instantaneous definition can read `:sum_irate`, or a forwarded
+`:sum_rate5m` only when provenance proves that it is the renamed instantaneous
+output. This does not assign the instantaneous calculation to the five-minute
+definition. The latter separately requires a verified `rate(...[5m])` output.
+The top-level `promql` is the nominal-name template; candidates are selected by
+verified binding, never by trying queries in order or joining them with `or`.
+An unverified or conflicting binding yields data unavailable. Both names remain
+in the captured SNO collection policy.
+
+Each runtime binding must identify its exact cluster, source channel, source
+matchers, forwarded name, source-rule and forwarding-configuration hashes, and
+a finite UTC validity interval `[validFrom, validUntil)`. Verification of the
+current configuration does not establish historical validity. Split range
+reads at binding boundaries; values outside verified intervals are unavailable.
+Query the candidate's `sampleTimestampPromql` alongside its value query on the
+same time grid, both with `max_source_resolution=0` to use raw forwarded samples.
+If raw samples are unavailable, report data unavailable; downsampled values and
+timestamps cannot establish this provenance coverage.
+Both evaluation time and original forwarded sample timestamp
+must fall within the same verified interval, so instant-selector lookback
+cannot carry an earlier calculation across a boundary. A rule or forwarding
+change ends the old binding and requires a new verification. `sourceWindow`
+still describes the calculation window, separately from provenance validity.
+These artifacts provide binding contracts and candidates; they contain no
+verified live bindings.
+
+The separate `node_namespace_pod_container:container_cpu_usage_seconds_total:sum`
+definition represents the captured namespace aggregate. At each evaluation its
+source rule prefers the namespace sum of `:sum_irate` where present, otherwise
+the namespace sum of `:sum_rate5m`. A namespace can switch calculations between
+evaluations, and different namespaces can use different branches concurrently.
+The aggregate does not encode the chosen branch. Its input calculations need
+producer verification; it is a mixed-calculation measurement under its own
+definition ID, separate from both fixed-calculation definitions.
 
 Recording-rule outputs are queried directly. Existing rates, ratios and sums
 receive no additional `rate()` operation. The CPU utilization percentage
@@ -295,6 +327,22 @@ A ConfigMap data-key name is not itself a series label. If two configurations
 resolve to the same forwarded series, resolve their equivalence and avoid
 duplicate counting. An unresolved source selection still blocks execution;
 it must not be treated as a verified empty matcher list.
+The catalog's `sourceBindingPolicy` requires a separate selector and
+`query_range` per collecting cluster and verified source binding. Intersect the
+resource scope with that exact cluster and its own source matchers before
+rendering. For example, bindings for A/platform and B/ocp yield two queries:
+
+```promql
+up{cluster="A",source="platform"}
+up{cluster="B",source="ocp"}
+```
+
+Do not combine them as `cluster=~"A|B",source=~"platform|ocp"`, which also admits
+the unverified A/ocp and B/platform pairs. Merge results after binding and
+inventory validation, deduplicate equivalent forwarded series, and treat
+conflicting overlaps as unavailable. CPU provenance intervals further partition
+the queries by verified time coverage.
+
 For selector-only allow-list entries, the original matcher restrictions are
 included in the template; alternative selectors remain alternatives joined by
 PromQL `or`.
@@ -327,7 +375,7 @@ participates in identity or content hashes. Existing dictionary and definition
 identifiers remain stable. Adding the independent instantaneous CPU definition
 does not renumber the five-minute definition.
 
-CPU rate identity regression checks can be run from the repository root with:
+Dictionary and query regression checks can be run from the repository root with:
 
 ```bash
 python3 -B -m unittest discover -s docs/proposals/performance-dictionaries -p 'test_*.py'
