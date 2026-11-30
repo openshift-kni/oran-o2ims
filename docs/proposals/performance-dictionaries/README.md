@@ -1,0 +1,294 @@
+<!--
+SPDX-FileCopyrightText: Red Hat
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
+# Generated performance dictionaries
+
+**These files are not publishable O-RAN dictionaries.** Review found three
+incorrect `CC` assignments for raw lifetime counters and two unsupported `SI`
+assignments for instantaneous status gauges. Those five `collectionMethod`
+values have been withdrawn and are now `null` in this local draft format.
+New source definitions also leave the O-RAN collection method unresolved when
+the allow list supplies no measurement contract. All three dictionaries
+explicitly record incomplete standards validation. Resource attribution is
+assigned independently of that review.
+
+Draft dictionaries generated from the default ACM allow-list contents supplied
+on 2026-11-26 and the custom allowlist containing the seven Ironic metric names
+supplied by the user, using the mapping model in
+[the performance proposal](../o2ims-performance.md#583-catalog-entry-schema).
+The captured default snapshot contains `observability-metrics-allowlist` at
+resource version `27155623`. The custom ConfigMap is a separate generation
+input, [observability-metrics-custom-allowlist.yaml](observability-metrics-custom-allowlist.yaml);
+the original default snapshot remains unchanged.
+
+| Dictionary | Definitions | Scope |
+|------------|------------:|-------|
+| [ClusterResource (Kubernetes node)](cluster-resource.json) | 52 | Node capacity, operations, OS measurements, devices, volumes and metadata |
+| [NodeCluster](node-cluster.json) | 235 | Cluster measurements and cluster-associated workload, virtualization, storage, control-plane, health, policy and recommendation series |
+| [PhysicalServer](physical-server.json) | 20 | Seven direct Ironic/BMC measurements and 13 host OS measurements conditional on a confirmed one-to-one bare-metal hosting relationship |
+
+The 307 definitions account for all 291 `(data section, metric name)` candidates.
+There are 286 canonical source candidates and five compatibility aliases.
+Several definitions can share a source: capacity and allocatable gauges are
+split by resource/unit; raw counters and rates have separate meanings;
+physical-host definitions reuse node measurements through the inventory hosting
+edge. Existing names and identifiers are preserved. New platform definitions
+use their source metric names; user-workload definitions prefix those names with
+`uwl.` to keep configuration provenance distinct.
+
+These are reviewable data artifacts. `format`, `status`, `source`,
+`inventoryResourceTypeId`, `standardsValidation`, `contentSha256` and the array/envelope names are local
+draft-format fields. Definition fields follow the proposal's section 5.8.3
+example. The files have not been validated against the WG10 dictionary schema
+and are not ready-to-serve O-RAN API responses. Resource classes are templates:
+no live inventory ResourceType UUIDs were supplied, so
+`inventoryResourceTypeId` remains `null` until each dictionary is bound to an
+actual supported ResourceType.
+
+## Supporting files
+
+- [allowlists.yaml](allowlists.yaml) preserves both supplied default ConfigMap data
+  sections, `metrics_list.yaml` and `uwl_metrics_list.yaml`, in a YAML List.
+  Metadata is reduced to source identity and resource version; insignificant
+  trailing whitespace is removed. Recording and collection expressions retain
+  the escaped quotes present in the supplied data.
+- [observability-metrics-custom-allowlist.yaml](observability-metrics-custom-allowlist.yaml)
+  supplies seven additional platform metric names for this generation. The
+  effective platform `names` list contains the 214 default names plus these
+  seven additions; user-workload configuration is unchanged.
+- [prometheus-mappings.json](prometheus-mappings.json) maps each definition UUID
+  to a PromQL template, source metrics, required identity labels, dimensions and
+  validation requirements. These implementation mappings are separate from the
+  dictionary definitions.
+- [coverage.json](coverage.json) accounts for all 291 distinct
+  `(data section, metric name)` candidates, including selector-only metrics,
+  recording-rule outputs, rename endpoints and dynamic collection entries.
+  It assigns every candidate to a resource class and dictionary definition:
+  286 are `MAPPED_TO_DRAFT` and five are `MAPPED_COMPATIBILITY_ALIAS`, referring
+  to their canonical-name definitions. None is deferred. Original selectors,
+  recording expressions, renames and SNO conditions are preserved.
+
+The input combination here is the supplied name-only custom allowlist: its
+positive metric names extend the default platform list. This regeneration does
+not implement arbitrary ACM override, removal or custom recording-rule merging.
+
+## Ironic hardware metrics custom allow list
+
+[observability-metrics-custom-allowlist.yaml](observability-metrics-custom-allowlist.yaml)
+is an ACM ConfigMap for the six Ironic `baremetal_*` temperature and health
+families identified in the feasibility spike, plus
+`baremetal_last_payload_timestamp_seconds` for per-node payload freshness.
+The timestamp metric is documented in the
+[Ironic exporter release notes](https://docs.openstack.org/releasenotes/ironic-prometheus-exporter/2024.1.html).
+The ConfigMap uses the hub namespace and platform-metric key described in
+[ACM's custom metrics documentation](https://docs.redhat.com/en/documentation/red_hat_advanced_cluster_management_for_kubernetes/2.14/html/observability/observing-environments-intro#observability-adding-custom-metrics).
+
+The exporter and its Prometheus scraping must already be enabled. This file
+allows ACM forwarding of metrics that are present; it does not enable BMC
+collection or guarantee that every sensor family is available on every host.
+It contains explicit metric names rather than the internal `ironic_*`
+provisioning-operation metrics.
+
+`machine_nvm_avg_power_budget_watts`, listed alongside the hardware metrics in
+the earlier spike, is a
+[cAdvisor NVM power-budget metric](https://github.com/google/cadvisor/blob/master/docs/storage/prometheus.md),
+not an Ironic sensor metric, and is not included here.
+
+If the custom ConfigMap already exists, merge these names into its existing
+`data.metrics_list.yaml` content to retain other additions, exclusions and
+rules. From `docs/proposals`, apply the prepared configuration with:
+
+```bash
+oc apply -f performance-dictionaries/observability-metrics-custom-allowlist.yaml
+```
+
+Verify forwarding in ACM Thanos, including the hub's `local-cluster` collector
+for hub-hosted Ironic metrics, with:
+
+```promql
+{__name__=~"baremetal_(temp_cpu_celsius|temp_systemboard_celsius|temperature_status|fan_status|power_status|drive_status|last_payload_timestamp_seconds)"}
+```
+
+This configuration is included as a local dictionary-generation input.
+`source.customAllowlistIncluded` is `true` and source metadata identifies both
+input files. The captured `allowlists.yaml` still preserves the original
+default-only snapshot. These artifacts do not establish whether the custom
+ConfigMap has been applied or whether the metrics are already forwarded to ACM.
+
+## Resource attribution
+
+The target classes are cluster, node and physical server. Pod, container, VM,
+namespace, service and volume labels describe the subject of a series within
+one of those resource layers; they do not require additional dictionary
+ResourceTypes. Missing unit/type metadata is recorded separately and does not
+prevent assigning the resource class.
+
+Cluster-wide and workload/service series are associated with the observed
+owning/origin `cluster` and retain their remaining labels as dimensions. This
+includes recommendation, health, policy, storage and user-workload series.
+A VM or hosted-control-plane label does not automatically change that cluster
+identity: attribution to a different represented cluster requires a verified
+inventory relationship. A cluster-associated per-pod or per-service value is
+not presented as a cluster total.
+
+Node-local kubelet, machine-capacity, node-specific descheduler, accelerator and
+node-metadata series are assigned to KubernetesNode. Where the supplied data
+does not establish an identity label, the mapping specifies a node-label or
+exporter-target-to-inventory join and records the required validation. It does
+not equate an arbitrary exporter `instance` with a node hostname. The 13
+PhysicalServer definitions derived from node OS measurements retain the
+one-to-one hosting requirement. The seven direct Ironic/BMC definitions resolve
+to the physical inventory Resource without requiring a Kubernetes node or
+a one-to-one hosting relationship.
+
+For direct hardware measurements, resolve `node_name` through the named
+BareMetalHost, `node_uuid` through the Ironic node identifier held in
+`BareMetalHost.status.provisioning.ID`, or `redfish_system_uuid` through a
+verified BMC/system UUID association. The Ironic UUID is not assumed to equal a
+Kubernetes UID. The `cluster` label identifies the collecting cluster, while
+`instance` identifies the exporter endpoint; neither alone identifies the
+physical server. The mapping records these alternative joins and omits
+unresolved or ambiguous series.
+
+Hardware status definitions use the unit hint `status` and preserve the
+producer's codes and sensor labels. They are not declared boolean or assigned
+SI automatically. Temperature definitions use `celsius`; payload freshness uses
+`seconds` for the Unix timestamp value. The observation time remains the
+Prometheus sample timestamp. All seven collection methods remain unresolved
+draft fields, independently of their completed resource-class assignments.
+
+New source mappings use no implicit aggregation and preserve all remaining
+labels. Cluster totals, weighted ratios and latency percentiles require
+separate named recipes with an appropriate aggregation; simply summing every
+source value would change its meaning. Info/label families are retained as
+`CONTEXT_INDICATOR` entries so their labels remain available without treating a
+constant info-series value as a utilization KPI.
+
+The former blanket deferrals by metric family have been removed. Resource
+attribution is now assigned for every candidate; unresolved producer units,
+runtime identity bindings and collection methods have their own review fields.
+Unit values on newly added definitions are either policy hints requiring
+producer validation, or `null` when the unit cannot be determined (including
+mixed-resource gauges). A null unit is a local draft placeholder.
+
+## Query and value semantics
+
+Recording-rule outputs are queried directly. Existing rates, ratios and sums
+receive no additional `rate()` operation. The CPU utilization percentage
+explicitly multiplies the source ratio by 100; its source rule's scale must be
+confirmed before publication. Raw CPU-time and memory-pressure queries still
+return lifetime-counter snapshots in seconds, but their O-RAN collection method
+is unresolved. The 58 `GAUGE` values are proposals for the returned
+measurements, not verified WG10 assignments. Prometheus source kinds remain
+separate in `sourceMetricKinds`; a source type alone does not determine an
+O-RAN collection method.
+
+[3GPP TS 32.404, clause 3.3(b)](https://www.etsi.org/deliver/etsi_ts/132400_132499/132404/18.03.00_60/ts_132404v180300p.pdf#page=11)
+lists collection methods.
+[3GPP TS 32.401, clause 4.2.2](https://www.etsi.org/deliver/etsi_ts/132400_132499/132401/19.00.00_60/ts_132401v190000p.pdf#page=14)
+defines CC with a reset at each granularity period. A Prometheus lifetime
+counter is not equivalent to that result. Likewise, SI requires collection
+behavior beyond reading a boolean gauge. No interval conversion or SI sampling
+has been implemented by these templates.
+
+| Dictionary | Measurement | Withdrawn assignment |
+|------------|-------------|----------------------|
+| KubernetesNode | `cpuTimeSeconds` | `CC` |
+| KubernetesNode | `memoryPressureWaitingTimeSeconds` | `CC` |
+| PhysicalServer | `cpuTimeSeconds` | `CC` |
+| KubernetesNode | `nodeCondition` | `SI` |
+| KubernetesNode | `nodeUnschedulable` | `SI` |
+
+`prometheus-mappings.json` records each withdrawal and its reason under
+`collectionMethodReview`. New source definitions record their method as
+`UNSPECIFIED`, separately from resource attribution. Every mapping requires
+`standardsCollectionMethod` validation. `null` is an unresolved draft placeholder,
+not a claim that the actual O-RAN schema accepts a null collection method.
+Query templates, source references and identifiers are retained; resource-class
+coverage does not establish standards conformance for the other fields.
+
+The supplied snapshot changes three assumptions in the proposal's golden set:
+
+- `instance_device:node_disk_io_time_seconds:rate1m` and
+  `instance_device:node_disk_io_time_weighted_seconds:rate1m` are already
+  allow-listed. Disk busy-time and weighted-time rates can use those outputs
+  without forwarding the raw disk counters. This establishes configured
+  coverage, not observed series availability. Both retain the `device`
+  dimension; weighted time is not a bounded utilization percentage.
+- The listed cluster memory ratio is `cluster:memory_usage:ratio`, rather than
+  `cluster:memory_utilized:ratio` in the proposal's table.
+- The default snapshot contains no `baremetal_*` metrics. The supplied custom
+  list now adds seven hardware definitions: two temperatures, four status
+  families and one payload timestamp. No power-draw or NVM power-budget
+  definition is added; `baremetal_power_status` is a status code, not watts.
+
+Node-exporter mappings use `(cluster, instance)` according to the earlier
+[feasibility findings](../../spike/perf-spike-findings.md#risk-1--identity-join-make-or-break--green).
+Node-specific kube-state-metrics mappings use `(cluster, node)`, because its `instance` label
+identifies the exporter. Cluster mappings require `cluster`. Each join needs
+verification against the current series and inventory. Host OS PhysicalServer
+mappings walk `ClusterResource.ResourceID`; they must be omitted for virtualized,
+one-to-many, missing or ambiguous hosting relationships. They represent the
+host OS view. Direct hardware mappings instead resolve BMC/BareMetalHost
+identity as described above.
+
+`${scope}` is a template placeholder for nonempty, inventory-derived, escaped
+label matchers appropriate to each mapping's identity labels. An empty resolved
+scope returns no records. `${counterWindow}` is independent of the query step:
+use at least `max(5m, 2 * effective ACM forwarding interval)` and require two
+forwarded samples. Templates are not executable until these variables are
+resolved. Recording rules are evaluated by ACM; raw metrics referenced only
+inside their expressions need not themselves be forwarded to Thanos.
+
+New source templates also use `${sourceScope}` for verified runtime matchers
+that distinguish the configured platform and user-workload sources. A ConfigMap
+data-key name is not itself a series label. If two configurations resolve to
+the same forwarded series, resolve their equivalence and avoid duplicate
+counting. Do not execute these templates until source selection is resolved.
+For selector-only allow-list entries, the original matcher restrictions are
+included in the template; alternative selectors remain alternatives joined by
+PromQL `or`.
+
+Keep semantic dimensions such as `cpu`, `mode`, `device`, `mountpoint`, `fstype`,
+`condition` and `status`. Validate any additional retained labels and their
+representation in the final report schema. Do not discard dimensions, sum
+legacy gauges with their replacement gauges, or arbitrarily select among
+multiple series for the same resource and dimensions. Missing series yield
+data unavailable; non-finite samples are omitted.
+
+## Identifiers and publication
+
+Dictionary and definition UUIDs are deterministic UUIDv5 values. Their namespace
+is UUIDv5 of `uuid.NAMESPACE_URL` and
+`https://github.com/openshift-kni/oran-o2ims/performance-dictionaries/draft/v1`.
+Dictionary names are the resource class; definition names are
+`<resource class>/<measurementName>`. Measurement integers use the final four
+UUID bytes as an unsigned big-endian integer, replacing zero with one. The
+generated set has no UUID or integer collisions. Sorting or removing unrelated
+entries does not renumber surviving definitions. These identifiers are local
+draft allocations, not standardized measurement IDs.
+
+`source.parsedDataSha256` hashes the input map from each ConfigMap's name to its
+parsed data sections, serialized by Python `json.dumps(..., sort_keys=True)`.
+`source.effectiveDataSha256` hashes the effective sections after adding the
+custom names to the default platform list. Each dictionary's `contentSha256`
+similarly hashes its ordered definition array. No generation timestamp
+participates in identity or content hashes. The 300 existing definitions,
+their identifiers and their query mappings are unchanged by this regeneration.
+
+All dictionaries remain `DRAFT_REQUIRES_VALIDATION`. The allow list establishes
+collection configuration, not current data availability or a complete metric
+contract. Publication requires live series/label validation, deployed rule or
+metric metadata validation for types and units, unambiguous inventory joins,
+and reconciliation with the actual WG10 dictionary schema. Conditional SNO
+collection, compatibility renames and legacy metric names are retained in the
+coverage report. No Thanos data or live metadata was supplied for this
+generation.
+
+Producer references for interpreting the draft mappings:
+[kube-state-metrics node metrics](https://github.com/kubernetes/kube-state-metrics/blob/main/docs/metrics/cluster/node-metrics.md),
+[OpenShift cluster recording rules](https://github.com/openshift/cluster-monitoring-operator/blob/main/assets/cluster-monitoring-operator/prometheus-rule.yaml).
+These describe upstream behavior; the deployed versions still need validation.

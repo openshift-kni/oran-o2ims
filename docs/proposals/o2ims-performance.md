@@ -83,7 +83,7 @@ version 2.3.0) **using ACM Observability as the sole metrics source, without
 changing any ACM Observability fundamentals** (collection, storage, retention,
 allowlist, or Thanos topology).
 
-**Core idea.** ACM Observability already runs a complete, continuously-running
+ACM Observability already runs a complete, continuously-running
 performance measurement pipeline: managed-cluster collectors scrape Prometheus
 and remote-write to a hub-side Thanos stack with long-term object storage,
 queryable through a PromQL-compatible endpoint. The O2IMS Performance service
@@ -175,10 +175,9 @@ Series carry labels that identify scope — notably `cluster` /
 `clusterID` (managed cluster), `node`, `namespace`, `instance`, `pod`, etc. —
 which is what lets us resolve an O2IMS resource scope to a Thanos selector.
 
-> Precedent in this repo: the **alarms** service already integrates
-> non-invasively with ACM Observability by merging an O-RAN receiver into the
-> existing `alertmanager-config` secret in
-> `open-cluster-management-observability`
+> The **alarms** service already integrates non-invasively with ACM
+> Observability by merging an O-RAN receiver into the existing `alertmanager-config`
+> secret in `open-cluster-management-observability`
 > (`internal/service/alarms/internal/alertmanager/config.go`, using
 > `ctlrutils.OpenClusterManagementObservabilityNamespace`). The Performance
 > service follows the same "read/augment, never restructure" philosophy, but
@@ -235,7 +234,7 @@ This reinterprets two spec fields, which we document as behavioral contracts:
   time; `collectedMeasurements` is projected from the Thanos result set rather
   than read from a local store.
 
-Trade-off accepted: we rely on ACM/Thanos availability for every read, and we
+Trade-off accepted: We rely on ACM/Thanos availability for every read, and we
 cannot serve measurements for windows ACM did not retain. Both are acceptable
 because ACM *is* the Performance Measurement Store by design. See
 [Section 6](#6-semantic-gaps-and-how-we-resolve-them).
@@ -297,7 +296,7 @@ the **resource-scope resolver**, and the **subscription reporter** loop.
 
 #### Query access: in-cluster Thanos Querier
 
-**Decision: the Performance service queries the in-cluster
+**Decision: The Performance service queries the in-cluster
 `observability-thanos-query.open-cluster-management-observability.svc` Thanos
 Querier directly, and does not route through `rbac-query-proxy`.** Rationale:
 
@@ -635,15 +634,27 @@ only exist as a non-standard extra, outside O2 conformance.
 | Definition | none (name only) | `PerformanceMeasureDefinition` (unit, method, objectClass) | synthesized dictionary |
 | Time/resolution | scrape-aligned, downsampled | `timeStamp` at `collectionInterval` | `step` + `isSuspect` on resolution mismatch |
 
-`collectionMethod` is the key reconciliation lever:
+Prometheus source type and O-RAN `collectionMethod` must be modeled separately.
+The method describes how the reported measurement is obtained; it cannot be
+assigned automatically from Prometheus `TYPE`. In particular,
+[3GPP TS 32.401, clause 4.2.2](https://www.etsi.org/deliver/etsi_ts/132400_132499/132401/19.00.00_60/ts_132401v190000p.pdf#page=14)
+defines CC with a reset at each granularity period. A raw Prometheus lifetime
+counter or its rate is not that measurement. The target WG10 dictionary schema
+and each measurement's collection behavior must be validated before publication.
 
-| `collectionMethod` | Prom type | PromQL transform |
-|---|---|---|
-| CC (cumulative counter) | counter | `rate()` / `increase()` over `counterWindow` (≥2 samples) |
-| GAUGE | gauge | raw / `avg_over_time` / `last_over_time` |
-| DER (discrete event) | counter | `increase()` over `counterWindow` |
-| SI (status inspection) | gauge | instant sample |
-| (histogram/summary) | histogram | `histogram_quantile(q, rate(..._bucket[counterWindow]))` |
+| Source/result | Mapping requirement |
+|---|---|
+| Raw lifetime-counter snapshot | Collection method unresolved; do not label it CC solely because Prometheus calls the source a counter |
+| Counter-derived rate | `rate(...[counterWindow])` yields a rate with corresponding units; GAUGE is a proposed result classification requiring standards validation |
+| Instantaneous gauge | A proposed GAUGE result; validate the target definition and units |
+| CC result | Requires defined per-granularity accumulation/reset semantics, not a raw lifetime snapshot or an arbitrary rate window |
+| SI result | Requires the specified sampling and per-granularity processing; a boolean status gauge alone does not establish SI |
+| DER result | Requires the specified event-registration behavior; `increase()` of a scalar counter alone does not establish DER |
+| Histogram-derived scalar | Requires a reviewed quantile/aggregation recipe, dimensions, units and collection method |
+
+The [generated draft dictionaries](performance-dictionaries/README.md) retain
+unresolved collection methods explicitly; they are not publishable O-RAN
+dictionaries.
 
 #### 5.8.3 Catalog entry schema
 
@@ -712,23 +723,26 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
 We do **not** hand-author a recipe per metric. The catalog is mostly generated;
 the hand-written part is small and per-*pattern*:
 
-1. **Scope bounds the problem.** Only metrics whose labels carry O-Cloud
-   resource identity (`cluster`, `node`, storage/pool labels) qualify;
-   pod/container/runtime metrics self-filter out. "All Prom metrics" becomes the
-   node/cluster/storage-scoped subset of the ACM allowlist — tens to
-   low-hundreds, per a few ResourceTypes.
+1. **Assign the resource layer.** Every allow-listed metric is associated with
+   its owning cluster, node or physical server. Pod, container, VM, namespace,
+   service and volume labels remain dimensions within those resource layers;
+   they do not require additional dictionary ResourceTypes. Cluster-associated
+   series are not automatically cluster totals. Attribution, unit/type review,
+   collection method and any aggregation recipe are separate decisions.
 2. **Auto-generate the long tail** from Prometheus metadata: `/api/v1/metadata`
-   gives `TYPE` (→ `collectionMethod`) and `HELP` (→ `description`); the
-   name-suffix convention gives `measurementUnit`; `/api/v1/labels` + series
-   sampling give available identity labels; IDs are synthesized (stable hash of
-   name+type). A raw gauge yields `promql: <name>{<scope>}`, a counter yields
-   `rate(<name>{<scope>}[counterWindow])` — where `counterWindow` is independent
-   of the query step and long enough to span at least two forwarded samples
-   (default `max(5m, 2× the effective collection interval)`) — zero per-metric
-   authoring.
+   gives `TYPE` (→ source metric kind, not an automatic O-RAN `collectionMethod`)
+   and `HELP` (→ `description`); the
+   name-suffix convention provides a unit hint requiring producer validation;
+   `/api/v1/labels` + series sampling give available identity labels. IDs are
+   stable within the resource class. Default source templates read the
+   forwarded value and preserve remaining labels as dimensions. Counter rates
+   are separate explicit derived definitions using `rate(...[counterWindow])`,
+   where the window is independent of the query step and long enough to span
+   at least two forwarded samples (default `max(5m, 2× the effective collection
+   interval)`). Unknown metadata does not prevent assigning a resource class.
 3. **Hand-write only a compact mapping-policy file** (per-pattern, not
    per-metric): owning-layer rules that map a metric source/label-set to its
-   ResourceType (`node-exporter {cluster,node}` → KubernetesNode; BMC/Redfish →
+   ResourceType (`node-exporter {cluster,instance}` → KubernetesNode; BMC/Redfish →
    PhysicalServer) plus the hosting relationship per ResourceType (so the
    resolver knows whether overlap metrics attach to the physical server directly
    (1:1) or via aggregation (1:N)); unit/type overrides for exceptions; and
@@ -745,9 +759,10 @@ hand-written mapping-policy file ─┘        ↓ validate vs live allowlist
 ```
 
 **Coverage degrades gracefully:** Tier 0 = ~30 curated KPIs per ResourceType
-(ship with MVP); Tier 1 = auto-generated pass-through definitions for the rest
-(compliant, if less polished); Tier 2 = composites on demand. A metric without a
-curated entry still yields compliant output — never all-or-nothing.
+(ship with MVP); Tier 1 = auto-generated pass-through definitions for the rest;
+Tier 2 = composites on demand. Every candidate receives a resource attribution.
+Publication separately requires schema and measurement-semantic validation;
+generated coverage alone does not establish compliance.
 
 #### 5.8.6 Edge cases
 
@@ -942,7 +957,7 @@ allowlist; ⚠️ requires a `observability-metrics-custom-allowlist` entry.
 | networkReceiveDrops | GAUGE | pkt/s | `instance:node_network_receive_drop_excluding_lo:rate1m` | ✅ |
 | networkTransmitDrops | GAUGE | pkt/s | `instance:node_network_transmit_drop_excluding_lo:rate1m` | ✅ |
 | majorPageFaults | GAUGE | faults/s | `instance:node_vmstat_pgmajfault:rate1m` | ✅ |
-| diskIoUtilization | CC | ratio | `rate(node_disk_io_time_seconds_total[${counterWindow}])` | ⚠️ |
+| diskIoUtilization | GAUGE | ratio | `rate(node_disk_io_time_seconds_total[${counterWindow}])` | ⚠️ |
 
 **NodeCluster — per cluster** — aggregate scope
 
