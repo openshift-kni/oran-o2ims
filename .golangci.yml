@@ -124,10 +124,17 @@ linters:
       context: scope
       attr-only: true
     wrapcheck:
+      # Errors returned from these packages are deliberately typed: wrapping
+      # them would break errors.As(*typederrors.InputError) and the exit-code
+      # carried by exit.Error.
+      ignore-package-globs:
+        - github.com/openshift-kni/oran-o2ims/internal/typed-errors
+        - github.com/openshift-kni/oran-o2ims/internal/exit
       ignore-sigs:
         - .Errorf(
         - errors.New(
         - errors.Unwrap(
+        - errors.Join(
         - .Wrap(
         - .Wrapf(
         - .WithMessage(

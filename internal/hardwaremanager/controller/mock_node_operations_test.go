@@ -5,6 +5,7 @@
 //
 //	mockgen -source=node_operations.go -destination=mock_node_operations_test.go -package=controller
 //
+
 // Package controller is a generated GoMock package.
 package controller
 
@@ -19,6 +20,7 @@ import (
 type MockNodeOps struct {
 	ctrl     *gomock.Controller
 	recorder *MockNodeOpsMockRecorder
+	isgomock struct{}
 }
 
 // MockNodeOpsMockRecorder is the mock recorder for MockNodeOps.

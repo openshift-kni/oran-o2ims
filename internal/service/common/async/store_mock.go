@@ -5,6 +5,7 @@
 //
 //	mockgen -source=store.go -destination=store_mock.go -package=async
 //
+
 // Package async is a generated GoMock package.
 package async
 
@@ -21,6 +22,7 @@ import (
 type MockAsyncEventHandler struct {
 	ctrl     *gomock.Controller
 	recorder *MockAsyncEventHandlerMockRecorder
+	isgomock struct{}
 }
 
 // MockAsyncEventHandlerMockRecorder is the mock recorder for MockAsyncEventHandler.

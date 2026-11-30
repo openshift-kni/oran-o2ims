@@ -5,6 +5,7 @@
 //
 //	mockgen -source=client.gen.go -destination=mock_generated/mock_client.gen.go -package=mock_generated
 //
+
 // Package mock_generated is a generated GoMock package.
 package mock_generated
 
@@ -23,6 +24,7 @@ import (
 type MockHttpRequestDoer struct {
 	ctrl     *gomock.Controller
 	recorder *MockHttpRequestDoerMockRecorder
+	isgomock struct{}
 }
 
 // MockHttpRequestDoerMockRecorder is the mock recorder for MockHttpRequestDoer.
@@ -61,6 +63,7 @@ func (mr *MockHttpRequestDoerMockRecorder) Do(req any) *gomock.Call {
 type MockClientInterface struct {
 	ctrl     *gomock.Controller
 	recorder *MockClientInterfaceMockRecorder
+	isgomock struct{}
 }
 
 // MockClientInterfaceMockRecorder is the mock recorder for MockClientInterface.
@@ -484,6 +487,7 @@ func (mr *MockClientInterfaceMockRecorder) GetSubscriptions(ctx, params any, req
 type MockClientWithResponsesInterface struct {
 	ctrl     *gomock.Controller
 	recorder *MockClientWithResponsesInterfaceMockRecorder
+	isgomock struct{}
 }
 
 // MockClientWithResponsesInterfaceMockRecorder is the mock recorder for MockClientWithResponsesInterface.

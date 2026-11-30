@@ -5,6 +5,7 @@
 //
 //	mockgen -source=infrastructure.go -destination=generated/mock_infrastructure_client.generated.go -package=generated
 //
+
 // Package generated is a generated GoMock package.
 package generated
 
@@ -21,6 +22,7 @@ import (
 type MockClient struct {
 	ctrl     *gomock.Controller
 	recorder *MockClientMockRecorder
+	isgomock struct{}
 }
 
 // MockClientMockRecorder is the mock recorder for MockClient.
