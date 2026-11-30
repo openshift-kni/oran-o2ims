@@ -293,8 +293,9 @@ the **resource-scope resolver**, and the **subscription reporter** loop.
    for each partition over its verified time coverage; map each validated
    series+sample into the spec's measurement representation
    (`collectedMeasurements`). The fixed-calculation CPU definitions instead
-   read raw sample pairs as described in [5.8.4](#584-translation), so provenance
-   checks use each value's own original sample timestamp.
+   require marker-preserving StoreAPI reads as described in
+   [5.8.4](#584-translation), so provenance and stale-boundary checks use one
+   consistent source history.
 4. Health of the evaluation feeds `status`
    (`RUNNING`/`DEGRADED`/`FAILED`, [5.6](#56-state-and-status-model)).
 
@@ -723,26 +724,35 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   deduplicate equivalent forwarded series, and reject conflicting overlaps.
   For CPU mappings that require recording-rule provenance, select the forwarded
   name by the verified calculation and split reads at finite provenance validity
-  boundaries. These definitions use `/api/v1/query` with a candidate's raw range
-  selector (`rawSamplesPromql`) and `max_source_resolution=0`, rather than separate
-  value and timestamp queries. The range vector returns original timestamp/value
-  pairs from stored samples. Keep each pair intact while projecting onto the
-  evaluation grid under the freshness policy; both its sample timestamp and the
-  evaluation time must be covered by the same binding. Never attach a timestamp
-  from another request to a previously read value, including after a retry or
-  delayed ingestion. Reject an out-of-interval pair even if a later sample is
-  in the interval. A current-rule check does not verify historical points;
-  uncovered timestamps, missing raw samples or unpaired values are DATA
-  UNAVAILABLE. Raw range vectors omit stale markers, so subsequently evaluate
-  the candidate's `seriesPresencePromql` instant selector via `query_range`,
-  with raw resolution on the original job grid clipped to the binding. Publish
-  a pair only when this guard returns `1` for its exact non-name source-label
-  set at that evaluation. Missing presence, a stale series, or a failed or
-  partial guard response is DATA UNAVAILABLE; never carry presence forward.
-  This guard only suppresses output; it cannot supply a source timestamp or
-  replace the pair's provenance checks. Repeat it after a raw-read retry.
-  The sample catalog documents this in `sourceBindingPolicy` and
-  `recordingRuleRequirement.sourceBinding.sampleRead`.
+  boundaries. For these definitions, compile the candidate's `sourceSelector`
+  into a raw gRPC `thanos.Store/Series` read through the existing Querier. Request
+  raw chunks with `max_resolution_window=0`, `aggregates=[RAW]`,
+  `skip_chunks=false` and `partial_response_strategy=ABORT`. Read the requested
+  interval plus lookback, preserving every stale marker and all source/replica
+  labels. Buffer split chunks and reject partial or conflicting results. The
+  deployed path must provide a verified consistent per-series read view; stream
+  completion alone is insufficient. If that capability is unavailable or
+  unverified, report DATA UNAVAILABLE without changing ACM. An HTTP range vector
+  cannot supply this proof because it omits stale markers.
+
+  Decode raw events before non-finite filtering. Select the latest event at or
+  before each evaluation; if it is stale, emit no value. For a retained pair at
+  `s` and evaluation `t`, explicitly reject any stale boundary in `(s, t]` from
+  that same complete read view. A resumed series requires selecting its newer
+  complete pair. For example, events `90: value`, `100: stale`, `130: new value`
+  reject the retained sample at 90 for evaluation 150, even if a later presence
+  query returns `1`. Check the selected pair and evaluation against provenance
+  and lookback limits. Retries replace the entire history and selected pair.
+
+  The separate instant-selector `seriesPresencePromql` query remains a veto on
+  the original job grid, with raw resolution and replica deduplication disabled.
+  Missing, stale, partial or unmatched presence suppresses output; it cannot
+  prove boundary-free history, supply a timestamp or validate an older pair.
+  The catalog documents the read and rejection rules in
+  `recordingRuleRequirement.sourceBinding.sampleRead`, with an executable
+  reference in `performance-dictionaries/cpu_sample_projection.py`. Publication
+  reflects the verified read view; later ingestion may revise historical data.
+
 - **Reverse (project):** each returned series → read its `resourceIdentityLabels`
   → resolve to the entity at the **scoped layer** (ClusterResource directly, or
   the physical `Resource` through the hosting edge) → emit a

@@ -70,6 +70,9 @@ actual supported ResourceType.
   287 are `MAPPED_TO_DRAFT` and four are `MAPPED_COMPATIBILITY_ALIAS`, referring
   to their canonical-name definitions. None is deferred. Original selectors,
   recording expressions, renames and SNO conditions are preserved.
+- [cpu_sample_projection.py](cpu_sample_projection.py) is an executable reference
+  for selecting a CPU pair from verified raw events, rejecting intervening stale
+  markers, incomplete history and conflicting samples. It has no storage client.
 - [test_metric_semantics.py](test_metric_semantics.py) checks that instantaneous
   and five-minute CPU rates keep distinct definitions, coverage references and
   mapping UUIDs, and require source-rule verification, explicit forwarded-source
@@ -214,8 +217,8 @@ queries. The instantaneous definition can read `:sum_irate`, or a forwarded
 output. This does not assign the instantaneous calculation to the five-minute
 definition. The latter separately requires a verified `rate(...[5m])` output.
 For these two definitions, top-level `promql` illustrates the nominal name;
-publication uses a candidate's `rawSamplesPromql` under its binding's
-`sampleRead` contract, with a per-evaluation `seriesPresencePromql` guard.
+publication uses the candidate's `sourceSelector` with the marker-preserving
+StoreAPI `sampleRead` contract, plus a per-evaluation `seriesPresencePromql` veto.
 Select candidates by verified binding, never by trying
 queries in order or joining them with `or`.
 An unverified or conflicting binding yields data unavailable. Both names remain
@@ -226,46 +229,58 @@ matchers, forwarded name, source-rule and forwarding-configuration hashes, and
 a finite UTC validity interval `[validFrom, validUntil)`. Verification of the
 current configuration does not establish historical validity. Split range
 reads at binding boundaries; values outside verified intervals are unavailable.
-Read each candidate's raw range vector through `/api/v1/query`, with
-`time` set to the segment's last evaluation and `max_source_resolution=0`.
-`${rawSampleWindow}` covers the evaluation segment plus its resolved freshness
-lookback before the first evaluation; it does not change the CPU calculation.
-The [range-vector response](https://prometheus.io/docs/prometheus/latest/querying/api/#range-vectors)
-contains `[originalSampleTimestamp, value]` pairs. Keep each pair intact when
-projecting onto the job's evaluation grid under the mapping's freshness policy.
-Check both evaluation time and that value's own sample timestamp against the
-same binding. Do not join a value response to an independent `timestamp()`
-response, even when their evaluation grids match. A retry replaces the whole
-sample pair. If raw samples or a trustworthy pair are unavailable, report data
-unavailable; downsampled values and timestamps cannot establish this coverage.
+A raw HTTP range vector discards stale markers. A later presence check can
+also miss a stale interval followed by a resumed series, so neither proves
+that an older retained sample remained current through the evaluation.
+The publication path therefore requires a complete raw event history from
+one verified consistent read view of the exact physical series.
 
-For example, with a binding `[100, 200)`, a returned pair `[90, "0.2"]` is
-unavailable. If `[110, "0.8"]` arrives later, its timestamp cannot validate the
-earlier `0.2` value. Only the complete `[110, "0.8"]` pair can be considered
-under this binding. This rule applies to both fixed-calculation definitions
-and every forwarded-name candidate.
+Use the existing Querier's gRPC
+[StoreAPI `Series` RPC](https://github.com/thanos-io/thanos/blob/main/pkg/store/storepb/rpc.proto),
+compiling `sourceSelector` into metric-name and label matchers. Request
+`max_resolution_window=0`, `aggregates=[RAW]`, `skip_chunks=false` and
+`partial_response_strategy=ABORT`. Read from the first evaluation minus the
+verified effective lookback through the final evaluation. Buffer all split
+chunks until the stream succeeds, order events by their original timestamps,
+and reject conflicting overlaps. Keep source and replica labels intact; never
+combine a value from one replica with stale boundaries from another.
 
-Raw range vectors omit stale markers, so retaining a recent sample does not
-establish that its series exists at a later evaluation. After the raw response,
-run the same candidate's `seriesPresencePromql` through `/api/v1/query_range`,
-also with `max_source_resolution=0`, on the original job grid clipped to the
-binding's coverage. The template applies `group without (__name__)` to the
-instant selector, returning `1` only for series present at that evaluation.
-This retains Prometheus's
-[staleness behavior](https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness).
+Decode the raw chunks before filtering non-finite values, preserving the
+[Prometheus stale-marker bit pattern](https://github.com/prometheus/prometheus/blob/main/model/value/value.go)
+`0x7ff0000000000002` as a boundary event. For a selected pair at `s` and evaluation
+`t`, reject it if any stale boundary lies in `(s, t]`. Apply provenance validity
+and lookback checks to the same pair. Select the latest event at or before
+`t`; a stale latest event yields no value. A resumed series can contribute only
+its newer complete pair, never a new timestamp attached to an older value.
+Retries replace the whole event history and repeat every check.
 
-Require a presence point of `1` at that exact evaluation timestamp with the
-same full source-label set, excluding only `__name__`. Do not match only by
-resource ID, drop dimensions, or carry a previous presence point forward. An
-absent or unmatched series, or a failed or partial presence query, yields data
-unavailable. For example, a raw sample at 90 followed by a stale marker at 100
-must be unavailable at evaluation 110, even if the sample is still within the
-freshness and provenance intervals.
+For example, with events `90: 0.2`, `100: stale`, `130: 0.8`, a presence check at
+150 can return `1`, but the retained `[90, 0.2]` pair must still be rejected
+because the boundary at 100 follows it. The new `[130, 0.8]` pair can be selected
+and independently checked. A marker exactly at evaluation time rejects the
+earlier pair; a marker after evaluation time does not.
 
-The presence response can only veto publication. It cannot supply a sample
-timestamp, validate provenance, replace the value, or turn a missing raw pair
-into data. The timestamp and value remain the original pair, checked against
-the binding separately. A raw-read retry also requires a new presence check.
+Verify the deployed source path preserves markers and offers consistent
+per-series read semantics over the full interval. A successful StoreAPI stream
+alone does not prove this property. These artifacts do not establish whether
+the existing ACM deployment exposes that capability. Until it is verified,
+report data unavailable for these fixed-calculation definitions; keep ACM
+unchanged. HTTP range-vector, downsampled or partial responses are not fallback
+proof. Publication is as of the verified read view, not a claim that later
+ingestion cannot revise historical data. The executable
+[reference projection](cpu_sample_projection.py) demonstrates the event scan;
+it does not implement or validate a storage adapter.
+
+The subsequent `seriesPresencePromql` request remains a veto. Run it through
+`/api/v1/query_range` on the original job grid clipped to the binding, with
+`max_source_resolution=0`, `dedup=false` and `partial_response=false`. It uses
+`group without (__name__)` around the instant selector and matches the exact
+non-name label set, including replica labels. Missing or stale presence, a
+failed/partial response, or unmatched labels yields data unavailable. Never
+carry presence forward. Presence cannot prove there was no intervening stale
+boundary, supply a source timestamp, validate provenance or revive a rejected
+pair. Both fixed-calculation definitions and every forwarded-name candidate
+use these same rules.
 
 A rule or forwarding change ends the old binding and requires a new
 verification. `sourceWindow` describes the calculation window, separately from

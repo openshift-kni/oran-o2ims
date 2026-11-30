@@ -26,8 +26,7 @@
   "templateVariables": {
     "scope": "Nonempty, inventory-derived, PromQL-escaped label matchers using the labels required by each entry; exclude all unmatched resources.",
     "sourceScope": "Optional suffix after scope: render a verified empty source-matcher list as an empty string; otherwise render a leading comma followed by comma-joined, PromQL-escaped runtime source-label matchers, with no trailing comma. Resolve independently for each cluster under sourceBindingPolicy. ConfigMap data-key names are not automatically labels. Do not execute a template until channel/series equivalence is resolved.",
-    "counterWindow": "Duration independent of query step, default max(5m, 3 * effective ACM forwarding interval), retaining two samples through one missed forward on a regular cadence. Increase for forwarding delay or jitter; require at least two actual forwarded samples, otherwise report data unavailable.",
-    "rawSampleWindow": "Positive duration covering a requested evaluation segment plus its resolved freshness lookback before the first evaluation; read a candidate raw range vector using /api/v1/query at the last evaluation time. This read window does not alter sourceWindow or counterWindow."
+    "counterWindow": "Duration independent of query step, default max(5m, 3 * effective ACM forwarding interval), retaining two samples through one missed forward on a regular cadence. Increase for forwarding delay or jitter; require at least two actual forwarded samples, otherwise report data unavailable."
   },
   "sourceBindingPolicy": {
     "appliesTo": "Mappings with sourceScopeRequirement, including recordingRuleRequirement.sourceBinding candidates.",
@@ -15513,7 +15512,7 @@
       },
       "notes": [
         "Resource-class attribution is independent of metric type, unit and O-RAN collection method.",
-        "The top-level promql illustrates the nominal series name and is not the publication read path. Select a sourceBinding candidate only after verifying its calculation, exact cluster/source matchers and bounded provenance interval; publish only checked timestamp/value pairs from its rawSamplesPromql response under sampleRead. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
+        "The top-level promql illustrates the nominal series name and is not the publication read path. Select a sourceBinding candidate only after verifying its calculation, exact cluster/source matchers and bounded provenance interval; publish only pairs with complete marker-preserving StoreAPI history under sampleRead. Current presence cannot prove that an older pair did not cross a stale boundary. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
       ],
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
@@ -15596,37 +15595,68 @@
             "validFrom",
             "validUntil"
           ],
-          "queryParameters": {
-            "max_source_resolution": "0"
-          },
-          "onRawSamplesUnavailable": "DATA_UNAVAILABLE; do not use downsampled values or timestamps to establish provenance coverage.",
+          "onRawSamplesUnavailable": "DATA_UNAVAILABLE; HTTP range vectors, downsampled data and point-presence checks cannot prove marker-preserving history.",
           "sampleRead": {
-            "endpoint": "/api/v1/query",
-            "queryTemplateField": "rawSamplesPromql",
-            "resultType": "matrix",
-            "time": "Last evaluation timestamp in the requested segment.",
-            "window": "rawSampleWindow covers the evaluation segment plus the resolved freshness lookback before its first evaluation; it is a read window, not a new CPU calculation window.",
+            "transport": "THANOS_STORE_API_GRPC",
+            "rpc": "/thanos.Store/Series",
+            "selectorTemplateField": "sourceSelector",
+            "selectorCompilation": "Compile the forwarded metric name and resolved sourceSelector matchers into StoreAPI LabelMatchers, including exact __name__ and collecting-cluster matchers.",
+            "request": {
+              "max_resolution_window": 0,
+              "aggregates": [
+                "RAW"
+              ],
+              "skip_chunks": false,
+              "partial_response_strategy": "ABORT"
+            },
+            "window": "Read from the first evaluation minus the verified effective lookback delta through the last evaluation; preserve every raw event through each evaluation, including events between job ticks.",
+            "capabilityStatus": "NOT_VERIFIED_IN_DEPLOYMENT",
+            "capabilityRequirement": "Verify that the existing Querier gRPC StoreAPI is reachable and its deployed source path provides one consistent per-series read view with all raw stale markers and complete history. A successful stream alone does not establish this guarantee. Do not reconfigure ACM or assume this from HTTP Query API access.",
+            "onUnverifiedCapability": "DATA_UNAVAILABLE",
+            "requireCompleteStream": true,
+            "preserveStaleMarkers": true,
+            "requireConsistentReadView": true,
+            "completeStreamAloneProvesCoverage": false,
+            "publicationBasis": "AS_OF_VERIFIED_READ_VIEW",
+            "onIncompleteOrConflictingStream": "DATA_UNAVAILABLE",
+            "replicaPolicy": "Keep every source/replica label and bind to one unambiguous physical series. Never merge a value from one replica with boundaries from another; reject conflicting overlaps or unverifiable history.",
             "pairing": "SAME_RAW_SAMPLE_TUPLE",
-            "sampleFormat": "[originalSampleTimestamp, value]",
+            "sampleFormat": "[originalSampleTimestamp, originalIEEE754ValueBits]",
             "allowIndependentTimestampQuery": false,
             "onUnpairedValue": "DATA_UNAVAILABLE",
             "onSampleOutsideBinding": "DATA_UNAVAILABLE",
+            "staleBoundary": {
+              "interval": "(sampleTimestamp, evaluationTimestamp]",
+              "markerBits": "0x7ff0000000000002",
+              "decodeBeforeNonFiniteFiltering": true,
+              "evidence": "SAME_COMPLETE_RAW_READ",
+              "detection": "Decode raw chunks without normalizing NaNs, retain StaleNaN as an event, and scan all events after the selected sample through the evaluation. Buffer split/unsorted chunks until the stream completes; reject partial, conflicting or unverified history.",
+              "onBoundary": "DATA_UNAVAILABLE",
+              "onIncompleteHistory": "DATA_UNAVAILABLE",
+              "onResumedSeries": "A new sample strictly after the last stale boundary may be selected as its own complete pair. It never validates or replaces the timestamp of an older retained value."
+            },
             "seriesPresence": {
               "required": true,
               "endpoint": "/api/v1/query_range",
               "queryTemplateField": "seriesPresencePromql",
               "resultType": "matrix",
-              "readOrder": "AFTER_RAW_SAMPLE_RESPONSE",
+              "readOrder": "AFTER_COMPLETE_RAW_STREAM",
+              "queryParameters": {
+                "max_source_resolution": "0",
+                "dedup": false,
+                "partial_response": false
+              },
               "evaluationGrid": "ORIGINAL_JOB_GRID_CLIPPED_TO_BINDING",
               "seriesKey": "EXACT_LABEL_SET_EXCLUDING_METRIC_NAME",
               "requiredValue": 1,
               "carryForwardPresence": false,
               "role": "VETO_ONLY",
+              "canProveNoStaleBoundary": false,
               "onAbsentOrUnmatchedSeries": "DATA_UNAVAILABLE",
               "onFailedOrPartialResponse": "DATA_UNAVAILABLE",
               "timestampIdentity": "Presence cannot supply or validate the raw sample timestamp or replace its value; both still come from the same raw-sample tuple and require independent provenance checks."
             },
-            "projection": "Project a retained timestamp/value tuple only when the subsequent instant-selector presence query returns 1 for the exact non-name source-label set at that evaluation timestamp. Missing presence, a stale series or an unresolved presence read yields data unavailable; never carry presence across evaluations. Freshness and provenance checks still apply to the original tuple. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair and repeat the presence check."
+            "projection": "After a complete marker-preserving read, select the latest raw event at or before each evaluation. A stale latest event yields no value. Reject a retained sample if any stale boundary follows it through that evaluation, or if it is not the latest event in this read. A resumed series requires selecting its newer pair from the same read. Apply lookback and provenance checks, then the presence veto. Retries replace the entire event history and pair, and repeat every check."
           },
           "validityInterval": {
             "timestampFormat": "RFC3339_UTC",
@@ -15646,7 +15676,7 @@
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
               "requiredCalculation": "irate",
               "forwardingRename": false,
-              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}[${rawSampleWindow}]",
+              "sourceSelector": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}}",
               "seriesPresencePromql": "group without (__name__) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate{${scope}${sourceScope}})"
             },
             {
@@ -15654,7 +15684,7 @@
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
               "requiredCalculation": "irate",
               "forwardingRename": true,
-              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]",
+              "sourceSelector": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}",
               "seriesPresencePromql": "group without (__name__) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}})"
             }
           ]
@@ -15697,7 +15727,7 @@
       },
       "notes": [
         "Resource-class attribution is independent of metric type, unit and O-RAN collection method.",
-        "The top-level promql illustrates the nominal series name and is not the publication read path. Select a sourceBinding candidate only after verifying its calculation, exact cluster/source matchers and bounded provenance interval; publish only checked timestamp/value pairs from its rawSamplesPromql response under sampleRead. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
+        "The top-level promql illustrates the nominal series name and is not the publication read path. Select a sourceBinding candidate only after verifying its calculation, exact cluster/source matchers and bounded provenance interval; publish only pairs with complete marker-preserving StoreAPI history under sampleRead. Current presence cannot prove that an older pair did not cross a stale boundary. The candidates are not an or fallback; conflicting bindings yield data unavailable. sourceMetrics identifies the logical recording output, while a verified candidate may have a renamed forwarded metric name. Never substitute the other calculation."
       ],
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
@@ -15780,37 +15810,68 @@
             "validFrom",
             "validUntil"
           ],
-          "queryParameters": {
-            "max_source_resolution": "0"
-          },
-          "onRawSamplesUnavailable": "DATA_UNAVAILABLE; do not use downsampled values or timestamps to establish provenance coverage.",
+          "onRawSamplesUnavailable": "DATA_UNAVAILABLE; HTTP range vectors, downsampled data and point-presence checks cannot prove marker-preserving history.",
           "sampleRead": {
-            "endpoint": "/api/v1/query",
-            "queryTemplateField": "rawSamplesPromql",
-            "resultType": "matrix",
-            "time": "Last evaluation timestamp in the requested segment.",
-            "window": "rawSampleWindow covers the evaluation segment plus the resolved freshness lookback before its first evaluation; it is a read window, not a new CPU calculation window.",
+            "transport": "THANOS_STORE_API_GRPC",
+            "rpc": "/thanos.Store/Series",
+            "selectorTemplateField": "sourceSelector",
+            "selectorCompilation": "Compile the forwarded metric name and resolved sourceSelector matchers into StoreAPI LabelMatchers, including exact __name__ and collecting-cluster matchers.",
+            "request": {
+              "max_resolution_window": 0,
+              "aggregates": [
+                "RAW"
+              ],
+              "skip_chunks": false,
+              "partial_response_strategy": "ABORT"
+            },
+            "window": "Read from the first evaluation minus the verified effective lookback delta through the last evaluation; preserve every raw event through each evaluation, including events between job ticks.",
+            "capabilityStatus": "NOT_VERIFIED_IN_DEPLOYMENT",
+            "capabilityRequirement": "Verify that the existing Querier gRPC StoreAPI is reachable and its deployed source path provides one consistent per-series read view with all raw stale markers and complete history. A successful stream alone does not establish this guarantee. Do not reconfigure ACM or assume this from HTTP Query API access.",
+            "onUnverifiedCapability": "DATA_UNAVAILABLE",
+            "requireCompleteStream": true,
+            "preserveStaleMarkers": true,
+            "requireConsistentReadView": true,
+            "completeStreamAloneProvesCoverage": false,
+            "publicationBasis": "AS_OF_VERIFIED_READ_VIEW",
+            "onIncompleteOrConflictingStream": "DATA_UNAVAILABLE",
+            "replicaPolicy": "Keep every source/replica label and bind to one unambiguous physical series. Never merge a value from one replica with boundaries from another; reject conflicting overlaps or unverifiable history.",
             "pairing": "SAME_RAW_SAMPLE_TUPLE",
-            "sampleFormat": "[originalSampleTimestamp, value]",
+            "sampleFormat": "[originalSampleTimestamp, originalIEEE754ValueBits]",
             "allowIndependentTimestampQuery": false,
             "onUnpairedValue": "DATA_UNAVAILABLE",
             "onSampleOutsideBinding": "DATA_UNAVAILABLE",
+            "staleBoundary": {
+              "interval": "(sampleTimestamp, evaluationTimestamp]",
+              "markerBits": "0x7ff0000000000002",
+              "decodeBeforeNonFiniteFiltering": true,
+              "evidence": "SAME_COMPLETE_RAW_READ",
+              "detection": "Decode raw chunks without normalizing NaNs, retain StaleNaN as an event, and scan all events after the selected sample through the evaluation. Buffer split/unsorted chunks until the stream completes; reject partial, conflicting or unverified history.",
+              "onBoundary": "DATA_UNAVAILABLE",
+              "onIncompleteHistory": "DATA_UNAVAILABLE",
+              "onResumedSeries": "A new sample strictly after the last stale boundary may be selected as its own complete pair. It never validates or replaces the timestamp of an older retained value."
+            },
             "seriesPresence": {
               "required": true,
               "endpoint": "/api/v1/query_range",
               "queryTemplateField": "seriesPresencePromql",
               "resultType": "matrix",
-              "readOrder": "AFTER_RAW_SAMPLE_RESPONSE",
+              "readOrder": "AFTER_COMPLETE_RAW_STREAM",
+              "queryParameters": {
+                "max_source_resolution": "0",
+                "dedup": false,
+                "partial_response": false
+              },
               "evaluationGrid": "ORIGINAL_JOB_GRID_CLIPPED_TO_BINDING",
               "seriesKey": "EXACT_LABEL_SET_EXCLUDING_METRIC_NAME",
               "requiredValue": 1,
               "carryForwardPresence": false,
               "role": "VETO_ONLY",
+              "canProveNoStaleBoundary": false,
               "onAbsentOrUnmatchedSeries": "DATA_UNAVAILABLE",
               "onFailedOrPartialResponse": "DATA_UNAVAILABLE",
               "timestampIdentity": "Presence cannot supply or validate the raw sample timestamp or replace its value; both still come from the same raw-sample tuple and require independent provenance checks."
             },
-            "projection": "Project a retained timestamp/value tuple only when the subsequent instant-selector presence query returns 1 for the exact non-name source-label set at that evaluation timestamp. Missing presence, a stale series or an unresolved presence read yields data unavailable; never carry presence across evaluations. Freshness and provenance checks still apply to the original tuple. Never attach a timestamp from another request or pair to a previously read value. Retries must replace the complete pair and repeat the presence check."
+            "projection": "After a complete marker-preserving read, select the latest raw event at or before each evaluation. A stale latest event yields no value. Reject a retained sample if any stale boundary follows it through that evaluation, or if it is not the latest event in this read. A resumed series requires selecting its newer pair from the same read. Apply lookback and provenance checks, then the presence veto. Retries replace the entire event history and pair, and repeat every check."
           },
           "validityInterval": {
             "timestampFormat": "RFC3339_UTC",
@@ -15830,7 +15891,7 @@
               "sourceRecordingMetricName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
               "requiredCalculation": "rate",
               "forwardingRename": false,
-              "rawSamplesPromql": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}[${rawSampleWindow}]",
+              "sourceSelector": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}}",
               "seriesPresencePromql": "group without (__name__) (node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m{${scope}${sourceScope}})",
               "requiredSourceWindow": "5m"
             }

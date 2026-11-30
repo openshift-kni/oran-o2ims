@@ -5,7 +5,10 @@
 
 import json
 from pathlib import Path
+import struct
 import unittest
+
+from cpu_sample_projection import STALE_NAN_BITS, project_cpu_sample
 
 
 ROOT = Path(__file__).resolve().parent
@@ -128,9 +131,9 @@ class CpuRateIdentityTests(unittest.TestCase):
                 self.assertEqual(candidate["sourceRecordingMetricName"], IRATE)
                 self.assertEqual(candidate["requiredCalculation"], "irate")
                 self.assertEqual(
-                    candidate["rawSamplesPromql"],
+                    candidate["sourceSelector"],
                     candidate["forwardedMetricName"]
-                    + "{${scope}${sourceScope}}[${rawSampleWindow}]",
+                    + "{${scope}${sourceScope}}",
                 )
         self.assertEqual(binding["selection"], "EXACTLY_ONE_VERIFIED_BINDING_PER_SERIES_AND_TIMESTAMP")
 
@@ -151,7 +154,7 @@ class CpuRateIdentityTests(unittest.TestCase):
                     "cluster", "sourceChannel", "sourceMatchers", "forwardedMetricName",
                     "sourceRuleSha256", "forwardingConfigSha256", "validFrom", "validUntil",
                 }.issubset(binding["requiredFields"]))
-                self.assertEqual(binding["queryParameters"]["max_source_resolution"], "0")
+                self.assertEqual(binding["sampleRead"]["request"]["max_resolution_window"], 0)
                 validity = binding["validityInterval"]
                 self.assertEqual(validity["bounds"], "[validFrom, validUntil)")
                 self.assertTrue(validity["requireFiniteEndpoints"])
@@ -166,10 +169,18 @@ class CpuRateIdentityTests(unittest.TestCase):
             with self.subTest(metric=name):
                 binding = self.mappings[name]["recordingRuleRequirement"]["sourceBinding"]
                 read = binding["sampleRead"]
-                self.assertEqual(read["endpoint"], "/api/v1/query")
-                self.assertEqual(read["resultType"], "matrix")
-                self.assertEqual(read["queryTemplateField"], "rawSamplesPromql")
+                self.assertEqual(read["transport"], "THANOS_STORE_API_GRPC")
+                self.assertEqual(read["rpc"], "/thanos.Store/Series")
+                self.assertEqual(read["selectorTemplateField"], "sourceSelector")
+                self.assertEqual(read["request"]["aggregates"], ["RAW"])
+                self.assertEqual(read["request"]["partial_response_strategy"], "ABORT")
+                self.assertFalse(read["request"]["skip_chunks"])
                 self.assertEqual(read["pairing"], "SAME_RAW_SAMPLE_TUPLE")
+                self.assertTrue(read["preserveStaleMarkers"])
+                self.assertTrue(read["requireCompleteStream"])
+                self.assertTrue(read["requireConsistentReadView"])
+                self.assertFalse(read["completeStreamAloneProvesCoverage"])
+                self.assertEqual(read["onUnverifiedCapability"], "DATA_UNAVAILABLE")
                 self.assertFalse(read["allowIndependentTimestampQuery"])
                 self.assertEqual(read["onUnpairedValue"], "DATA_UNAVAILABLE")
                 self.assertEqual(
@@ -177,12 +188,20 @@ class CpuRateIdentityTests(unittest.TestCase):
                 )
                 for candidate in binding["candidates"]:
                     self.assertNotIn("sampleTimestampPromql", candidate)
+                    self.assertNotIn("rawSamplesPromql", candidate)
                     self.assertNotIn("promql", candidate)
                     self.assertEqual(
-                        candidate["rawSamplesPromql"],
+                        candidate["sourceSelector"],
                         candidate["forwardedMetricName"]
-                        + "{${scope}${sourceScope}}[${rawSampleWindow}]",
+                        + "{${scope}${sourceScope}}",
                     )
+                boundary = read["staleBoundary"]
+                self.assertEqual(boundary["interval"], "(sampleTimestamp, evaluationTimestamp]")
+                self.assertEqual(boundary["markerBits"], "0x7ff0000000000002")
+                self.assertTrue(boundary["decodeBeforeNonFiniteFiltering"])
+                self.assertEqual(boundary["evidence"], "SAME_COMPLETE_RAW_READ")
+                self.assertEqual(boundary["onBoundary"], "DATA_UNAVAILABLE")
+                self.assertEqual(boundary["onIncompleteHistory"], "DATA_UNAVAILABLE")
 
     def test_cpu_projection_requires_instant_series_presence_at_each_evaluation(self):
         for name in (IRATE, RATE5M):
@@ -193,12 +212,15 @@ class CpuRateIdentityTests(unittest.TestCase):
                 self.assertEqual(presence["endpoint"], "/api/v1/query_range")
                 self.assertEqual(presence["queryTemplateField"], "seriesPresencePromql")
                 self.assertEqual(presence["resultType"], "matrix")
-                self.assertEqual(presence["readOrder"], "AFTER_RAW_SAMPLE_RESPONSE")
+                self.assertEqual(presence["readOrder"], "AFTER_COMPLETE_RAW_STREAM")
+                self.assertFalse(presence["queryParameters"]["dedup"])
+                self.assertEqual(presence["queryParameters"]["max_source_resolution"], "0")
                 self.assertEqual(presence["evaluationGrid"], "ORIGINAL_JOB_GRID_CLIPPED_TO_BINDING")
                 self.assertEqual(presence["seriesKey"], "EXACT_LABEL_SET_EXCLUDING_METRIC_NAME")
                 self.assertEqual(presence["requiredValue"], 1)
                 self.assertFalse(presence["carryForwardPresence"])
                 self.assertEqual(presence["role"], "VETO_ONLY")
+                self.assertFalse(presence["canProveNoStaleBoundary"])
                 self.assertEqual(presence["onAbsentOrUnmatchedSeries"], "DATA_UNAVAILABLE")
                 self.assertEqual(presence["onFailedOrPartialResponse"], "DATA_UNAVAILABLE")
                 for candidate in binding["candidates"]:
@@ -232,6 +254,50 @@ class CpuRateIdentityTests(unittest.TestCase):
         self.assertIn(f"{IRATE}: {RATE5M}", snapshot)
         refs = self.coverage[IRATE]["configurationReferences"]
         self.assertIn({"kind": "renameSource", "targetMetric": RATE5M}, refs)
+
+
+class CpuStaleBoundaryProjectionTests(unittest.TestCase):
+    @staticmethod
+    def sample(timestamp, value):
+        bits = int.from_bytes(struct.pack(">d", value), "big")
+        return timestamp, bits
+
+    def project(self, events, evaluation=150, **kwargs):
+        options = {
+            "valid_from_ms": 0,
+            "valid_until_ms": 200,
+            "lookback_ms": 100,
+            "history_complete": True,
+        }
+        options.update(kwargs)
+        return project_cpu_sample(events, evaluation, **options)
+
+    def test_stale_then_resume_rejects_old_pair_and_accepts_new_pair(self):
+        old = self.sample(90, 0.2)
+        new = self.sample(130, 0.8)
+        # The later presence response can be 1; the stale boundary still vetoes old.
+        events = [old, (100, STALE_NAN_BITS), new]
+        self.assertIsNone(self.project(events, retained_sample=old))
+        self.assertEqual(self.project(events, retained_sample=new), (130, 0.8))
+        self.assertEqual(self.project(events), (130, 0.8))
+
+    def test_boundary_at_evaluation_is_stale_but_future_boundary_is_ignored(self):
+        sample = self.sample(130, 0.8)
+        self.assertIsNone(self.project([sample, (150, STALE_NAN_BITS)]))
+        self.assertEqual(self.project([sample, (151, STALE_NAN_BITS)]), (130, 0.8))
+
+    def test_incomplete_or_conflicting_history_is_unavailable(self):
+        sample = self.sample(130, 0.8)
+        self.assertIsNone(self.project([sample], history_complete=False))
+        self.assertIsNone(self.project([sample, self.sample(130, 0.9)]))
+
+    def test_pair_must_be_in_read_fresh_and_within_provenance_interval(self):
+        sample = self.sample(130, 0.8)
+        self.assertEqual(self.project([sample]), (130, 0.8))
+        self.assertIsNone(self.project([sample], retained_sample=self.sample(130, 0.9)))
+        self.assertIsNone(self.project([sample], lookback_ms=20))
+        self.assertIsNone(self.project([sample], valid_from_ms=140))
+        self.assertIsNone(self.project([sample], valid_until_ms=150))
 
 
 if __name__ == "__main__":
