@@ -3,8 +3,9 @@
 
 # https://github.com/DavidAnson/markdownlint-cli2/blob/main/test/markdownlint-cli2-yaml-example/.markdownlint-cli2.yaml
 
+---
 config:
-  MD013: # line-length
+  MD013:  # line-length
     line_length: 300
     code_blocks: false
   ul-style: true

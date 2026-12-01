@@ -1,3 +1,4 @@
+---
 apiVersion: clcm.openshift.io/v1alpha1
 kind: ClusterTemplate
 metadata:
@@ -148,7 +149,7 @@ spec:
                     within the cluster.
                   type: string
               required:
-              - cidr
+                - cidr
               type: object
             type: array
           nodeGroups:
@@ -258,21 +259,21 @@ spec:
                                   minProperties: 1
                                   type: object
                               required:
-                              - name
-                              - addresses
+                                - name
+                                - addresses
                               type: object
                             type: array
                         required:
-                        - interfaces
+                          - interfaces
                         type: object
                     required:
-                    - hostName
-                    - nodeNetwork
+                      - hostName
+                      - nodeNetwork
                     type: object
                   type: array
               required:
-              - name
-              - nodes
+                - name
+                - nodes
               type: object
             type: array
           serviceNetwork:
@@ -286,7 +287,7 @@ spec:
                     within the cluster.
                   type: string
               required:
-              - cidr
+                - cidr
               type: object
             type: array
           sshPublicKey:
@@ -295,8 +296,8 @@ spec:
               to allow ssh access
             type: string
         required:
-        - clusterName
-        - nodeGroups
+          - clusterName
+          - nodeGroups
         type: object
       upgradeParameters:
         description: upgradeParameters defines the available parameters for cluster upgrade
@@ -327,18 +328,18 @@ spec:
                       architecture:
                         type: string
                         enum:
-                        - Multi
-                        - ""
+                          - Multi
+                          - ""
               workerPoolUpgrade:
                 type: object
                 properties:
                   strategy:
                     type: string
                     enum:
-                    - OpenShiftDefault
-                    - Serial
-                    - Parallel
-                    - Custom
+                      - OpenShiftDefault
+                      - Serial
+                      - Parallel
+                      - Custom
                   poolsWithControlPlane:
                     type: array
                     uniqueItems: true

@@ -17,6 +17,7 @@
 # A module can only appear once in this file (either as a standalone entry
 # or as a subdependency, not both).
 
+---
 dependencies:
   - module: github.com/openshift-kni/cluster-group-upgrades-operator
     branch: release-4.22
