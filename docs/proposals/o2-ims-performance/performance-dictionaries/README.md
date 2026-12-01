@@ -241,8 +241,13 @@ compiling `sourceSelector` into metric-name and label matchers. Request
 `max_resolution_window=0`, `aggregates=[RAW]`, `skip_chunks=false` and
 `partial_response_strategy=ABORT`. Read from the first evaluation minus the
 verified effective lookback through the final evaluation. Buffer all split
-chunks until the stream succeeds, order events by their original timestamps,
-and reject conflicting overlaps. Keep source and replica labels intact; never
+chunks until the stream succeeds. Clip decoded events to the inclusive requested
+read bounds (`read_start_ms` and `read_end_ms` in the reference), then validate
+conflicts across that entire interval before selecting a value for any tick.
+A conflict invalidates every tick in the read, including ticks before the
+conflicting timestamp; conflicting chunk overhang outside the requested bounds
+is discarded. Only after validation may projection exclude events after its
+evaluation tick. Keep source and replica labels intact; never
 combine a value from one replica with stale boundaries from another.
 
 Decode the raw chunks before filtering non-finite values, preserving the
@@ -255,7 +260,8 @@ its newer complete pair, never a new timestamp attached to an older value.
 Retries replace the whole event history and repeat every check.
 
 For example, with events `90: 0.2`, `100: stale`, `130: 0.8`, a presence check at
-150 can return `1`, but the retained `[90, 0.2]` pair must still be rejected
+120 must return no value while the series is stale. At 150 it can return `1`,
+but the retained `[90, 0.2]` pair must still be rejected
 because the boundary at 100 follows it. The new `[130, 0.8]` pair can be selected
 and independently checked. A marker exactly at evaluation time rejects the
 earlier pair; a marker after evaluation time does not.

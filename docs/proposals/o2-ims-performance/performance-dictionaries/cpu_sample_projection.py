@@ -20,6 +20,8 @@ def project_cpu_sample(
     events,
     evaluation_ms,
     *,
+    read_start_ms,
+    read_end_ms,
     valid_from_ms,
     valid_until_ms,
     lookback_ms,
@@ -30,21 +32,31 @@ def project_cpu_sample(
 
     retained_sample, when supplied, must be an unchanged (timestamp, value_bits)
     event in this read. A later sample never validates an earlier retained pair.
+    The inclusive read bounds cover the entire request, not just this tick.
+    Conflicts anywhere within those bounds invalidate every evaluation.
     """
     if (
         not history_complete
         or lookback_ms <= 0
+        or not read_start_ms <= evaluation_ms <= read_end_ms
         or not valid_from_ms <= evaluation_ms < valid_until_ms
     ):
         return None
 
     by_timestamp = {}
     for timestamp, bits in events:
-        if timestamp > evaluation_ms:
+        if not read_start_ms <= timestamp <= read_end_ms:
             continue
         if timestamp in by_timestamp and by_timestamp[timestamp] != bits:
             return None
         by_timestamp[timestamp] = bits
+
+    # Validate the full read before limiting selection to this evaluation.
+    by_timestamp = {
+        timestamp: bits
+        for timestamp, bits in by_timestamp.items()
+        if timestamp <= evaluation_ms
+    }
     if not by_timestamp:
         return None
 

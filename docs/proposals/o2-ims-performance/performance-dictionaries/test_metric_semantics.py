@@ -264,6 +264,8 @@ class CpuStaleBoundaryProjectionTests(unittest.TestCase):
 
     def project(self, events, evaluation=150, **kwargs):
         options = {
+            "read_start_ms": 0,
+            "read_end_ms": 200,
             "valid_from_ms": 0,
             "valid_until_ms": 200,
             "lookback_ms": 100,
@@ -277,6 +279,8 @@ class CpuStaleBoundaryProjectionTests(unittest.TestCase):
         new = self.sample(130, 0.8)
         # The later presence response can be 1; the stale boundary still vetoes old.
         events = [old, (100, STALE_NAN_BITS), new]
+        self.assertIsNone(self.project(events, evaluation=120))
+        self.assertIsNone(self.project(events, evaluation=120, retained_sample=old))
         self.assertIsNone(self.project(events, retained_sample=old))
         self.assertEqual(self.project(events, retained_sample=new), (130, 0.8))
         self.assertEqual(self.project(events), (130, 0.8))
@@ -290,6 +294,33 @@ class CpuStaleBoundaryProjectionTests(unittest.TestCase):
         sample = self.sample(130, 0.8)
         self.assertIsNone(self.project([sample], history_complete=False))
         self.assertIsNone(self.project([sample, self.sample(130, 0.9)]))
+
+    def test_conflict_at_any_timestamp_invalidates_every_tick_in_the_read(self):
+        for timestamp in (0, 170, 200):
+            events = [
+                self.sample(130, 0.8),
+                self.sample(timestamp, 0.2),
+                self.sample(timestamp, 0.3),
+            ]
+            for evaluation in (150, 180):
+                with self.subTest(conflict=timestamp, evaluation=evaluation):
+                    self.assertIsNone(self.project(events, evaluation=evaluation))
+
+    def test_conflicting_chunk_overhang_is_clipped_before_validation(self):
+        events = [
+            self.sample(-1, 0.2),
+            self.sample(-1, 0.3),
+            self.sample(130, 0.8),
+            self.sample(201, 0.4),
+            self.sample(201, 0.5),
+        ]
+        self.assertEqual(self.project(events), (130, 0.8))
+
+    def test_read_window_must_cover_the_evaluation(self):
+        events = [self.sample(130, 0.8)]
+        self.assertIsNone(self.project(events, read_start_ms=160))
+        self.assertIsNone(self.project(events, read_end_ms=140))
+        self.assertIsNone(self.project(events, read_start_ms=200, read_end_ms=0))
 
     def test_pair_must_be_in_read_fresh_and_within_provenance_interval(self):
         sample = self.sample(130, 0.8)
