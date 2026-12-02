@@ -30,31 +30,33 @@ CHANNEL ?= alpha
 BASHATE_VERSION ?= 2.1.1
 
 # CONTROLLER_GEN_VERSION defines the controller-gen version to download from go modules.
-CONTROLLER_GEN_VERSION ?= v0.20.1
+CONTROLLER_GEN_VERSION ?= v0.23.0
 
-# GOLANGCI_LINT_VERSION defines the golangci-lint version to download from GitHub releases.
-GOLANGCI_LINT_VERSION ?= v2.12.2
+# GOLANGCI_LINT_VERSION defines the golangci-lint version to download from go modules.
+GOLANGCI_LINT_VERSION ?= v2.15.0
 
 # KUSTOMIZE_VERSION defines the kustomize version to download from go modules.
-KUSTOMIZE_VERSION ?= v5@v5.7.1
+# v5.8.3 requires Go 1.27; the CI builder image is Go 1.26.10 (GOTOOLCHAIN=local).
+KUSTOMIZE_VERSION ?= v5@v5.8.2
 
 # MOCK_GEN_VERSION defines the mockgen version to download from go modules.
-MOCK_GEN_VERSION ?= v0.3.0
+MOCK_GEN_VERSION ?= v0.6.0
 
 # OPERATOR_SDK_VERSION defines the operator-sdk version to download from GitHub releases.
-OPERATOR_SDK_VERSION ?= 1.41.1
+OPERATOR_SDK_VERSION ?= 1.42.3
 
 # OPM_VERSION defines the opm version to download from GitHub releases.
-OPM_VERSION ?= v1.52.0
+OPM_VERSION ?= v1.74.0
 
 # SHELLCHECK_VERSION defines the shellcheck version to download from GitHub releases.
 SHELLCHECK_VERSION ?= v0.11.0
 
 # YAMLLINT_VERSION defines the yamllint version to download from GitHub releases.
+# 1.38.0 requires Python >= 3.10; the CI builder image (RHEL 9) ships Python 3.9.
 YAMLLINT_VERSION ?= 1.37.1
 
 # YQ_VERSION defines the yq version to download from GitHub releases.
-YQ_VERSION ?= v4.45.4
+YQ_VERSION ?= v4.54.3
 
 # Konflux catalog configuration
 PACKAGE_NAME_KONFLUX = o-cloud-manager
@@ -64,7 +66,7 @@ CATALOG_OUTPUT_FORMAT = json
 CATALOG_KONFLUX = .konflux/catalog/$(PACKAGE_NAME_KONFLUX)/catalog.$(CATALOG_OUTPUT_FORMAT)
 
 # Konflux bundle image configuration
-BUNDLE_NAME_SUFFIX = bundle-5-0
+BUNDLE_NAME_SUFFIX = bundle-5-1
 PRODUCTION_BUNDLE_NAME = operator-bundle
 
 # The directory of the current makefile
@@ -610,12 +612,16 @@ yq-sort-and-format: yq ## Sort keys/reformat all yaml files
 GOVULNCHECK_VERSION := $(shell grep 'GOVULNCHECK_VERSION:' $(PROJECT_DIR)/.github/workflows/govulncheck.yml | head -1 | awk '{print $$2}')
 
 .PHONY: govulncheck-download
-govulncheck-download: $(GOVULNCHECK) ## Download govulncheck locally if necessary.
-
-$(GOVULNCHECK): $(LOCALBIN)
-	@echo "Downloading govulncheck $(GOVULNCHECK_VERSION)..."
-	GOBIN=$(LOCALBIN) go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
-	@echo "Govulncheck downloaded successfully."
+govulncheck-download: $(LOCALBIN) ## Download govulncheck locally if the pinned version is not installed.
+	@version=$$($(GOVULNCHECK) -version 2>/dev/null || true); \
+	case "$$version" in \
+		*"$(GOVULNCHECK_VERSION)"*) ;; \
+		*) \
+			echo "Downloading govulncheck $(GOVULNCHECK_VERSION)..."; \
+			GOBIN=$(LOCALBIN) go install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION); \
+			echo "Govulncheck downloaded successfully."; \
+			;; \
+	esac
 
 .PHONY: govulncheck
 govulncheck: govulncheck-download ## Run govulncheck vulnerability scanner against code.

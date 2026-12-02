@@ -5,6 +5,7 @@
 //
 //	mockgen -source=repository_interface.go -destination=generated/mock_repo.generated.go -package=generated
 //
+
 // Package generated is a generated GoMock package.
 package generated
 
@@ -22,6 +23,7 @@ import (
 type MockRepositoryInterface struct {
 	ctrl     *gomock.Controller
 	recorder *MockRepositoryInterfaceMockRecorder
+	isgomock struct{}
 }
 
 // MockRepositoryInterfaceMockRecorder is the mock recorder for MockRepositoryInterface.
