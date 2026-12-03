@@ -215,10 +215,34 @@ O-RAN specs via `$ref` to `common/api/openapi.yaml`:
 
 Only the domain schemas and paths are redefined with generic names. Structural
 error models, the field-selection/`filter` query params, and the version
-endpoints are not duplicated. (`resources` already uses an `openapi-overlay.yaml`;
-the same
-overlay mechanism can help keep generic specs structurally aligned, though the
-renaming itself is a deliberate, hand-authored mapping.)
+endpoints are not duplicated.
+
+#### Generating the generic specs from the O-RAN specs
+
+The generic specs are **not** hand-authored, and the existing overlay mechanism
+is **not** the right tool for producing them. `resources` and `alarms` use
+oapi-codegen's `overlay` option (OpenAPI Overlay 1.0.0 files applied at codegen
+time), but an overlay is a *patch* facility — it can `update` or `remove` nodes
+by JSONPath, not rename keys in place. De-O-RAN-ification is systematic renaming
+(path keys, schema names, property names, descriptions, scopes), so an overlay
+would have to `remove` and re-`add` nearly every node — as large as a rewritten
+spec, and worse to maintain. Overlay stays reserved for targeted additions
+(e.g. the internal endpoint it injects today).
+
+Instead, add a small **mapping-driven transform** that derives each generic
+`openapi.yaml` from its O-RAN counterpart using the rename table in this
+proposal: rewrite path keys, `$ref`s, schema and property names, strip O-RAN
+descriptions/vocabulary, and swap the OAuth scopes. Benefits:
+
+- The bulk of generic-spec authoring becomes mechanical and repeatable rather
+  than hand-copied.
+- The two specs stay **in sync by construction** — re-run the transform when an
+  O-RAN spec changes, which directly mitigates the drift risk the cross-surface
+  equivalence tests guard against.
+
+The transform is built once (in the artifacts pilot) and reused for the other
+three domains. The rename table is its configuration; anything it cannot express
+mechanically (a handful of structural tweaks) is a small, reviewed patch on top.
 
 Code generation uses the existing `oapi-codegen` toolchain unchanged
 (`std-http-server`, `strict-server`, `models`, `embedded-spec`), driven by a
@@ -402,10 +426,12 @@ must be configured to emit the de-branded generic scopes (`role:reader`,
 as it does today for the `o2ims-*` scopes. Without this, generic clients receive
 no group and every request is denied at `SubjectAccessReview`.
 
-1. **Artifacts** (pilot): author `genericapi/openapi.yaml`, generate, add
-   `translate.go` + thin handlers over the existing `HubClient`, wire into
-   `serve.go`, add RBAC + security annotations, configure/verify the OAuth issuer
-   mapping for the generic scopes, tests.
+1. **Artifacts** (pilot): build the mapping-driven spec transform (see
+   "Generating the generic specs"), use it to produce `genericapi/openapi.yaml`,
+   generate, add `translate.go` + thin handlers over the existing `HubClient`,
+   wire into `serve.go`, add RBAC + security annotations, configure/verify the
+   OAuth issuer mapping for the generic scopes, tests. The transform is reused
+   for the remaining domains.
 2. **Inventory (resources)**: repo-backed reads, subscriptions write path,
    nested `resources` paths.
 3. **Cluster**: repo-backed reads, subscriptions, alarm dictionaries.
