@@ -396,9 +396,16 @@ spec-driven.
 Phased, one domain at a time; **artifacts** first (smallest, 405-line spec,
 HubClient-only, read-mostly) to validate the pattern end to end.
 
+Prerequisite (needed from the pilot onward, configured once): the OAuth issuer
+must be configured to emit the de-branded generic scopes (`role:reader`,
+`role:provisioner`, …) and translate them into their matching group names, just
+as it does today for the `o2ims-*` scopes. Without this, generic clients receive
+no group and every request is denied at `SubjectAccessReview`.
+
 1. **Artifacts** (pilot): author `genericapi/openapi.yaml`, generate, add
    `translate.go` + thin handlers over the existing `HubClient`, wire into
-   `serve.go`, add RBAC + security annotations, tests.
+   `serve.go`, add RBAC + security annotations, configure/verify the OAuth issuer
+   mapping for the generic scopes, tests.
 2. **Inventory (resources)**: repo-backed reads, subscriptions write path,
    nested `resources` paths.
 3. **Cluster**: repo-backed reads, subscriptions, alarm dictionaries.
@@ -406,7 +413,8 @@ HubClient-only, read-mostly) to validate the pattern end to end.
    `…CRToGeneric`) reusing the existing create/update/delete HubClient flow and
    error mapping.
 5. **Docs**: user-guide section describing the generic surface and the O-RAN ↔
-   generic mapping.
+   generic mapping, including the deployment prerequisite that the OAuth issuer
+   must emit the generic scopes and their group mappings.
 
 Each phase: `make generate && make manifests && make bundle` where applicable,
 `make ci-job`, and new tests. Because there are no schema changes, there are no
