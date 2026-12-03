@@ -29,34 +29,38 @@ BMH live-ISO provisioning, DataImage resources, URL-based configdrives,
 Ironic image publication, and its existing pre-power-on configdrive hook.
 BMO and Ironic retain ownership of BMC and power operations.
 
-There are now two evidence checkpoints: the November 23, 2026 delivery
-prototype and a November 25 complete IBI preparation and installation.
-The latter passed with no manual reconcile, media-attachment, or power-on
-workaround during the fresh attempt. Static networking, authenticated
-completion, media teardown, disk preservation and normal IBI installation
-were exercised on one Dell/iDRAC combination.
+Development evidence now includes the November 23, 2026 delivery prototype,
+November 25 standalone IBI preparation and installation, November 30 through
+December 1 failure/recovery and legacy-workflow tests, and a December 2
+O-Cloud Manager ProvisioningRequest through preparation and fulfillment.
+These used one Dell/iDRAC combination. Standalone IBI-O/Metal3 tests and the
+later request-driven test establish different integration coverage.
 
-The working implementation adds durable ownership annotations, identity-aware
-observation, interruption-safe media records and ordered release. It changes
-no BMH or DataImage CRD and adds no Ironic HTTP request field. Those choices
-remain proposed contracts for maintainer review. The separate IBI-O changes
-include an ICI CRD extension, guest bootstrap and callback processing; see the
+The working implementation requires explicit configuration opt-in and adds
+durable ownership annotations, identity-aware observation and ordered release.
+Before boot, Ironic publishes both images and holds deployment until BMO has
+persisted and acknowledged their identities outside Ironic's database. This
+supports recovery after database loss without restarting an already running
+guest. BMH and DataImage CRDs remain unchanged. The protocol uses existing
+Ironic node fields and deployment states, but adds metadata contracts and
+node API/conductor behavior that require maintainer agreement. The separate
+IBI-O changes include an ICI CRD extension, guest bootstrap and callback
+processing; see the
 [end-to-end implementation plan](https://github.com/openshift-kni/oran-o2ims/pull/5357).
 
 The original five-file, 69-line addition count described forwarding and
-insertion only. The current non-test Metal3 source changes span 12 files,
-with 697 lines added and 40 removed against the baselines below, plus runtime
-packaging. Tests, generated output, IBI-O and O-Cloud Manager are additional.
-This is a reviewable extension of existing machinery, rather than a complete
-feature whose cost can be inferred from the original forwarding diff.
+insertion only. As measured on December 3, the non-test Metal3 source changes
+span 23 files, with 1,784 lines added and 56 removed against the baselines
+below, plus runtime packaging. Tests, generated output, IBI-O and
+O-Cloud Manager are additional. Publication journaling and recovery account
+for much of the growth; the forwarding prototype is not a total-cost estimate.
 
 All implementation and hardware results described here use development
-builds. Upstream acceptance, release integration, failure/restart hardware
-qualification and broader compatibility remain required before support.
-Independent BMO/Ironic updates must also preserve existing workflows when
-preparation is unused. Current implicit opt-in and legacy ramdisk adoption/
-cleanup gaps still need resolution; the all-updated lab run does not qualify
-that compatibility contract.
+builds. Upstream acceptance, release integration and remaining qualification
+are required before support. Explicit opt-in and legacy adoption/cleanup
+handling are implemented, with selected ordinary-workflow hardware coverage.
+The independent-component rollout matrix, whole-pod/publication loss,
+additional failure boundaries and broader hardware coverage remain open.
 
 ## Problem and overall goal
 
@@ -142,30 +146,46 @@ versions.
    The DataImage uses the BMH's name and namespace.
 2. IBI-O requests live-ISO deployment with cleaning disabled. The host must
    permit actual provisioning; `externallyProvisioned: true` is restored
-   for the later normal disk-boot installation.
+   for the later normal disk-boot installation. It sets the explicit
+   required-configuration annotation in the same update as image and power.
 3. Before issuing the provisioner request, BMO protects the DataImage with
    its finalizer and records the immutable deployment association. It
-   forwards the configuration URL through the existing `configdrive` input.
+   forwards the configuration URL through the existing `configdrive` input,
+   requests mandatory configuration, and selects media ownership protocol 1.
 4. Ironic publishes the boot and configuration ISOs, records their identities,
-   and inserts them into compatible devices without replacing inserted media.
-5. Only after both required images are observed inserted does the existing
-   ramdisk deployment path request power-on.
-6. BMO observes the intended configuration through the Ironic virtual-media
+   and enters its existing `deploy hold` state before insertion or power-on.
+5. BMO validates the publication plan and persists it on the BMH, bound to the
+   deployment claim. Only after that durable write does it acknowledge the
+   identity in Ironic and request `unhold`. A failed journal write leaves the
+   deployment held rather than allowing an unrecoverable boot.
+6. Ironic inserts the images into compatible devices without replacing
+   unrelated inserted media. Only after both required images are observed
+   inserted does the existing ramdisk deployment path request power-on.
+7. BMO observes the intended configuration through the Ironic virtual-media
    API, using redaction-safe URL fingerprints. DataImage status reports that
    configuration, independently of whether a boot ISO is also present.
-7. The live environment applies the per-host network configuration, prepares
+8. The live environment applies the per-host network configuration, prepares
    the disk, and reports its terminal result to IBI-O over authenticated HTTPS.
-8. IBI-O requests power-off, confirms it, and clears the live deployment.
+9. IBI-O revokes the attempt token, requests power-off, confirms it, and
+   clears the live deployment.
    Ironic ejects only owned media and cleans its publications. BMO persists
-   release acknowledgement before clearing host ownership.
-9. IBI-O deletes the preparation DataImage and waits for its finalizer,
-   revokes/removes preparation credentials and artifacts, then returns the
-   host to the normal IBI installation path with a fresh configuration
-   DataImage. Normal disk boot is requested by that existing path.
+   release acknowledgement after independently verifying power-off and media
+   release, then clears host ownership and the publication journal.
+10. IBI-O deletes the preparation DataImage and waits for its finalizer,
+    removes preparation artifacts, returns the host to an offline,
+    externally provisioned state without a boot image, and releases its claim.
+11. IBI-O acknowledges preparation completion only after its host claim is
+    released. The existing IBI path creates a fresh normal configuration
+    DataImage and requests disk boot.
+    O-Cloud Manager observes the handoff and continues installation tracking,
+    cluster registration and policy configuration through fulfillment.
 
-Steps 1 through 9 were exercised in the November 25 success-path run.
+The November 25 run exercised the earlier success path without the durable
+publication handshake. The journaled implementation passed subsequent
+standalone recovery tests and the December 2 request-driven run.
 BMH `provisioned` and Ironic `active` still mean that live boot was arranged;
-only IBI-O's authenticated result establishes preparation completion.
+only IBI-O's authenticated guest result establishes disk-preparation success.
+Successful handoff additionally requires cleanup and host-claim release.
 
 ## BMO changes
 
@@ -174,30 +194,37 @@ ownership, observation and finalization contract:
 
 | Location | Change and purpose |
 | --- | --- |
-| `internal/controller/metal3.io/baremetalhost_controller.go` | Claim live-ISO configuration before provisioning; isolate ordinary DataImage power-management handling while deployment ownership is active; release ownership after teardown. |
+| `internal/controller/metal3.io/baremetalhost_controller.go` | Claim configuration, journal publications before boot, isolate ordinary DataImage handling, and release ownership after teardown. |
 | `internal/controller/metal3.io/liveiso_dataimage.go` | Versioned durable claim, immutable input checks, deployment-aware DataImage status and positive release acknowledgement. |
+| `internal/controller/metal3.io/liveiso_media.go` | Persist publication identity on the BMH, bind it to the deployment claim and reconstruct recovery input after Ironic state loss. |
 | `internal/controller/metal3.io/dataimage_controller.go` | Dispatch claimed images to deployment-aware observation/finalization instead of ordinary any-media status and ejection handling. |
 | `internal/controller/metal3.io/host_state_machine.go` | Preserve the owned teardown path through deletion and deprovisioning. |
-| `pkg/provisioner/provisioner.go` | Configuration URL in internal `ProvisionData`; optional `ConfigDriveProvisioner` observation interface. |
+| `pkg/provisioner/provisioner.go`, `pkg/provisioner/liveiso_media.go` | Carry configuration, versioned publication identity and recovery data through the internal provisioner interfaces. |
 | `pkg/provisioner/ironic/ironic.go` | Forward the unchanged configuration ISO URL for initial deployment/retry, preserve ordinary structured configdrive behavior, and check the owned configuration. |
 | `pkg/provisioner/ironic/configdrive_status.go` | Compare recorded source/publication URL fingerprints with the requested configuration and actual inserted media through Ironic API 1.93. |
+| `pkg/provisioner/ironic/liveiso_media.go` | Acknowledge journaled publication plans, restore frozen Ironic inputs, and independently verify physical release before discarding ownership. |
+| `pkg/provisioner/ironic/register.go`, `pkg/provisioner/ironic/provision.go`, `pkg/provisioner/ironic/clients/updateopts.go` | Preserve the original node UUID during recovery and support held deployment, cancellation and instance-metadata updates. |
 | `pkg/provisioner/demo/demo.go`, `pkg/provisioner/fixture/fixture.go` | Adapt provisioner implementations to the internal interface. |
 
-A live-ISO request with an associated DataImage is the implemented opt-in.
-A live ISO without requested configuration retains its existing path.
+The implemented opt-in is the BMH annotation
+`baremetalhost.metal3.io/require-live-iso-dataimage: "true"`. IBI-O sets it
+atomically with the live ISO and power request. BMO then requires a usable
+same-name DataImage and passes `instance_info.ramdisk_configuration_required=true`
+to Ironic. The DataImage's existence alone does not activate this path.
+Without the request or an existing ownership claim, BMO retains the legacy
+live-ISO path without reading or forwarding a DataImage.
+
 Once BMO has claimed configuration, a missing or changed resource cannot
 silently turn the request into a boot-only deployment. API lookup failure
 is distinct from absence, and a deleting DataImage is not newly consumed.
-Maintainers must agree this opt-in and its mixed-version delivery contract.
-An existing consumer could already create a live ISO plus DataImage without
-requesting automated IBI preparation. Agree a discriminator or compatible
-legacy handling before this combination can automatically impose new Ironic
-metadata/status requirements. An ordinary installation must not silently
-enter the new ownership protocol merely because BMO was updated.
+Removing the request does not clear that ownership or bypass cleanup. The
+annotation and metadata protocol remain proposed contracts; the opt-in is
+not capability negotiation with an older Ironic implementation.
 
 The ownership keys are controller-maintained durable state:
 
 - BMH: `baremetalhost.metal3.io/live-iso-dataimage`.
+- BMH: `baremetalhost.metal3.io/live-iso-media`, the publication journal.
 - DataImage: `dataimage.metal3.io/deployment-owner`.
 
 The version-1 JSON association binds host UID, BMC address and boot MAC,
@@ -208,10 +235,18 @@ A missing host annotation alone is not evidence that media was released.
 Users and GitOps must preserve these keys and must not edit them to request
 or cancel a deployment.
 
+The journal additionally binds the claim to the original Ironic node UUID,
+deployment UUID and source/publication URL fingerprints. BMO persists it
+before acknowledging Ironic's publication hold. Database loss cannot then
+turn a newly registered empty Ironic record into evidence that deployment
+media has been released. Missing or invalid durable identity prevents unsafe
+adoption or release; the shutdown path remains available.
+
 The URL passes through unchanged. Rebuilding an OpenStack-layout configdrive
 would discard the IBI label and payload. This uses an internal Go interface
-extension and existing Ironic APIs; BMH/DataImage CRDs and Kubernetes RBAC
-are unchanged. Build the BMO executable and its provisioner plugin together
+extension and existing Ironic endpoints, with new node metadata and
+hold/acknowledgement semantics; BMH/DataImage CRDs and Kubernetes RBAC are
+unchanged. Build the BMO executable and its provisioner plugin together
 from the same revision and toolchain. IBI-O's separate ICI CRD changes are
 outside this Metal3 API statement.
 
@@ -289,11 +324,20 @@ existing detection requirement. The local Cachito checkout override used for
 lab builds is not part of the contribution. The maintained image build and
 CI must validate the final dependency pins and package list.
 
+Adding the package is compatible with the earlier Ironic helper; it does not
+require enabling preparation. The feature image must contain both the intended
+Python changes and the package. Local negative checks confirmed that a missing
+executable fails publication before insertion or boot. Those checks mocked
+hardware cleanup and are not a BMC failure-recovery qualification.
+
 ### Required configuration, observation and teardown
 
-`ironic/drivers/modules/ramdisk.py` rejects requested configuration when the
-boot interface lacks `ramdisk_boot_configdrive`, including validation again
-when the deployment request arrives. It retains the existing ordering:
+With `instance_info.ramdisk_configuration_required=true`,
+`ironic/drivers/modules/ramdisk.py` rejects missing configuration or a boot
+interface without `ramdisk_boot_configdrive`, including validation again
+when the deployment request arrives. Optional configuration retains legacy
+warning-only handling for unsupported interfaces. The required path retains
+the existing ordering:
 prepare the instance and its media, then request power-on. The Redfish path
 observes both expected URLs inserted before returning from preparation.
 
@@ -315,8 +359,79 @@ Teardown identifies owned URLs, ejects only matching devices and waits for
 release before deleting publications/metadata. It preserves unrelated media
 and fails closed when inserted media identity cannot be established. The
 active-instance path observes the existing media instead of silently
-replacing it or rebooting. That logic has unit coverage; conductor restart
-and loss of the Ironic database still require separate hardware qualification.
+replacing it or rebooting. Later development adds an externally persisted
+publication identity, described below, so recovery is not dependent on this
+Ironic-only record surviving.
+
+### Durable publication before insertion or power-on
+
+The tested OpenShift Ironic image recreates its SQLite database at container
+startup. Persisting ownership only in `driver_internal_info` is insufficient
+even when the pod and published ISO files survive. An initial record-loss
+test exposed failed adoption and blocked power-off; it drove the following
+additional protocol between BMO and Ironic.
+
+The current implementation uses these existing node metadata containers:
+
+| Field | Proposed meaning |
+| --- | --- |
+| `instance_info.ramdisk_configuration_required` | Require configuration delivery; unsupported delivery must fail before boot. |
+| `instance_info.ramdisk_media_ownership_version` | Select controller-persisted ownership protocol 1. |
+| `instance_info.ramdisk_media_id` | Identify this deployment; BMO uses the claimed DataImage UID. |
+| `driver_internal_info.ramdisk_virtual_media.identity` | Published node/deployment identity and fingerprints of both source URLs and both publication URLs. |
+| `instance_info.ramdisk_media_identity` | The caller's acknowledgement that the validated identity has been durably persisted outside Ironic. |
+| `instance_info.ramdisk_media_cleanup` | Request teardown without fetching sources or resuming boot. |
+
+Ironic publishes both images and enters its existing `deploy hold` state,
+without inserting media or powering on. BMO reads and validates the plan,
+writes its bound BMH journal, then acknowledges the exact identity and
+requests `unhold`. Ironic refuses insertion or boot without that matching
+acknowledgement. Its Redfish power interface also guards later power-on and
+reboot; power-off remains available after adoption or recovery failure.
+
+This is a cooperating-controller protocol, using boot and power interfaces
+that advertise `ramdisk_durable_media` and requiring disabled automatic
+cleaning. It introduces no endpoint or top-level node field, but it does
+change shared API and conductor behavior: at this particular publication
+hold, only the matching identity acknowledgement and irreversible cleanup
+intent may be updated. Unhold directly schedules the next agentless deploy
+step, including retry after an interrupted transition. Cancellation uses
+`abort` and must not execute the pending boot step. Other held deployments
+retain their existing update and heartbeat behavior.
+
+The implementation spans `ironic/drivers/modules/ramdisk_media.py`, the ramdisk
+and Redfish boot/power modules, `ironic/api/controllers/v1/node.py`, and
+`ironic/conductor/manager.py`. The field names, versioning, hold exceptions,
+continuation and cancellation semantics require upstream review as one
+explicit contract, rather than being implied by forwarding a configdrive URL.
+
+### Recovery and publication lifetime
+
+After database loss, BMO restores the original node UUID, frozen source input
+and journaled publication identity before adoption. For a running guest,
+Ironic verifies mounted media and can restore publications without changing
+media, boot order or power. For an offline host it can finish a partial
+insertion. A changed identity or unknown media state fails closed. A
+pre-journal prototype cannot reconstruct lost ownership from occupied slots.
+
+The protocol currently requires prebuilt HTTP(S) sources and stable local
+HTTP(S) publications. Publication names include the node and deployment UUIDs;
+the boot ISO is cached locally. Expiring Swift URLs are rejected because the
+same publication identity must remain recoverable. These are restrictions
+of the opted-in protocol, not new restrictions on ordinary ramdisk consumers.
+
+`ironic/common/image_publisher.py` and the image helpers use atomic publication
+to preserve existing readers and prior files if republication fails. If a
+cache hard link is unavailable, a staging copy needs additional space;
+cleanup removes interrupted staging files. Recovery that must republish
+still needs the verified sources/cache and reproducible publication URLs.
+
+Teardown restores the journaled identity without downloading source images,
+ejects only matching media and retains ownership until physical release is
+verified. Missing database state alone cannot authorize release. Hardware
+tests cover isolated record loss and one graceful container restart with
+retained publications. Whole-pod replacement, publication loss, abrupt failure
+and source-retention boundaries remain separate qualification work.
 
 ## Existing workflows and independent rollout
 
@@ -328,27 +443,24 @@ those workflows. A compatible component set is required before enabling the
 new deployment-owned configuration path. Define that feature requirement
 separately from the ability to roll out each component independently.
 
-This is an acceptance requirement, not a property established by the current
-working branches. Their shared-path changes expose two compatibility gaps:
+The working branches now address the earlier implicit opt-in and legacy
+adoption/cleanup gaps:
 
-- BMO's live-ISO/DataImage combination is an implicit opt-in that can match
-  existing consumers. Without agreed gating or compatible legacy handling,
-  updating BMO alone can introduce fingerprint/status dependencies on a newer
-  Ironic even though the consumer did not request the new IBI workflow.
-- Ironic's ramdisk/configdrive behavior also changes for existing consumers.
-  An unsupported configdrive interface now causes an error where the previous
-  path logged a warning and continued. Active-instance adoption and selective
-  cleanup can require `ramdisk_virtual_media` records that an older Ironic
-  never produced. An Ironic update or restart could therefore reject adoption
-  or cleanup of a deployment created under the previous contract.
+- BMO requires the explicit annotation before a new deployment claims a
+  DataImage. An unrelated live-ISO/DataImage combination does not introduce
+  new Ironic observation or ownership dependencies by itself.
+- Ironic retains warning-only handling of optional configuration on an
+  unsupported interface, plus legacy adoption and cleanup for deployments
+  that never had the new ownership records.
+- Once a deployment has entered the new protocol, its ownership remains
+  authoritative even if request flags are removed. Lost or malformed new
+  records must not be mistaken for a legacy deployment.
 
-Preserve supported legacy behavior, or obtain explicit maintainer agreement
-on any intentional change and its compatibility handling. Distinguish a
-pre-existing legacy deployment from loss of ownership records for a newly
-claimed deployment. Accommodating legacy state must not bypass the new
-configuration-required boot check, infer release from absent records, or
-justify ejecting unidentified media. The exact gating/adoption contract
-remains a design and implementation decision for review.
+These paths have focused regressions and selected matched-stack hardware
+coverage. They do not establish the independent-version matrix below. New
+preparation requests require matching BMO and Ironic implementations; the
+opt-in and protocol version do not negotiate capabilities with an older
+component. Maintainers must agree the supported rollout and adoption contract.
 
 ### Mixed-version regression matrix
 
@@ -369,11 +481,12 @@ and unsupported boot interfaces, existing mounted media and default boot-media
 replacement. Preserve image contents and supported publication/cleanup behavior.
 Tests of the new concurrent-media path do not replace these regressions.
 
-The November 25 run used updated BMO, Ironic and IBI-O throughout, including
-normal IBI handoff after preparation. It did not qualify this matrix or a
-preparation-disabled installation. Report independent rollout as unqualified
-until the gaps are resolved and the matrix passes; a shared API version alone
-does not establish compatibility of the new observation protocol.
+The November 30 hardware tests exercised the legacy live ISO without opt-in
+and ordinary IBI with the preparation listener and certificate mount disabled.
+Those tests still used updated Metal3 components. Neither those passes nor
+the December 2 full request-driven run qualifies independently updated
+component versions or fresh non-IBI provisioning. Keep those matrix entries
+open; a shared API version alone does not establish protocol compatibility.
 
 IBI-O's optional ICI API and callback Service/certificate deployment have
 separate packaging and compatibility requirements in the
@@ -426,23 +539,33 @@ code passed; its full lint run also reported pre-existing findings in unchanged
 code. These results do not substitute for upstream CI and broader platform
 and hardware qualification.
 
-## Current source footprint and end-to-end validation
+## Current source footprint and development validation
 
-Measured on November 25 against the baseline commits in
+Measured on December 3 against the baseline commits in
 [Existing functionality to reuse](#existing-functionality-to-reuse):
 
 | Repository | Non-test source files | Lines added | Lines removed |
 | --- | ---: | ---: | ---: |
-| BMO | 9 | 508 | 7 |
-| Ironic | 3 | 189 | 33 |
-| **Total** | **12** | **697** | **40** |
+| BMO | 15 | 1,085 | 13 |
+| Ironic | 8 | 699 | 43 |
+| **Total** | **23** | **1,784** | **56** |
 
 Counts include comments, blank lines, new source files and provisioner adapters.
-They exclude tests, generated files, documentation, IBI-O and the runtime
-package-list addition. They describe the current working implementation,
-including the original prototype; they are not a new estimate of all remaining
-production work. Publication format, persisted metadata and ownership interfaces
+They exclude tests and test-server helpers, generated files, documentation,
+IBI-O and the runtime package-list addition. The measured development heads
+are BMO `be12f8d44a39` and Ironic `d747538930cf`. The counts describe the
+committed working implementation, including the original prototype; they are
+not a new estimate of all remaining production work. Publication format,
+persisted metadata and ownership interfaces
 may change during upstream review.
+
+The earlier November 25 measurement was 12 source files, 697 added lines and
+40 removed. The additional work makes opt-in explicit, preserves legacy
+behavior, and adds durable publication/recovery across the controller, node
+API, conductor and media paths. It reuses existing deployment machinery but
+is a larger contribution than the initial forwarding/insertion prototype.
+
+### November 25 standalone success checkpoint
 
 The November 25 fresh run used an OpenShift 5.0.2 hub, ACM/MCE 5.0.0,
 modified BMO/Ironic/IBI-O images, and a Dell PowerEdge XR8620t with iDRAC
@@ -472,18 +595,74 @@ normal boot request. Both were corrected with failing-before/passing-after
 regressions, rebuilt and exercised by the fresh run above. The initial run
 with manual recovery is not counted as the unassisted pass.
 
-BMO's full unit target passed. The affected Ironic suites, including the API
-redaction regression, passed 238 tests; affected IBI-O tests and scoped/configured
-lint checks also passed. Pre-existing BMO full-lint findings remain separate
-from changed-code validation. Upstream CI, failure/restart hardware testing,
-ordinary-workflow regression and cross-vendor qualification remain required.
+BMO's full unit target passed at this checkpoint. The affected Ironic suites,
+including the API redaction regression, passed 238 tests; affected IBI-O tests
+and scoped/configured lint checks also passed. Pre-existing BMO full-lint findings remain separate
+from changed-code validation. The subsequent qualification below supersedes
+the then-outstanding standalone failure/restart and ordinary-IBI checks;
+upstream CI and broader compatibility remain required.
+
+### November 30 through December 2 qualification
+
+The following tests extend that initial success checkpoint on the same
+Dell PowerEdge XR8620t/iDRAC 7.30.30.51 platform. They are development evidence,
+not a supported hardware matrix or proof of every interruption boundary.
+They cover successive development revisions; an earlier pass is not a
+retest of every later source change.
+
+| Date | Executed case | Result and boundary |
+| --- | --- | --- |
+| November 30 | Legacy live ISO, without configuration opt-in or DataImage | Seed restoration and teardown passed, including a BMO pod replacement. Updated Metal3 components were used. |
+| November 30 | Ordinary IBI without preparation | Installation completed with a Ready node and healthy cluster, with the preparation listener and certificate mount disabled. |
+| November 30 | Cancellation after deployment began, followed by host reuse | Finalization released media, credentials and ownership; the host became available/offline and was reused successfully. |
+| November 30 | IBI-O and BMO pod replacements during preparation | Attempt identity, deadline, immutable input and guest/service identities were retained; lost IBI-O cache was regenerated and verified. |
+| November 30 | Timeout, one retry and exhausted overall budget | Two real boots used distinct attempt credentials; cleanup preceded retry. Exhaustion left the host off and normal installation gated. |
+| November 30 | Real guest service failure and retry | Authenticated failure reporting, cleanup, fresh boot and successful retry passed, followed by normal IBI installation. |
+| December 1 | Isolated target Ironic database-record loss | After recovery fixes, the original node UUID and journaled identity were restored without restarting the live guest; preparation and normal installation completed. |
+| December 1 | Actual graceful Ironic container restart | SQLite was recreated; recovery was verified in 193 seconds with the pod and publications retained. The same attempt completed preparation and normal installation. |
+| December 2 | O-Cloud Manager ProvisioningRequest | Allocation, generated-ISO preparation, callback, cleanup/handoff, normal installation, ACM registration and four compliant policies completed through fulfillment. |
+| December 2 | Post-fulfillment metadata update and removal | Actual O-Cloud Manager/stock SiteConfig rerendering preserved power, preparation identity and completed installation. |
+
+Cancellation does not instantly undo a BMC operation already in progress.
+In the exercised deletion, an in-flight boot briefly powered on before
+cleanup stopped and released it. Finalization waited for actual release;
+no manual finalizer bypass or fabricated completion was used.
+
+The isolated record-loss experiment deliberately retained physical media and
+publication files. The later actual restart sent SIGTERM to the Ironic
+container's main process; it did not replace the whole pod or remove
+publications. Neither test qualifies abrupt power loss or publication-file
+loss. The timeout test did not simulate loss of callback delivery after
+otherwise successful preparation.
+
+The December 2 test used an O-Cloud Manager-generated preparation-capable
+ISO, the IBI-O creation gate and a preparation-specific BMH template with
+stock SiteConfig. A missing Hive-contract label on the deployed ICI CRD was
+repaired before preparation started; the deployment instructions were
+corrected to apply the rendered CRD Kustomize output. This setup repair is
+part of the result, not an unassisted-deployment claim. Once started, the
+preparation attempt required no manual power, media, status or callback action.
+
+Only a fresh normal-install configuration ISO remained mounted at disk-boot
+handoff; preparation tokens, artifacts and ownership were released. The
+normal installation timer began at IBI-O's durable handoff acknowledgement.
+The post-fulfillment metadata test passed, but a request patch during active
+preparation was intentionally not rerendered by O-Cloud Manager's existing
+provisioning guard. Active-preparation SiteConfig rerendering remains unqualified.
+
+Current BMO unit modules, focused race tests and changed-code lint passed.
+The latest affected Ironic suite passed 1,085 tests with applicable pre-commit
+checks. Full BMO checks retain recorded pre-existing lint failures. Tests of
+the complete request-driven path do not qualify independent component
+versions, fresh non-IBI provisioning, other BMC implementations or scale.
 
 ## Production lifecycle requirements
 
-The working implementation now covers the success-path ownership, observation,
-release and disk-boot handoff below. These remain proposed upstream contracts.
-Unit coverage and the fresh end-to-end run establish different levels of evidence;
-interruption, failure and compatibility qualification remain explicit work.
+The working implementation covers ownership, observation, durable publication,
+selected failure/recovery paths, release and disk-boot handoff below. These
+remain proposed upstream contracts. Unit tests, standalone hardware tests and
+the later complete ProvisioningRequest run establish different evidence;
+the remaining interruption and compatibility cases are explicit release work.
 
 ### Existing management paths
 
@@ -505,7 +684,7 @@ configdrive use. Consider both approaches:
 
 | Approach | Delivery and lifecycle model | Work still required |
 | --- | --- | --- |
-| A: configdrive delivery, implemented direction | Reuse Ironic's pre-power-on hook; deployment owns both images, with DataImage as immutable input. | Annotation claims, identity-aware status and ordered release are implemented; upstream contract review and recovery qualification remain. |
+| A: configdrive delivery, implemented direction | Deployment owns both images; DataImage is immutable input; BMO journals publication identity before boot. | Ownership, status, release and selected recovery tests are implemented; upstream contract review and remaining qualification are open. |
 | B: coordinated DataImage attachment | Ordinary BMH DataImage handling owns configuration and coordinates with initial live-ISO deployment. | Order attachment with boot preparation and power-on; fix identity, cleanup and finalizers. |
 
 Option A is preferred because it reuses a demonstrated coordination point:
@@ -527,7 +706,7 @@ preserves configuration attached earlier.
 Configdrive delivery and a coherent DataImage resource contract can coexist.
 The BMO-facing API can report and finalize deployment-owned media while Ironic
 performs the physical operations. Compare that integration with B before
-accepting the upstream contract. Option A now has success-path implementation
+accepting the upstream contract. Option A now has lifecycle/recovery implementation
 and hardware evidence; option B remains an alternative rather than an
 implemented and qualified path.
 
@@ -535,12 +714,13 @@ implemented and qualified path.
 
 Treat preparation configuration as an immutable input consumed by the
 live-ISO deployment. The development implementation uses the following model;
-its success path is hardware-verified and its upstream acceptance remains open:
+its tested lifecycle and recovery cases remain subject to upstream acceptance:
 
 1. Record the DataImage UID, requested version and source URL against the
    BMH/deployment identity before consuming it. Configuration required by a
    claimed deployment cannot silently become optional if the resource changes
-   or disappears before attachment.
+   or disappears before attachment. Journal and acknowledge the published
+   media identity before allowing the deployment to leave its pre-boot hold.
 2. The deployment owns attachment and teardown of the boot ISO and its
    configuration media. While that ownership is active, ordinary BMH
    DataImage handling must not independently attach, replace or eject them.
@@ -564,8 +744,8 @@ its success path is hardware-verified and its upstream acceptance remains open:
 
 The implementation manages the two preparation images through deployment
 teardown, with identity-aware ejection that preserves unrelated devices. It
-adds no independent configuration-replacement API. Restart behavior still
-requires the qualification described below. If maintainers require
+adds no independent configuration-replacement API. Restart coverage and its
+remaining limits are described above. If maintainers require
 independent configuration replacement/ejection while the live boot remains
 active, that is additional scope requiring identity-aware selective operations.
 
@@ -583,9 +763,11 @@ DataImages instead use the new `ConfigDriveProvisioner` observation path.
 
 BMO verifies the source URL fingerprint against the claimed DataImage and the
 published URL fingerprint against the actual inserted device image. Busy node
-operations are retried. An absent media record on an active deployment is an
-error; a not-yet-recorded publication fingerprint is pending. A missing or mismatched source fingerprint
-is an error rather than permission to observe arbitrary media.
+operations are retried. An absent media record on an active claimed deployment
+is an error; a not-yet-recorded publication fingerprint is pending. A missing
+or mismatched source fingerprint is an error rather than permission to
+observe arbitrary media. The durable protocol additionally binds all four
+source/publication fingerprints to node and deployment UUIDs in the BMH journal.
 A mismatched or malformed claim does not fall back to ordinary attachment.
 DataImage attached status records the claimed source URL only when the correct
 published configuration is observed inserted.
@@ -614,13 +796,17 @@ be a different explicit policy.
 IBI-O waits for physical power-off, clears the live deployment with automatic
 cleaning disabled, waits for available/release, and deletes the preparation
 DataImage. It then removes attempt artifacts and creates a fresh normal
-configuration DataImage. The November 25 run verified that handoff preserved
-the prepared NVMe contents and automatically completed disk installation.
+configuration DataImage. The November 25 and subsequent runs verified that
+handoff preserved the prepared NVMe contents and automatically completed
+disk installation, including the later full ProvisioningRequest workflow.
 
-Retain publications until the BMC no longer needs them. Failure and interruption
-cases must additionally establish that an in-flight insertion cannot survive
-cancellation and restart an obsolete deployment. No recovery path may simply
-remove a finalizer or infer release from missing metadata.
+Retain publications until the BMC no longer needs them. A held deployment is
+cancelled with `abort`, not unhold. An already submitted BMC operation can
+finish before cancellation takes effect; cleanup must wait for actual
+power-off and media release. The exercised cancellation/reuse and retry
+cases passed that barrier. Further interruption boundaries still require
+qualification. No recovery path may simply remove a finalizer or infer
+release from missing metadata.
 
 ### Failure reporting and restart recovery
 
@@ -629,12 +815,18 @@ BMC insertion failures. During the experiment, a generic "no suitable virtual
 USB slot" error hid the more useful firmware response about an extensionless
 URL. Configured-media failure must not result in power-on without that media.
 
-Qualify reconciliation and re-adoption after BMO/Ironic restart, lost Ironic
-node state, retry, cancellation, and BMC unavailability. Replacing the lab
-Ironic service exposed a recovery gap with the previous live-ISO deployment
-that required manual setup recovery. The successful cold-boot test does not
-establish interruption recovery. No production recovery path should depend
-on manually editing status or removing finalizers.
+The initial Ironic record-loss failure was a real implementation gap: BMO
+re-registered an empty node without enough input to adopt the running guest,
+and adoption failure prevented shutdown. Publication journaling, frozen-input
+recovery and a reachable power-off path addressed it. The isolated record-loss
+retest and later graceful container restart both completed on the same
+preparation attempt without rebooting the live guest.
+
+Keep that evidence distinct from whole-pod replacement, lost publications,
+abrupt process/power loss and BMC unavailability. Those boundaries, callback
+delivery loss after disk preparation, and additional request-driven
+cancellation/restart cases remain open. No production recovery path should
+depend on manually editing status or removing finalizers.
 
 ### Hardware and transport compatibility
 
@@ -657,7 +849,7 @@ second optical-only device would need its own compatibility decision and
 testing. Hardware without a usable concurrent device must receive a clear
 failure for a configuration-required boot. Any per-server combined-ISO
 fallback remains a producer-level design decision, not an implicit fallback
-inside this small Metal3 change.
+inside the Metal3 delivery path.
 
 ## Component boundaries and discussion points
 
@@ -666,9 +858,10 @@ IBI-O owns preparation-attempt data, completion monitoring, timeouts, and
 the transition to normal IBI installation. The reusable live ISO still needs
 its configuration-reader and callback services, and networking must work
 early enough for preparation. The IBI-O/ISO implementation is covered by the
-end-to-end plan in PR 5357.
-It was exercised together with Metal3 in the November 25 full run; the earlier
-marker-only test remains limited to delivery.
+end-to-end plan in PR 5357. The November 25 and later standalone tests covered
+IBI-O/Metal3 preparation and installation; the December 2 test additionally
+covered O-Cloud Manager allocation and provisioning through fulfillment.
+The original marker-only test remains limited to media delivery.
 
 The working implementation supports the proposed deployment-owned direction.
 Before finalizing contributions or enabling the supported feature, agree the
@@ -680,28 +873,32 @@ following contracts with maintainers:
    controller-owned annotation contract should be accepted? The implemented
    deletion policy waits for producer-coordinated teardown; should upstream
    retain that policy or make DataImage deletion request cancellation?
-3. Is live ISO plus an associated DataImage the appropriate opt-in, how are
-   existing consumers protected during independent rollout, and how should
-   the requirement for configuration survive resource changes?
-4. Are the redaction-safe URL fingerprints and existing API 1.93 observation
-   the appropriate identity interface? Which persisted metadata is stable
-   across conductor restart and which recovery behavior is required if the
-   Ironic database or publications are lost?
-5. Does the implemented identity-aware deployment teardown provide the required
+3. Is the explicit required-configuration annotation the appropriate opt-in,
+   and how should the requirement remain binding after resource or request
+   changes? How will supported component capabilities be established before
+   enabling the new path?
+4. Is the versioned publish/hold/journal/acknowledge/unhold protocol the right
+   recovery contract? Review its metadata schema, restricted node updates,
+   agentless continuation, cancellation, original node UUID and power guards.
+5. Are the redaction-safe URL fingerprints and existing API 1.93 observation
+   the appropriate identity interface? Agree stable HTTP(S) publication and
+   source-retention requirements, and behavior when the journal, Ironic
+   database or publication files are lost.
+6. Does the implemented identity-aware deployment teardown provide the required
    release contract for both images and publications? Is independent replacement
    while live boot remains active required, or can it remain outside this scope?
-6. Should publication naming use the existing detected format or an explicit
+7. Should publication naming use the existing detected format or an explicit
    format signal, and how should any such signal reach the publisher?
-7. Which upstream and OpenShift release targets and hardware combinations
+8. Which upstream and OpenShift release targets and hardware combinations
    support enabling the new path, and what legacy behavior/adoption contract
    permits independent component updates when preparation is unused?
 
 ### Proposed review and delivery breakdown
 
 1. Review A and B with BMO/Ironic maintainers, including the recommended
-   ownership model, the required-configuration opt-in and lifecycle acceptance
-   cases. Settle the contract before treating the forwarding prototype as the
-   complete BMO contribution.
+   ownership model, explicit opt-in and durable publication/recovery contract.
+   Agree lifecycle acceptance cases before treating the forwarding prototype
+   as the complete BMO contribution.
 2. Present the concurrent-media preservation fix as a generic Ironic change
    with overlapping-media-type, occupied/unknown-slot, vendor-restriction,
    default-replacement and failure-before-power-on coverage.
@@ -711,12 +908,17 @@ following contracts with maintainers:
 4. Agree the publication filename/format contract and its cleanup behaviour.
    Existing detection and an explicit signal are implementation choices to
    evaluate; neither should silently change other configdrive input forms.
-5. Review the implemented opted-in BMO ownership/status/finalizer behavior and
-   successful disk-preserving handoff. Resolve implicit opt-in and legacy
-   adoption/cleanup gaps, and qualify the mixed-version matrix. Complete
-   hardware cancellation, failure, restart and ordinary-workflow qualification
-   before enabling the feature. Coordinate compatible versions for preparation
-   without making ordinary installs depend on simultaneous component updates.
+5. Review BMO's durable journal and Ironic's metadata, API and conductor
+   changes together, including failed journal writes, interrupted unhold,
+   held-deployment cancellation, database recovery, guarded power operations
+   and verified release. Delivery/status and recovery may be separate review
+   units, but enabling the supported feature requires the agreed complete
+   contract, rather than the earlier forwarding-only implementation.
+6. Qualify the remaining failure boundaries and mixed-version matrix, fresh
+   non-IBI provisioning, additional hardware and request-driven recovery.
+   Retain the legacy-workflow regressions already added. Coordinate compatible
+   versions for preparation without making ordinary installs depend on
+   simultaneous component updates.
 
 Required regression coverage includes live ISO with and without configuration,
 ordinary provisioning, lookup failures and deleting resources, initial deploy
@@ -725,11 +927,14 @@ unchanged ISO contents, filename compatibility, rejection of required
 configuration on unsupported boot interfaces, failure before power-on,
 status identity, ownership isolation from ordinary DataImage handling,
 updates/deletion during attachment, teardown of both owned preparation images,
-finalizer release, restart recovery, and disk-preserving IBI handoff. Verify
+finalizer release, publication hold/acknowledgement, database recovery,
+atomic republication, power guards, and disk-preserving IBI handoff. Verify
 that normal boot-media replacement retains its existing behaviour while
-configuration insertion preserves the boot ISO. The working lifecycle and
-full success-path run now provide the baseline; remaining recovery, regression
-and compatibility cases are release gates for the supported workflow.
+configuration insertion preserves the boot ISO. Keep standalone Metal3/IBI-O
+evidence separate from complete ProvisioningRequest tests and from local
+tests that mock hardware. The implemented lifecycle and dated passes provide
+the baseline; remaining recovery, regression and compatibility cases are
+release gates for the supported workflow.
 
 [bmo-configdrive]: https://github.com/openshift/baremetal-operator/blob/34bbeb376836bf01793d4e70d29065d619ebcaa1/pkg/provisioner/ironic/ironic.go#L1169
 [bmo-power]: https://github.com/openshift/baremetal-operator/blob/34bbeb376836bf01793d4e70d29065d619ebcaa1/internal/controller/metal3.io/baremetalhost_controller.go#L1680
