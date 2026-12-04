@@ -70,6 +70,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	hwmgmtv1alpha1 "github.com/openshift-kni/oran-o2ims/api/hardwaremanagement/v1alpha1"
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
@@ -737,13 +738,17 @@ var _ = Describe("BareMetalHost Manager", func() {
 				BmhNodeLabelAnnotationPrefix + "custom.example.com/pool":            "blue",
 			}, metal3v1alpha1.StateProvisioned)
 
-			// Set up CustomDeploy and Image
+			// Set up deployment-specific fields
 			bmh.Spec.CustomDeploy = &metal3v1alpha1.CustomDeploy{
 				Method: "test-method",
 			}
 			bmh.Spec.Image = &metal3v1alpha1.Image{
 				URL: "test-image-url",
 			}
+			bmh.Spec.NetworkInterfaces = []metal3v1alpha1.NetworkInterface{{
+				Name:                  "eth0",
+				HostNetworkAttachment: metal3v1alpha1.HostNetworkAttachmentRef{Name: "test-attachment"},
+			}}
 			bmh.Spec.Online = true
 			bmh.Spec.PreprovisioningNetworkDataName = "old-network-data"
 
@@ -782,8 +787,27 @@ var _ = Describe("BareMetalHost Manager", func() {
 			Expect(updatedBMH.Spec.Online).To(BeFalse())
 			Expect(updatedBMH.Spec.CustomDeploy).To(BeNil())
 			Expect(updatedBMH.Spec.Image).To(BeNil())
+			Expect(updatedBMH.Spec.NetworkInterfaces).To(BeEmpty())
 			// PreprovisioningNetworkDataName is not empty, so it should be preserved
 			Expect(updatedBMH.Spec.PreprovisioningNetworkDataName).To(Equal("old-network-data"))
+		})
+
+		It("should omit networkInterfaces from the patch when the host has no interfaces configured", func() {
+			bmh.Spec.NetworkInterfaces = nil
+			var patchData []byte
+			fakeClient = fake.NewClientBuilder().WithScheme(scheme).WithObjects(bmh).
+				WithInterceptorFuncs(interceptor.Funcs{
+					Patch: func(_ context.Context, _ client.WithWatch, obj client.Object, patch client.Patch, _ ...client.PatchOption) error {
+						var err error
+						patchData, err = patch.Data(obj)
+						Expect(err).ToNot(HaveOccurred())
+						return nil
+					},
+				}).Build()
+
+			Expect(finalizeBMHDeallocation(ctx, fakeClient, logger, bmh, false)).To(Succeed())
+			Expect(patchData).ToNot(BeEmpty())
+			Expect(string(patchData)).ToNot(ContainSubstring(`"networkInterfaces"`))
 		})
 
 		It("should restore PreprovisioningNetworkDataName from annotation when overwritten", func() {
@@ -932,9 +956,10 @@ var _ = Describe("BareMetalHost Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(updatedBMH.Spec.AutomatedCleaningMode).To(BeEmpty())
 			Expect(updatedBMH.Spec.Online).To(BeTrue())
-			// Ensure deploy/image/networkdata were NOT cleared/reset when skipCleanup is true
+			// Preserve deployment-specific fields when skipCleanup is true.
 			Expect(updatedBMH.Spec.CustomDeploy).ToNot(BeNil())
 			Expect(updatedBMH.Spec.Image).ToNot(BeNil())
+			Expect(updatedBMH.Spec.NetworkInterfaces).To(Equal(bmh.Spec.NetworkInterfaces))
 			Expect(updatedBMH.Spec.PreprovisioningNetworkDataName).To(Equal("old-network-data"))
 		})
 
