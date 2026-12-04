@@ -19,8 +19,9 @@ change-history: "#appendix-c-document-version-history"
 
 - O-RAN.WG6.TS.O2IMS-INTERFACE-R005-v13.00, clause 2.1.7 (service definitions)
   and clause 3.7 (`O2ims_InfrastructurePerformance` Service API, version 2.3.0)
-- O-RAN.WG6.O-CLOUD-IM.0-R004 (O-Cloud Information Model, ref [36]), clause
-  4.2.1.4.14–4.2.1.4.27 (Performance Management information elements)
+- O-RAN.WG6.TS.O-Cloud-IM.0-R005-v08.00 (O-Cloud Information Model, ref [36];
+  the R005 model aligned with the v13 interface), clause 4.2.1.4.14–4.2.1.4.27
+  (Performance Management information elements, O2IMS namespace)
 - O-RAN.WG10.TS.Information Model and Data Models.0-R004 (WG10 IM&DM), clause
   5.2 (`PerformanceMeasureDictionary` / `PerformanceMeasureDefinition`, the
   metric definition; built on 3GPP TS 32.404 and ETSI NFV-IFA027)
@@ -612,7 +613,7 @@ The schemas come from three layers, and only the first is the O2 wire contract:
 | Layer | Spec | Defines |
 |---|---|---|
 | Management API | WG6 interface, clause 3.7.6 | job / config / subscription JSON schemas |
-| Measurement value model | O-Cloud IM (id 892), 4.2.1.4.15–.27 | `PerformanceMeasurementRecord`, `CollectedMeasurement`, `MeasuredResource`, the report payload |
+| Measurement value model | O-Cloud IM R005-v08.00 (id 1184), 4.2.1.4.15–.27 | `PerformanceMeasurementRecord`, `CollectedMeasurement`, `MeasuredResource`, the report payload |
 | Metric definition | WG10 IM&DM (id 980), 5.2 → 3GPP TS 32.404 / ETSI NFV-IFA027 | `PerformanceMeasureDictionary`, `PerformanceMeasureDefinition` (incl. `collectionMethod`, `measurementUnit`, `measureObjectClass`) |
 
 The WG6 interface spec itself defines **no metric/measurement-value schema**
@@ -1288,3 +1289,4 @@ client + PromQL translation), `internal/pmdictionary` (allowlist catalog),
 | Version | Date | Author | Change |
 |---------|------|--------|--------|
 | 0.1 | 2026-11-05 | @browsell | Initial proposal: `O2ims_InfrastructurePerformance` over ACM Observability — virtual PM jobs over Thanos, layered attribution, Measurement Mapping Catalog (O-RAN↔Prometheus), NOTIFICATION-first subscriptions, feasibility-spike gate, Tier-0 golden set |
+| 0.2 | 2026-12-04 | @browsell | Correct O-Cloud IM ref to O-RAN.WG6.TS.O-Cloud-IM.0-R005-v08.00 (id 1184; R005 model aligned with v13); R004→R005 delta reviewed — O2IMS-namespace perf model materially unchanged, R005 adds a parallel base namespace 4.2.0.4.x; no design changes |
