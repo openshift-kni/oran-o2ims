@@ -37,6 +37,30 @@ O-Cloud Manager's `handleProvisioningRequestDeletion` currently:
 3. Deletes the ClusterInstance and waits for SiteConfig to finalize it.
 4. Deletes the remaining cluster namespace and finishes PR deletion.
 
+### Rendering Before ClusterInstance Deletion
+
+Completing initial provisioning does not remove the BMH template from the
+ClusterInstance's node template references. PR deletion also does not remove
+that template before releasing hardware. O-Cloud Manager's automatic upgrade
+suppression covers `AgentClusterInstall` and `ImageClusterInstall`; it does not
+include `BareMetalHost`.
+
+SiteConfig normally skips rendering when it has already observed the current
+ClusterInstance generation. However, while the NAR is being deleted, the
+ClusterInstance still exists and an earlier render/apply, pending update or
+retry can still be outstanding. There is no shared deletion barrier confirming
+that those writes have stopped before hardware cleanup begins.
+
+### Pruning During ClusterInstance Finalization
+
+Finalization is a separate operation from rendering the current templates.
+SiteConfig builds its deletion list from the ClusterInstance's recorded
+`status.manifestsRendered` references and checks each live resource's ownership
+label before deleting it. A BMH created or updated earlier can therefore remain
+a finalization candidate even when its template is no longer being applied.
+Removing or suppressing the template does not by itself remove that recorded
+reference or relinquish ownership of the existing BMH.
+
 During hardware deallocation, `finalizeBMHDeallocation` removes allocation
 labels and the BMH's `siteconfig.open-cluster-management.io/owned-by` label.
 Depending on the cleanup options, it also clears deployment fields and
@@ -46,10 +70,10 @@ BMH state and the AllocatedNode's provisioning condition.
 Removing SiteConfig's ownership label is intentional: SiteConfig checks that
 label when pruning the ClusterInstance's rendered resources. The inventory
 BMH must survive ClusterInstance deletion so that it can be allocated again.
-
-However, the ClusterInstance remains active while the NAR is being deleted.
-There is no shared deletion barrier preventing an outstanding SiteConfig
-render/apply operation from writing to that BMH during hardware cleanup.
+The race is an outstanding apply restoring that label before the later
+finalizer checks it. It does not require SiteConfig to continuously render an
+unchanged, fulfilled ClusterInstance, or to render the BMH again during
+finalization itself.
 
 ## The Race Condition
 
@@ -365,6 +389,7 @@ The analysis reviewed O-Cloud Manager at `ea7ff563b` and SiteConfig at
 and is not part of that O-Cloud Manager baseline.
 
 - [PR deletion ordering and reconciliation](../../internal/controllers/provisioningrequest_controller.go)
+- [Automatic upgrade suppression list](../../internal/controllers/utils/constants.go)
 - [AllocatedNode finalization and the wait for BMH availability](../../internal/hardwaremanager/controller/allocatednode_controller.go)
 - [BMH deallocation and SiteConfig ownership-label removal](../../internal/hardwaremanager/controller/baremetalhost_manager.go)
 - [NAR release and the provisioning-in-progress predicate](../../internal/hardwaremanager/controller/helpers.go)
