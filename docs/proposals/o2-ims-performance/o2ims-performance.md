@@ -20,8 +20,8 @@ change-history: "#appendix-c-document-version-history"
 - O-RAN.WG6.TS.O2IMS-INTERFACE-R005-v13.00, clause 2.1.7 (service definitions)
   and clause 3.7 (`O2ims_InfrastructurePerformance` Service API, version 2.3.0)
 - O-RAN.WG6.TS.O-Cloud-IM.0-R005-v08.00 (O-Cloud Information Model, ref [36];
-  the R005 model aligned with the v13 interface), clause 4.2.1.4.14–4.2.1.4.27
-  (Performance Management information elements, O2IMS namespace)
+  the R005 model aligned with the v13 interface), clause 4.2.0.4.11–4.2.0.4.24
+  (Performance Management information elements, `ORAN.O2ims` namespace)
 - O-RAN.WG10.TS.Information Model and Data Models.0-R004 (WG10 IM&DM), clause
   5.2 (`PerformanceMeasureDictionary` / `PerformanceMeasureDefinition`, the
   metric definition; built on 3GPP TS 32.404 and ETSI NFV-IFA027)
@@ -374,7 +374,7 @@ mechanisms it supports and rejects others with a clear `ProblemDetails`.
 
 ### 5.2 The PM Dictionary (metric catalog)
 
-Per the O-Cloud Information Model (ref [36], clause 4.2.1.4), the "PM
+Per the O-Cloud Information Model (ref [36], clause 4.2.0.4), the "PM
 Dictionary" is formally the WG10 `PerformanceMeasureDictionary`, **linked per
 `ResourceType`** through `ResourceType.performanceDictionaryId` (a UUID, or
 `null` if that resource type exposes no measurements). Each dictionary entry is
@@ -559,7 +559,7 @@ cadence as in [4.3](#43-write-path-subscriptions-and-reporting).
 The interface spec (clause 3.7) defers the measurement-value schemas to the
 O-Cloud Information Model. The relevant types and their mapping to Thanos:
 
-- **`PerformanceMeasurementRecord`** (IM 4.2.1.4.15) — a single collected
+- **`PerformanceMeasurementRecord`** (IM 4.2.0.4.12) — a single collected
   sample: `performanceMeasurementJobId`, `resourceId`,
   `performanceMeasurementDefinitionId`, `timeStamp`, `measurementValue` (Any),
   and **`isSuspect`** (boolean; "anomalous behaviour detected on the resource
@@ -569,18 +569,18 @@ O-Cloud Information Model. The relevant types and their mapping to Thanos:
   labels, `performanceMeasurementDefinitionId` ← dictionary lookup.
   `isSuspect` is set `true` when Thanos marks the point stale/partial, and
   (per interface NOTE on resume) `true` on the first sample after a job resumes.
-- **`CollectedMeasurement`** (IM 4.2.1.4.18) — per-`resourceTypeId` catalog
+- **`CollectedMeasurement`** (IM 4.2.0.4.15) — per-`resourceTypeId` catalog
   entry: `performanceMeasurementDefinitionId`, `timeAdded[]`, `timeDeleted[]`,
   `isCurrentlyMeasured`. This is derived bookkeeping (what the job measures over
   its life), tracked in our DB, not read from Thanos.
-- **`PerformanceMeasurementStore`** (IM 4.2.1.4.14) — `retentionPeriod` (days,
+- **`PerformanceMeasurementStore`** (IM 4.2.0.4.11) — `retentionPeriod` (days,
   minimum 0; the IM explicitly says "the exact timing of when measurements are
   deleted is implementation dependent"), plus `measurements[]` and `extensions`.
   The "implementation dependent" clause is what makes our clamp-to-Thanos-
   retention approach ([5.4](#54-performanceserviceconfiguration)) spec-compliant.
 
 **NOTIFICATION report payload** — the subscription callback body is
-`PerformanceMeasurementReport` (IM 4.2.1.4.24), a nested aggregation the
+`PerformanceMeasurementReport` (IM 4.2.0.4.21), a nested aggregation the
 reporter builds from Thanos results:
 
 ```text
@@ -613,7 +613,7 @@ The schemas come from three layers, and only the first is the O2 wire contract:
 | Layer | Spec | Defines |
 |---|---|---|
 | Management API | WG6 interface, clause 3.7.6 | job / config / subscription JSON schemas |
-| Measurement value model | O-Cloud IM R005-v08.00 (id 1184), 4.2.1.4.15–.27 | `PerformanceMeasurementRecord`, `CollectedMeasurement`, `MeasuredResource`, the report payload |
+| Measurement value model | O-Cloud IM R005-v08.00 (id 1184), 4.2.0.4.12–.24 | `PerformanceMeasurementRecord`, `CollectedMeasurement`, `MeasuredResource`, the report payload |
 | Metric definition | WG10 IM&DM (id 980), 5.2 → 3GPP TS 32.404 / ETSI NFV-IFA027 | `PerformanceMeasureDictionary`, `PerformanceMeasureDefinition` (incl. `collectionMethod`, `measurementUnit`, `measureObjectClass`) |
 
 The WG6 interface spec itself defines **no metric/measurement-value schema**
@@ -911,7 +911,7 @@ Covered by the OpenAPI contract and §§4–5 (spike-validated where noted):
 
 - All **clause-2.1.7** service operations (12) and all **clause-3.7** REST
   resources, methods, and management data types.
-- The **measurement/report data model** (O-Cloud IM 4.2.1.4) — §5.7.
+- The **measurement/report data model** (O-Cloud IM 4.2.0.4) — §5.7.
 - **Metric-definition reconciliation** to Prometheus (WG10 + §5.8), with real
   metric names confirmed by the spike.
 - Identity/attribution (§5.3), states/statuses (§5.6), retention (§5.4),
