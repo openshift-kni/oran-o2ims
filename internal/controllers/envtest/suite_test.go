@@ -23,6 +23,7 @@ import (
 	bmhv1alpha1 "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"golang.org/x/mod/module"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -103,13 +104,37 @@ func downloadCRD(url, filename string) error {
 	return nil
 }
 
+func bmhCRDRef(version string) string {
+	if revision, err := module.PseudoVersionRev(version); err == nil {
+		return revision
+	}
+	return version
+}
+
+func TestBMHCRDRef(t *testing.T) {
+	for _, tt := range []struct {
+		version string
+		want    string
+	}{
+		{version: "v0.14.3", want: "v0.14.3"},
+		{version: "v0.14.0-rc.0", want: "v0.14.0-rc.0"},
+		{version: "v0.14.0-rc.0.0.20261105180712-76ec85ff6a62", want: "76ec85ff6a62"},
+	} {
+		t.Run(tt.version, func(t *testing.T) {
+			if got := bmhCRDRef(tt.version); got != tt.want {
+				t.Errorf("bmhCRDRef(%q) = %q, want %q", tt.version, got, tt.want)
+			}
+		})
+	}
+}
+
 // downloadBMHCRD downloads the BareMetalHost CRD from the upstream repository
 func downloadBMHCRD() (string, error) {
-	version, err := getVersionFromGoMod(`github\.com/metal3-io/baremetal-operator/apis\s+(v[\d.]+)`)
+	version, err := getVersionFromGoMod(`github\.com/metal3-io/baremetal-operator/apis\s+(v\S+)`)
 	if err != nil {
 		return "", fmt.Errorf("failed to get BMH version: %w", err)
 	}
-	url := fmt.Sprintf(bmhCRDURLTemplate, version)
+	url := fmt.Sprintf(bmhCRDURLTemplate, bmhCRDRef(version))
 	if err := downloadCRD(url, "metal3.io_baremetalhosts.yaml"); err != nil {
 		return "", err
 	}

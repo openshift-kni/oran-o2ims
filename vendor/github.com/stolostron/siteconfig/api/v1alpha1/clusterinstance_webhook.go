@@ -55,7 +55,8 @@ func (r *ClusterInstance) SetupWebhookWithManager(mgr ctrl.Manager) error {
 }
 
 // ValidateCreate checks if the ClusterInstance object is valid during creation.
-func (v *clusterInstanceValidator) ValidateCreate(ctx context.Context, clusterInstance *ClusterInstance,
+func (v *clusterInstanceValidator) ValidateCreate(
+	ctx context.Context, clusterInstance *ClusterInstance,
 ) (admission.Warnings, error) {
 	log := clusterInstanceLogger.WithValues(
 		"name", clusterInstance.Name,
