@@ -55,6 +55,7 @@ change-history: "#appendix-c-document-version-history"
 - [8. Verification Plan](#8-verification-plan)
 - [9. Spec Coverage and Omissions](#9-spec-coverage-and-omissions)
   - [9.1 Coverage summary](#91-coverage-summary)
+    - [9.1.1 MVP scope by clause](#911-mvp-scope-by-clause)
   - [9.2 Material items — design](#92-material-items--design)
   - [9.3 Deferred by explicit choice](#93-deferred-by-explicit-choice)
   - [9.4 Thin / partially covered](#94-thin--partially-covered)
@@ -899,7 +900,8 @@ in `must-gather/gather`.
 
 ### 9.1 Coverage summary
 
-Covered by the OpenAPI contract and §§4–5 (spike-validated where noted):
+Covered by the OpenAPI contract and §§4–5 (spike-validated where noted); see
+[9.1.1](#911-mvp-scope-by-clause) for the clause-by-clause MVP breakdown:
 
 - All **clause-2.1.7** service operations (12) and all **clause-3.7** REST
   resources, methods, and management data types.
@@ -910,6 +912,38 @@ Covered by the OpenAPI contract and §§4–5 (spike-validated where noted):
   NOTIFICATION reporting + the OpenAPI `callback` declaration.
 - The ACM-constraint semantic gaps (collection interval, retention, suspend) —
   §6.
+
+### 9.1.1 MVP scope by clause
+
+The MVP implements the **full clause-3.7 REST surface** with **NOTIFICATION**
+delivery; FILE/STREAM and a few sub-items are deferred.
+
+**Interface spec (clause 3.7) REST resources — in MVP:**
+
+| Clause | Resource — methods | MVP |
+|---|---|---|
+| 3.1.8 | `api_versions` — GET | ✅ |
+| 3.7.4.2 | `measurementJobs` — GET (list), POST | ✅ |
+| 3.7.4.3 | `measurementJobs/{id}` — GET, PATCH, DELETE | ✅ |
+| 3.7.4.7 | `measurementJobs/{id}/suspend` — POST | ✅ |
+| 3.7.4.8 | `measurementJobs/{id}/resume` — POST | ✅ |
+| 3.7.4.4 | `performanceServiceConfiguration` — GET, PUT, PATCH | ✅ |
+| 3.7.4.5 | `performanceSubscriptions` — GET (list), POST | ✅ |
+| 3.7.4.6 | `performanceSubscriptions/{id}` — GET, PATCH, DELETE | ✅ |
+| 3.7.6 | data model (management types + report payload) | ✅ |
+
+**Service operations (clause 2.1.7.2) — all in MVP:** .1 Job Query, .2 Management
+Configure, .3 Job Create, .4 Subscription Create, .5 Job Delete, .6 Event
+Notification Reporting (NOTIFICATION only), .7 Job Update, .8 Subscription Query,
+.9 Job Suspend, .10 Job Resume, .11 Subscription Delete, .12 Subscription Update.
+
+**Deferred within those clauses:**
+
+| Clause / item | Deferred | To |
+|---|---|---|
+| 3.7.6.2 `reportDeliveryMechanism` | FILE and STREAM (MVP = NOTIFICATION only; others → 400 `ProblemDetails`) | post-MVP ([§10.5](#105-delivery-mechanisms)) |
+| 3.7.4.2 / 3.7.4.5 list GET | Response-too-big (ETSI SOL 013 alternative-1) error; MVP supports paging only | post-MVP |
+| Reporter delivery | Gapless / exact-once; MVP is best-effort | post-MVP ([§10.9.1](#1091-single-active-reporter-best-effort-mvp)) |
 
 ### 9.2 Material items — design
 
