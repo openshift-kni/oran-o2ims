@@ -156,7 +156,15 @@ statuses are `RUNNING | FAILED | DEGRADED | IDLE | PENDING_DELETE`.
 
 ACM Observability (the `multicluster-observability-operator`, MCO) deploys into
 the `open-cluster-management-observability` namespace and provides exactly the
-"Performance Measurement Store" + "preinstalled collection" the spec assumes:
+"Performance Measurement Store" + "preinstalled collection" the spec assumes.
+
+**POC scope:** this design targets **MCO** (the classic, Thanos-based
+`multicluster-observability-operator`) only. The newer **MCOA**
+(`multicluster-observability-addon`, the OpenTelemetry-Collector-based path) is
+**out of scope** for the POC — its collection/forwarding model differs and would
+need a separate assessment.
+
+MCO provides:
 
 - **Collection** — the observability-endpoint-operator on each managed cluster
   runs a metrics-collector that scrapes OCP Prometheus and remote-writes to the
@@ -1011,6 +1019,8 @@ Not spec gaps, but they bound what is deliverable on the tested environment:
 - **Disk I/O + hardware require a custom-allowlist addition** — the coverage boundary.
 - **Single-source hardware round-trip** (`baremetal_*` into ACM Thanos) not yet
   confirmed.
+- **MCO only** — the POC targets the classic `multicluster-observability-operator`;
+  **MCOA** (`multicluster-observability-addon`, OTel-based) is out of scope (§2.2).
 
 ### 9.6 Tier-0 preinstalled PM Jobs (golden set)
 
