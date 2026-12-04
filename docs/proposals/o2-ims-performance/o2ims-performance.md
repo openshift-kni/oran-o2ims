@@ -434,8 +434,8 @@ distinct entities**, not a single resource:
   It carries `Name = hostname` and `NodeClusterName = cluster`, and links to its
   host via **`ClusterResource.ResourceID → Resource`** (the hosting edge).
 
-Hosting is 1:1 for bare-metal and potentially 1 server : N nodes for virtualized
-deployments. Metrics partition by the layer that produces them — but all arrive
+A bare-metal server maps **1:1** to a Kubernetes node (`ClusterResource`); there
+is no virtualized/VM-node case. Metrics partition by the layer that produces them — but all arrive
 through a **single query source, ACM Observability Thanos** (see
 [5.3.1](#531-single-source-via-acm-thanos)):
 
@@ -447,15 +447,9 @@ through a **single query source, ACM Observability Thanos** (see
 
 For the **overlap** bucket, node-exporter reports the OS's view of the physical
 server's devices, so the series is genuinely a property of both the Kubernetes
-node and the physical server. Attribution therefore depends on hosting
-cardinality:
-
-- **1:1 (bare-metal)** — the same series/value attaches directly to both the
-  `ClusterResource` and (through `ResourceID`) the physical `Resource`.
-- **1:N (virtualized)** — the per-node value is *not* the server's total;
-  server-level attribution becomes an **aggregate across the host's nodes** (a
-  derived definition, see [5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)),
-  not the same series.
+node and the physical server. Because hosting is **1:1**, the same series/value
+attaches directly to both the `ClusterResource` and (through `ResourceID`) the
+physical `Resource`.
 
 **Resolver.** The resolver queries the inventory upstreams (resource-server and
 cluster-server, via `internal/infrastructure`, as alarms calls other O2IMS
@@ -687,9 +681,8 @@ promql: '100 * (1 - avg by (cluster,instance)(rate(node_cpu_seconds_total{mode="
 resourceIdentityLabels: [cluster, instance]   # instance = node FQDN = ClusterResource.Name (spike-confirmed)
 sourceMetrics: [node_cpu_seconds_total]
 counterWindow: 'max(5m, 3 * effective ACM forwarding interval)' # resolve to a duration; independent of query step
-alsoAttachesTo:                               # overlap bucket only
-  resourceType: PhysicalServer                # via ClusterResource.ResourceID (1:1)
-  whenHosting: oneToOne                        # 1:N ⇒ use the separate aggregate definition
+alsoAttachesTo:                               # overlap bucket only (1:1 hosting)
+  resourceType: PhysicalServer                # via ClusterResource.ResourceID
 ```
 
 Node-only metrics omit `alsoAttachesTo`. Server-only (hardware) metrics have
@@ -789,9 +782,8 @@ the hand-written part is small and per-*pattern*:
 3. **Hand-write only a compact mapping-policy file** (per-pattern, not
    per-metric): owning-layer rules that map a metric source/label-set to its
    ResourceType (`node-exporter {cluster,instance}` → KubernetesNode; BMC/Redfish →
-   PhysicalServer) plus the hosting relationship per ResourceType (so the
-   resolver knows whether overlap metrics attach to the physical server directly
-   (1:1) or via aggregation (1:N)); unit/type overrides for exceptions; and
+   PhysicalServer); overlap metrics attach to the physical server directly via the
+   1:1 hosting edge; unit/type overrides for exceptions; and
    ~20–40 composite/derived KPI recipes (utilization %, saturation, percentiles,
    cluster/pool aggregates) that need bespoke PromQL.
 4. **Validate at startup** against the live allowlist; drop entries whose source
