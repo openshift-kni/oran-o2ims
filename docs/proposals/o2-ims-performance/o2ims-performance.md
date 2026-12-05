@@ -858,19 +858,26 @@ the P0 `openapi.yaml` contract are written.
 | **P-1** | Feasibility spike (gate) — done | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Gates P1+**; rescope (e.g. k8s-node only) if the join or coverage is weak. |
 | **P0** | Proposal + contract — done | This document; hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` covering all clause-3.7 resources/types. No handlers yet. |
 | **P1** | Service scaffolding | New `internal/service/performance` tree (cmd, `serve.go`, generated handlers, Postgres `performance` DB + baseline migrations, serviceconfig stub). Inventory-controller deploy wiring, RBAC, SA, bundle. Health/`apiVersions` only. See [Appendix B](#appendix-b-files-to-create-and-modify). |
-| **P2** | Read path + mapping catalog | Measurement Mapping Catalog ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)): dictionary generator (from ACM allowlist + Thanos metadata), mapping-policy file, Tier-0 golden-set KPIs. Thanos query client + PromQL translation; resource-scope resolver; preinstalled PM Jobs; `GET /measurementJobs`, `GET /measurementJobs/{id}` (filter/field selection/paging per ETSI SOL 013); `GET /performanceServiceConfiguration`. |
+| **P2a** | Walking skeleton | Thanos query client; PromQL translation for one golden measure (cpuUtilization/KubernetesNode); minimal `(cluster,instance)`→`ClusterResource`→`Resource` resolver; one preinstalled job via `GET /measurementJobs/{id}` — end-to-end proof vs live ACM + inventory. |
+| **P2b** | Mapping catalog | Dictionary generator (ACM allowlist + Thanos `/metadata`,`/labels`); mapping-policy file (owning-layer rules, `collectionMethod`/unit, `counterWindow`); Tier-0 golden set (KubernetesNode + NodeCluster); startup validation vs the live allowlist ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)). |
+| **P2c** | Read API surface | Preinstalled PM Jobs; `GET /measurementJobs` (list) + `GET /measurementJobs/{id}` with filter/field-selection/paging (ETSI SOL 013); `GET /performanceServiceConfiguration`; cluster/pool aggregate resolution. |
+| **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set. Requires the custom-allowlist expansion (§9.7) done up front. |
 | **P3** | Job lifecycle | `POST`/`PATCH`/`DELETE /measurementJobs/{id}`; `suspend`/`resume` task resources; state machine (ACTIVE/SUSPENDED/DEPRECATED) + deprecation purge; `PUT`/`PATCH /performanceServiceConfiguration`; `collectionInterval` floor validation. |
 | **P4** | Subscriptions + NOTIFICATION | Subscription CRUD (`performanceSubscriptions`); the reporter loop; `PerformanceMeasurementReport` delivery via the notifier (NOTIFICATION); `suppressRedundant`/ON_CHANGE/heartbeat; + correctness/security (§10.9). |
 | **P5** (future) | FILE / STREAM | File generation + FileReady notification + `remoteFileLocation` push; STREAM (GPB) session. Deferred. |
 
-**Dependencies & phase notes.** **P2** depends on the resource-server and
-cluster-server (inventory) being deployed with data — the resolver joins through
-them. **P4** depends on **P2 and P3**, and includes the [§10.9](#109-correctness-and-security)
-items: single active reporter + best-effort state, the empty-match/no-data
-contract, shared callback validation, and subscription quotas. Hardware
-(`baremetal_*`) KPIs activate only once the custom-allowlist prerequisite
-([§9.7](#97-out-of-scope-prerequisites)) is met; otherwise P2 ships node/cluster
-KPIs.
+**Dependencies & phase notes.** All of P2 needs **P1** plus the resource-server and
+cluster-server (inventory) deployed with data — the resolver joins through them.
+Within P2: **P2b**→P2a, **P2c**→P2b, **P2d**→P2b. **P4** depends on **P2 and P3**,
+and includes the [§10.9](#109-correctness-and-security) items: single active
+reporter + best-effort state, the empty-match/no-data contract, shared callback
+validation, and subscription quotas.
+
+**Up-front prerequisites ([§9.7](#97-out-of-scope-prerequisites)).** A
+configured/healthy MCO stack underlies the whole service; and for metrics outside
+the default allowlist (disk I/O, `baremetal_*`) the custom-allowlist expansion is a
+simple dependency satisfied at the start — so by P2d the hardware metrics are
+already present.
 
 Cross-cutting, every phase: `make go-generate` + `make generate` + `make
 bundle`; RBAC reviewed against `config/rbac/role.yaml`; reader/deployer role
