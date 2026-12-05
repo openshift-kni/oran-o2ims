@@ -61,6 +61,7 @@ change-history: "#appendix-c-document-version-history"
   - [9.4 Thin / partially covered](#94-thin--partially-covered)
   - [9.5 Realized-coverage limits (from the spike)](#95-realized-coverage-limits-from-the-spike)
   - [9.6 Tier-0 preinstalled PM Jobs (golden set)](#96-tier-0-preinstalled-pm-jobs-golden-set)
+  - [9.7 Out of scope (prerequisites)](#97-out-of-scope-prerequisites)
 - [10. Subscription Implementation (P4)](#10-subscription-implementation-p4)
   - [10.1 Values are delivered only via subscriptions](#101-values-are-delivered-only-via-subscriptions)
   - [10.2 Reuse vs net-new](#102-reuse-vs-net-new)
@@ -1076,6 +1077,23 @@ PhysicalServer set and `diskIoUtilization` activate once their metrics are added
 to the custom allowlist ([5.2](#52-the-pm-dictionary-metric-catalog)). IDs
 (`performanceMeasureDefinitionId`/`performanceMeasureId`) are synthesized and
 stable per [5.8.3](#583-catalog-entry-schema).
+
+### 9.7 Out of scope (prerequisites)
+
+The following are explicitly **out of scope** — environment prerequisites the
+service depends on, not responsibilities it takes on:
+
+- **Adding metrics.** The service consumes only the metrics ACM already forwards;
+  it does **not** add metrics or edit the allowlist. Enabling additional metrics
+  (e.g. disk I/O, `baremetal_*`) is an ACM-configuration prerequisite performed by
+  the operator/administrator ([§5.2](#52-the-pm-dictionary-metric-catalog),
+  [§9.5](#95-realized-coverage-limits-from-the-spike)).
+- **Configuring the ACM Observability stack.** Deploying and configuring MCO — the
+  `MultiClusterObservability` CR, allowlists, object storage,
+  retention/downsampling, and enabling observability on managed clusters — is a
+  **prerequisite** (consistent with the "do not change ACM" constraint,
+  [§2.3](#23-hard-constraint-do-not-change-acm-observability)). The service
+  assumes a healthy, already-configured MCO stack and does not manage it.
 
 ---
 
