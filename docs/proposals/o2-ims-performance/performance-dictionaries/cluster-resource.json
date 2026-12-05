@@ -1,0 +1,505 @@
+{
+  "format": "oran-o2ims-performance-dictionary-draft/v1",
+  "status": "DRAFT_REQUIRES_VALIDATION",
+  "performanceDictionaryId": "61a852e5-0e07-5398-9549-9a8d3084ae58",
+  "measureObjectClass": "KubernetesNode",
+  "inventoryResourceTypeId": null,
+  "standardsValidation": {
+    "wg10DictionarySchema": "NOT_VALIDATED",
+    "collectionMethods": "INCOMPLETE",
+    "publishable": false
+  },
+  "source": {
+    "file": "allowlists.yaml",
+    "files": [
+      "allowlists.yaml",
+      "observability-metrics-custom-allowlist.yaml"
+    ],
+    "configMapName": "observability-metrics-allowlist",
+    "namespace": "open-cluster-management-observability",
+    "resourceVersion": "27155623",
+    "parsedDataSha256": "c43ce1fc1a2c2f97db613d80cee5e05ed1580b075f51f17f0fcb0860b4c437d2",
+    "effectiveDataSha256": "bea9149ddbc7169cf570fa8aba3759c066ca9186e6cb4159fcc65f55738196f2",
+    "customAllowlistIncluded": true,
+    "customAllowlist": {
+      "file": "observability-metrics-custom-allowlist.yaml",
+      "configMapName": "observability-metrics-custom-allowlist",
+      "namespace": "open-cluster-management-observability",
+      "metricCount": 7,
+      "clusterApplicationStatus": "NOT_VERIFIED"
+    },
+    "liveMetadataIncluded": false,
+    "liveSeriesIncluded": false
+  },
+  "performanceMeasureDefinitions": [
+    {
+      "performanceMeasureDefinitionId": "f221528e-e68c-51ae-8d7d-ae7968aae6f1",
+      "performanceMeasureId": 1756030705,
+      "measurementName": "allocatableCpuCores",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "cores",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Allocatable cpu for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "36183ecf-c13a-5d2e-a8f6-ab1683384b13",
+      "performanceMeasureId": 2201504531,
+      "measurementName": "allocatableEphemeralStorageBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Allocatable ephemeral_storage for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "0dd59031-81e3-5450-8c0b-6ee2a835274c",
+      "performanceMeasureId": 2822055756,
+      "measurementName": "allocatableMemoryBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Allocatable memory for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "56642042-1de4-562c-8a2e-29820b05388e",
+      "performanceMeasureId": 184891534,
+      "measurementName": "allocatablePods",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Allocatable pods for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "f7aca8fc-3347-5c33-9767-3ec83ad35a25",
+      "performanceMeasureId": 986929701,
+      "measurementName": "capacityCpuCores",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "cores",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Capacity cpu for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "ec5a2e0f-b236-5bac-9f39-62dc8558e5bc",
+      "performanceMeasureId": 2237195708,
+      "measurementName": "capacityEphemeralStorageBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Capacity ephemeral_storage for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "60cdd256-44ec-524c-bc12-8a39af92c95b",
+      "performanceMeasureId": 2945632603,
+      "measurementName": "capacityMemoryBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Capacity memory for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "c4151e5f-e7b1-58e3-bf44-14f8ad03b338",
+      "performanceMeasureId": 2902700856,
+      "measurementName": "capacityPods",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Capacity pods for the Kubernetes node."
+    },
+    {
+      "performanceMeasureDefinitionId": "5d52ea5b-188c-553c-ade3-93227a5e1004",
+      "performanceMeasureId": 2052984836,
+      "measurementName": "cpuTimeSeconds",
+      "collectionMethod": null,
+      "measurementUnit": "seconds",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Cumulative node CPU time, separated by CPU and mode; the counter is returned without rate conversion."
+    },
+    {
+      "performanceMeasureDefinitionId": "e999b96b-0004-579c-bc73-ab03f92663ab",
+      "performanceMeasureId": 4180042667,
+      "measurementName": "cpuUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "percent",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Node CPU utilization from the existing utilization recording rule, scaled from ratio to percent."
+    },
+    {
+      "performanceMeasureDefinitionId": "f72fbe2b-7c1a-5ba2-8749-c5b93dc182c9",
+      "performanceMeasureId": 1036092105,
+      "measurementName": "descheduler:nodepressure:cpu:avg1m",
+      "collectionMethod": null,
+      "measurementUnit": null,
+      "measureObjectClass": "KubernetesNode",
+      "description": "descheduler:nodepressure:cpu:avg1m: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "97fafa99-848c-5953-be94-dc241eea9e49",
+      "performanceMeasureId": 518692425,
+      "measurementName": "descheduler:nodeutilization:cpu:avg1m",
+      "collectionMethod": null,
+      "measurementUnit": null,
+      "measureObjectClass": "KubernetesNode",
+      "description": "descheduler:nodeutilization:cpu:avg1m: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "2c509d85-1e8e-5fb6-851e-85249fefe413",
+      "performanceMeasureId": 2683298835,
+      "measurementName": "diskIoUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "ratio",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Per-device I/O busy-time rate from the existing recording rule; the raw disk counter is not required at Thanos."
+    },
+    {
+      "performanceMeasureDefinitionId": "9bfcd766-2af1-5519-9d2d-10b6e54864bd",
+      "performanceMeasureId": 3846726845,
+      "measurementName": "diskIoWeightedTimeRate",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "seconds/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Per-device weighted I/O time rate from the existing recording rule; this value can exceed one."
+    },
+    {
+      "performanceMeasureDefinitionId": "18f1afa5-209f-567c-8464-6ffc0c68238f",
+      "performanceMeasureId": 208151439,
+      "measurementName": "filesystemAvailBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Filesystem space available to non-root users."
+    },
+    {
+      "performanceMeasureDefinitionId": "e05df6f1-eb45-5965-ac4a-f1cdf7c5c44a",
+      "performanceMeasureId": 4156933194,
+      "measurementName": "filesystemFreeBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Filesystem free space including reserved blocks."
+    },
+    {
+      "performanceMeasureDefinitionId": "fef16d6f-4d80-5fdd-a3cf-e98357df9a6f",
+      "performanceMeasureId": 1474271855,
+      "measurementName": "filesystemSizeBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Filesystem size."
+    },
+    {
+      "performanceMeasureDefinitionId": "5387252a-3ea5-570e-8a1a-467ecf59b91a",
+      "performanceMeasureId": 3478763802,
+      "measurementName": "filesystemUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "percent",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Filesystem utilization computed as 100 * (1 - available / size); reserved blocks count as utilized."
+    },
+    {
+      "performanceMeasureDefinitionId": "299d91ec-7ace-54f5-bd1c-fa00b7527931",
+      "performanceMeasureId": 3075635505,
+      "measurementName": "instance:node_filesystem_usage:sum",
+      "collectionMethod": null,
+      "measurementUnit": null,
+      "measureObjectClass": "KubernetesNode",
+      "description": "instance:node_filesystem_usage:sum: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "8e310ff4-0882-5098-b60d-8b452703b7be",
+      "performanceMeasureId": 654555070,
+      "measurementName": "kube_node_labels",
+      "collectionMethod": null,
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kube_node_labels: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "0b9e2134-6aa6-5483-9a25-0a89127e4e73",
+      "performanceMeasureId": 310267507,
+      "measurementName": "kube_node_role",
+      "collectionMethod": null,
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kube_node_role: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "c2ac76ef-7394-5297-859c-ce756236b69c",
+      "performanceMeasureId": 1647752860,
+      "measurementName": "kubelet_running_container_count",
+      "collectionMethod": null,
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kubelet_running_container_count: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "6d0f681a-cb6d-54e4-b68c-8c3e751a9842",
+      "performanceMeasureId": 1964677186,
+      "measurementName": "kubelet_runtime_operations",
+      "collectionMethod": null,
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kubelet_runtime_operations: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "26894577-1334-5a4f-a912-ddec0236c905",
+      "performanceMeasureId": 37144837,
+      "measurementName": "kubelet_runtime_operations_duration_seconds_sum",
+      "collectionMethod": null,
+      "measurementUnit": "seconds",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kubelet_runtime_operations_duration_seconds_sum: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "ccd69c2f-f4e5-510e-ac79-60b7adbe4d5d",
+      "performanceMeasureId": 2914930013,
+      "measurementName": "kubelet_volume_stats_available_bytes",
+      "collectionMethod": null,
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kubelet_volume_stats_available_bytes: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "5001fc19-a6e7-5cb5-bb18-19d3d47dd1fa",
+      "performanceMeasureId": 3565015546,
+      "measurementName": "kubelet_volume_stats_capacity_bytes",
+      "collectionMethod": null,
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "kubelet_volume_stats_capacity_bytes: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "f23c6a95-9f02-5ac7-919b-33b08428e24b",
+      "performanceMeasureId": 2217271883,
+      "measurementName": "legacyAllocatableCpuCores",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "cores",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Legacy allocatable-CPU gauge; an alternative to allocatableCpuCores."
+    },
+    {
+      "performanceMeasureDefinitionId": "b13c85ae-a4f7-5956-ae3d-effd3ade3658",
+      "performanceMeasureId": 987641432,
+      "measurementName": "legacyAllocatableMemoryBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Legacy allocatable-memory gauge; an alternative to allocatableMemoryBytes."
+    },
+    {
+      "performanceMeasureDefinitionId": "127f4cec-dba7-5756-baba-bfc35f504be7",
+      "performanceMeasureId": 1599097831,
+      "measurementName": "legacyCapacityCpuCores",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "cores",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Legacy CPU-capacity gauge; an alternative to capacityCpuCores."
+    },
+    {
+      "performanceMeasureDefinitionId": "f7fc5a73-9765-50dc-a7f4-68b363b462b4",
+      "performanceMeasureId": 1672766132,
+      "measurementName": "legacyCapacityPods",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Legacy pod-capacity gauge; an alternative to capacityPods."
+    },
+    {
+      "performanceMeasureDefinitionId": "53739174-e7bb-5a29-a52f-9505bb41a504",
+      "performanceMeasureId": 3141641476,
+      "measurementName": "load1PerCpu",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "ratio",
+      "measureObjectClass": "KubernetesNode",
+      "description": "One-minute load average normalized by CPU count, from the existing recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "e7483034-3460-50a9-b223-1d979f414bdc",
+      "performanceMeasureId": 2671856604,
+      "measurementName": "machine_cpu_cores",
+      "collectionMethod": null,
+      "measurementUnit": "cores",
+      "measureObjectClass": "KubernetesNode",
+      "description": "machine_cpu_cores: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "a5f14643-d3c9-500a-b06f-98f37485aa6e",
+      "performanceMeasureId": 1954916974,
+      "measurementName": "machine_memory_bytes",
+      "collectionMethod": null,
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "machine_memory_bytes: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "6db68460-5d38-54cd-952b-c150e1482b51",
+      "performanceMeasureId": 3779603281,
+      "measurementName": "majorPageFaults",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "faults/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Major page-fault rate, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "d92203b9-a3a5-5f80-ad49-4ea91794defe",
+      "performanceMeasureId": 395632382,
+      "measurementName": "memoryAvailableBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Memory available for new applications, as reported by the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "0944021d-166f-57b9-89ba-91691b5c9ff3",
+      "performanceMeasureId": 459055091,
+      "measurementName": "memoryPressureWaitingRate",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "seconds/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Memory-pressure waiting time per second over counterWindow."
+    },
+    {
+      "performanceMeasureDefinitionId": "7f85a9d0-9e6a-59b6-9292-56e79bfee532",
+      "performanceMeasureId": 2617173298,
+      "measurementName": "memoryPressureWaitingTimeSeconds",
+      "collectionMethod": null,
+      "measurementUnit": "seconds",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Cumulative memory-pressure waiting time reported by the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "c8a7b0e0-4433-54a6-953f-fde0bfecff85",
+      "performanceMeasureId": 3219980165,
+      "measurementName": "memoryTotalBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Total memory visible to the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "9632370c-2b88-52bc-9a5f-f51568de570d",
+      "performanceMeasureId": 1759401741,
+      "measurementName": "memoryUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "ratio",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Node memory utilization ratio from the existing recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "70636e39-ee57-5298-bc3a-8b1f24b41688",
+      "performanceMeasureId": 615782024,
+      "measurementName": "networkReceiveDrops",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "packets/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Network receive packet-drop rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "a25a2cfb-4528-59ea-8d7b-9e05a072a3e5",
+      "performanceMeasureId": 2691867621,
+      "measurementName": "networkReceiveThroughput",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Network receive byte rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "be6bdaa5-2cd4-5b7f-9611-2ab9fcc21e8b",
+      "performanceMeasureId": 4240580235,
+      "measurementName": "networkTransmitDrops",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "packets/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Network transmit packet-drop rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "3e98aac8-c9dc-5111-9514-80ee89e927de",
+      "performanceMeasureId": 2313758686,
+      "measurementName": "networkTransmitThroughput",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Network transmit byte rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "9a3d62f1-67a4-58fb-ba6b-e5ddc6c8dcdf",
+      "performanceMeasureId": 3335052511,
+      "measurementName": "nodeCondition",
+      "collectionMethod": null,
+      "measurementUnit": "boolean",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Indicator for each node condition and status combination; preserve both dimensions."
+    },
+    {
+      "performanceMeasureDefinitionId": "621f8473-1bdc-5571-b4c3-1df353a49f34",
+      "performanceMeasureId": 1403297588,
+      "measurementName": "nodeUnschedulable",
+      "collectionMethod": null,
+      "measurementUnit": "boolean",
+      "measureObjectClass": "KubernetesNode",
+      "description": "One when the node is marked unschedulable, zero otherwise."
+    },
+    {
+      "performanceMeasureDefinitionId": "fbbe4439-8b50-5072-a790-afd275af5b14",
+      "performanceMeasureId": 1974426388,
+      "measurementName": "node_accelerator_card_info",
+      "collectionMethod": null,
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "node_accelerator_card_info: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
+    },
+    {
+      "performanceMeasureDefinitionId": "0ebd0847-1fd7-5e2c-b60b-7ccfbb31e304",
+      "performanceMeasureId": 3140608772,
+      "measurementName": "numCpu",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "count",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Number of CPUs represented by the node recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "4c1ea373-d2fe-5c18-9a08-fa5d7aded50c",
+      "performanceMeasureId": 2061423884,
+      "measurementName": "swapFreeBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Free swap space visible to the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "b227f657-8da6-5f5c-bba1-f93b7c04376a",
+      "performanceMeasureId": 2080651114,
+      "measurementName": "swapTotalBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "KubernetesNode",
+      "description": "Total swap space visible to the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "311ab80f-4b09-53d8-8360-c379fefea1ae",
+      "performanceMeasureId": 4278100398,
+      "measurementName": "tcpOutSegmentRate",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "segments/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "TCP segments sent per second over counterWindow."
+    },
+    {
+      "performanceMeasureDefinitionId": "fbcc54bd-eef8-57c3-a04d-ab6c9d44d55b",
+      "performanceMeasureId": 2638533979,
+      "measurementName": "tcpRetransmittedSegmentRate",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "segments/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "TCP segments retransmitted per second over counterWindow."
+    },
+    {
+      "performanceMeasureDefinitionId": "af3402f6-3f9c-50f4-870b-33b4392f3f06",
+      "performanceMeasureId": 959397638,
+      "measurementName": "tcpSynRetransmissionRate",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "segments/s",
+      "measureObjectClass": "KubernetesNode",
+      "description": "TCP SYN retransmissions per second over counterWindow."
+    }
+  ],
+  "contentSha256": "82fbf07a5c1d4ceb45ce8c94bbbb8e7bfd5e769b9fa20ee26a9fda53eeeb921c"
+}
