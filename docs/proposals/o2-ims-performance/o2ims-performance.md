@@ -847,15 +847,22 @@ build** — the design rests on empirical assumptions about ACM (the identity jo
 allowlist coverage, hardware telemetry) that must be validated against a live
 cluster before committing to P1+. The **MVP is P1–P4** (the full API with
 NOTIFICATION delivery, [§9.1.1](#911-mvp-scope-by-clause)); **P5 (FILE/STREAM) is
-post-MVP**. **P-1 and P0 are complete** — the spike passed, and this document plus
-the P0 `openapi.yaml` contract are written.
+post-MVP**. **P0 (this proposal) is complete, and P-1 passed on SNO.** The spike
+validated the identity join, allowlist coverage, and hardware telemetry on
+single-node (SNO) clusters only. Two items stay open: **multi-node per-node
+attribution ([§9.5](#95-realized-coverage-limits-from-the-spike)) is unvalidated
+and gates per-node work from P2a (triggering the k8s-node-only rescope if weak);
+the single-source `baremetal_*` round-trip into ACM Thanos
+([§9.7](#97-out-of-scope-prerequisite)) gates P2d.** The P0 `openapi.yaml`
+contract file is committed with the P1 scaffolding PR — it is not part of this
+docs-only PR.
 
 | Phase | PR theme | Scope |
 |-------|----------|-------|
-| **P-1** | Feasibility spike (gate) — done | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Gates P1+**; rescope (e.g. k8s-node only) if the join or coverage is weak. |
-| **P0** | Proposal + contract — done | This document; hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` covering all clause-3.7 resources/types. No handlers yet. |
+| **P-1** | Feasibility spike (gate) — SNO pass | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Passed on SNO**, which gates P1+; rescope (e.g. k8s-node only) if the join or coverage is weak. **Still open:** multi-node per-node attribution (unvalidated — affects per-node work from P2a) and the `baremetal_*` round-trip into ACM Thanos (**gates P2d**) — §9.5, §9.7. |
+| **P0** | Proposal — done | This document, which specifies the hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` (all clause-3.7 resources/types). The contract **file** is committed with the P1 scaffolding PR — not this docs-only PR. No handlers yet. |
 | **P1** | Service scaffolding | New `internal/service/performance` tree (cmd, `serve.go`, generated handlers, Postgres `performance` DB + baseline migrations, serviceconfig stub). Inventory-controller deploy wiring, RBAC, SA, bundle. Health/`apiVersions` only. See [Appendix B](#appendix-b-files-to-create-and-modify). |
-| **P2a** | Walking skeleton | Thanos query client; PromQL translation for one golden measure (cpuUtilization/KubernetesNode); minimal `(cluster,instance)`→`ClusterResource`→`Resource` resolver; one preinstalled job via `GET /measurementJobs/{id}` — end-to-end proof vs live ACM + inventory. |
+| **P2a** | Walking skeleton | Thanos client; PromQL for one measure (cpuUtilization/KubernetesNode); `(cluster,instance)`→`ClusterResource`→`Resource` resolver; preinstalled job via `GET /measurementJobs/{id}` (metadata only, §10.1). Proof: integration test asserting translated value+attribution. |
 | **P2b** | Mapping catalog | Dictionary generator (ACM allowlist + Thanos `/metadata`,`/labels`); mapping-policy file (owning-layer rules, `collectionMethod`/unit, `counterWindow`); Tier-0 golden set (KubernetesNode + NodeCluster); startup validation vs the live allowlist ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)). |
 | **P2c** | Read API surface | Preinstalled PM Jobs; `GET /measurementJobs` (list) + `GET /measurementJobs/{id}` with filter/field-selection/paging (ETSI SOL 013); `GET /performanceServiceConfiguration`; cluster/pool aggregate resolution. |
 | **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set (metrics available via the §9.7 prerequisite). |
