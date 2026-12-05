@@ -1151,6 +1151,9 @@ func finalizeBMHDeallocation(ctx context.Context, c client.Client, logger *slog.
 			}
 			// Clear image reference
 			patched.Spec.Image = nil
+			// TODO(CNF-22913): Remove this cleanup once SiteConfig restores the BMH spec.
+			// MergeFrom omits the field when it is already absent, including on older BMO CRDs.
+			patched.Spec.NetworkInterfaces = nil
 		}
 
 		// Always clear the origNetworkData annotation at the deallocation boundary
