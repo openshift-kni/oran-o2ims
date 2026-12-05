@@ -61,7 +61,7 @@ change-history: "#appendix-c-document-version-history"
   - [9.4 Thin / partially covered](#94-thin--partially-covered)
   - [9.5 Realized-coverage limits (from the spike)](#95-realized-coverage-limits-from-the-spike)
   - [9.6 Tier-0 preinstalled PM Jobs (golden set)](#96-tier-0-preinstalled-pm-jobs-golden-set)
-  - [9.7 Out of scope (prerequisites)](#97-out-of-scope-prerequisites)
+  - [9.7 Out of scope (prerequisite)](#97-out-of-scope-prerequisite)
 - [10. Subscription Implementation (P4)](#10-subscription-implementation-p4)
   - [10.1 Values are delivered only via subscriptions](#101-values-are-delivered-only-via-subscriptions)
   - [10.2 Reuse vs net-new](#102-reuse-vs-net-new)
@@ -422,12 +422,9 @@ forwards **recording rules instead of raw counters**. Observed consequences:
 - **Network** is covered via the `instance:node_network_*:rate1m` recording
   rules; the raw `node_network_*_bytes_total` counters are intentionally not
   forwarded — so network measures map to the rules, no allowlist change needed.
-- **Disk I/O** (`node_disk_*`) and **hardware telemetry** (`baremetal_*` from the
-  ironic exporter) are **not** in the default allowlist and require a
-  `observability-metrics-custom-allowlist` addition — an additive, supported ACM
-  change that increases forwarded data volume. This is the concrete boundary: we
-  serve what ACM forwards; widening coverage is an explicit allowlist decision
-  with a volume cost.
+- **Disk I/O** (`node_disk_*`) and **hardware** (`baremetal_*`) are **not** in the
+  default allowlist; enabling them is a prerequisite
+  ([§9.7](#97-out-of-scope-prerequisite)). We serve what ACM forwards.
 
 ### 5.3 Resource scope resolution and layered attribution
 
@@ -861,7 +858,7 @@ the P0 `openapi.yaml` contract are written.
 | **P2a** | Walking skeleton | Thanos query client; PromQL translation for one golden measure (cpuUtilization/KubernetesNode); minimal `(cluster,instance)`→`ClusterResource`→`Resource` resolver; one preinstalled job via `GET /measurementJobs/{id}` — end-to-end proof vs live ACM + inventory. |
 | **P2b** | Mapping catalog | Dictionary generator (ACM allowlist + Thanos `/metadata`,`/labels`); mapping-policy file (owning-layer rules, `collectionMethod`/unit, `counterWindow`); Tier-0 golden set (KubernetesNode + NodeCluster); startup validation vs the live allowlist ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)). |
 | **P2c** | Read API surface | Preinstalled PM Jobs; `GET /measurementJobs` (list) + `GET /measurementJobs/{id}` with filter/field-selection/paging (ETSI SOL 013); `GET /performanceServiceConfiguration`; cluster/pool aggregate resolution. |
-| **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set. Requires the custom-allowlist expansion (§9.7) done up front. |
+| **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set (metrics available via the §9.7 prerequisite). |
 | **P3** | Job lifecycle | `POST`/`PATCH`/`DELETE /measurementJobs/{id}`; `suspend`/`resume` task resources; state machine (ACTIVE/SUSPENDED/DEPRECATED) + deprecation purge; `PUT`/`PATCH /performanceServiceConfiguration`; `collectionInterval` floor validation. |
 | **P4** | Subscriptions + NOTIFICATION | Subscription CRUD (`performanceSubscriptions`); the reporter loop; `PerformanceMeasurementReport` delivery via the notifier (NOTIFICATION); `suppressRedundant`/ON_CHANGE/heartbeat; + correctness/security (§10.9). |
 | **P5** (future) | FILE / STREAM | File generation + FileReady notification + `remoteFileLocation` push; STREAM (GPB) session. Deferred. |
@@ -872,12 +869,6 @@ Within P2: **P2b**→P2a, **P2c**→P2b, **P2d**→P2b. **P4** depends on **P2 a
 and includes the [§10.9](#109-correctness-and-security) items: single active
 reporter + best-effort state, the empty-match/no-data contract, shared callback
 validation, and subscription quotas.
-
-**Up-front prerequisites ([§9.7](#97-out-of-scope-prerequisites)).** A
-configured/healthy MCO stack underlies the whole service; and for metrics outside
-the default allowlist (disk I/O, `baremetal_*`) the custom-allowlist expansion is a
-simple dependency satisfied at the start — so by P2d the hardware metrics are
-already present.
 
 Cross-cutting, every phase: `make go-generate` + `make generate` + `make
 bundle`; RBAC reviewed against `config/rbac/role.yaml`; reader/deployer role
@@ -1035,7 +1026,6 @@ Not spec gaps, but they bound what is deliverable on the tested environment:
 - **Multi-node untested** (all SNO) — per-node join/grouping validated only for SNO.
 - **Hardware thin on power-in-watts** (mostly thermal + component status);
   `ironic_*` excluded.
-- **Disk I/O + hardware require a custom-allowlist addition** — the coverage boundary.
 - **Single-source hardware round-trip** (`baremetal_*` into ACM Thanos) not yet
   confirmed.
 - **MCO only** — the POC targets the classic `multicluster-observability-operator`;
@@ -1096,22 +1086,16 @@ to the custom allowlist ([5.2](#52-the-pm-dictionary-metric-catalog)). IDs
 (`performanceMeasureDefinitionId`/`performanceMeasureId`) are synthesized and
 stable per [5.8.3](#583-catalog-entry-schema).
 
-### 9.7 Out of scope (prerequisites)
+### 9.7 Out of scope (prerequisite)
 
-The following are explicitly **out of scope** — environment prerequisites the
-service depends on, not responsibilities it takes on:
-
-- **Adding metrics.** The service consumes only the metrics ACM already forwards;
-  it does **not** add metrics or edit the allowlist. Enabling additional metrics
-  (e.g. disk I/O, `baremetal_*`) is an ACM-configuration prerequisite performed by
-  the operator/administrator ([§5.2](#52-the-pm-dictionary-metric-catalog),
-  [§9.5](#95-realized-coverage-limits-from-the-spike)).
-- **Configuring the ACM Observability stack.** Deploying and configuring MCO — the
-  `MultiClusterObservability` CR, allowlists, object storage,
-  retention/downsampling, and enabling observability on managed clusters — is a
-  **prerequisite** (consistent with the "do not change ACM" constraint,
-  [§2.3](#23-hard-constraint-do-not-change-acm-observability)). The service
-  assumes a healthy, already-configured MCO stack and does not manage it.
+**Configuration of the ACM Observability (MCO) stack — including the custom
+allowlist (`observability-metrics-custom-allowlist`) containing the bare-metal
+(`baremetal_*`) and any other non-default metrics the service needs — is a
+prerequisite and is out of scope.** The service consumes only the metrics ACM
+forwards; it does not deploy, configure, or modify ACM (no allowlist edits), per
+the do-not-change-ACM constraint
+([§2.3](#23-hard-constraint-do-not-change-acm-observability)), and assumes a
+healthy, already-configured MCO.
 
 ---
 
