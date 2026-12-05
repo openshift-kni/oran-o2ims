@@ -848,32 +848,43 @@ reviewable PRs. Each phase is independently mergeable; the API advertises only
 implemented capability until complete. A **feasibility spike (P-1) gates the
 build** — the design rests on empirical assumptions about ACM (the identity join,
 allowlist coverage, hardware telemetry) that must be validated against a live
-cluster before committing to P1+.
+cluster before committing to P1+. The **MVP is P1–P4** (the full API with
+NOTIFICATION delivery, [§9.1.1](#911-mvp-scope-by-clause)); **P5 (FILE/STREAM) is
+post-MVP**. **P-1 and P0 are complete** — the spike passed, and this document plus
+the P0 `openapi.yaml` contract are written.
 
 | Phase | PR theme | Scope |
 |-------|----------|-------|
-| **P-1** | Feasibility spike (gate) | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Gates P1+**; rescope (e.g. k8s-node only) if the join or coverage is weak. |
-| **P0** | Proposal + contract | This document; hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` covering all clause-3.7 resources/types. No handlers yet. |
+| **P-1** | Feasibility spike (gate) — done | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Gates P1+**; rescope (e.g. k8s-node only) if the join or coverage is weak. |
+| **P0** | Proposal + contract — done | This document; hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` covering all clause-3.7 resources/types. No handlers yet. |
 | **P1** | Service scaffolding | New `internal/service/performance` tree (cmd, `serve.go`, generated handlers, Postgres `performance` DB + baseline migrations, serviceconfig stub). Inventory-controller deploy wiring, RBAC, SA, bundle. Health/`apiVersions` only. See [Appendix B](#appendix-b-files-to-create-and-modify). |
 | **P2** | Read path + mapping catalog | Measurement Mapping Catalog ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)): dictionary generator (from ACM allowlist + Thanos metadata), mapping-policy file, Tier-0 golden-set KPIs. Thanos query client + PromQL translation; resource-scope resolver; preinstalled PM Jobs; `GET /measurementJobs`, `GET /measurementJobs/{id}` (filter/field selection/paging per ETSI SOL 013); `GET /performanceServiceConfiguration`. |
 | **P3** | Job lifecycle | `POST`/`PATCH`/`DELETE /measurementJobs/{id}`; `suspend`/`resume` task resources; state machine (ACTIVE/SUSPENDED/DEPRECATED) + deprecation purge; `PUT`/`PATCH /performanceServiceConfiguration`; `collectionInterval` floor validation. |
-| **P4** | Subscriptions + NOTIFICATION | Subscription CRUD (`performanceSubscriptions`); reporter loop; `PerformanceMeasurementEventNotification` delivery via the existing notifier (NOTIFICATION); `suppressRedundant`/ON_CHANGE/heartbeat logic. |
+| **P4** | Subscriptions + NOTIFICATION | Subscription CRUD (`performanceSubscriptions`); the reporter loop; `PerformanceMeasurementReport` delivery via the notifier (NOTIFICATION); `suppressRedundant`/ON_CHANGE/heartbeat; + correctness/security (§10.9). |
 | **P5** (future) | FILE / STREAM | File generation + FileReady notification + `remoteFileLocation` push; STREAM (GPB) session. Deferred. |
+
+**Dependencies & phase notes.** **P2** depends on the resource-server and
+cluster-server (inventory) being deployed with data — the resolver joins through
+them. **P4** depends on **P2 and P3**, and includes the [§10.9](#109-correctness-and-security)
+items: single active reporter + best-effort state, the empty-match/no-data
+contract, shared callback validation, and subscription quotas. Hardware
+(`baremetal_*`) KPIs activate only once the custom-allowlist prerequisite
+([§9.7](#97-out-of-scope-prerequisites)) is met; otherwise P2 ships node/cluster
+KPIs.
 
 Cross-cutting, every phase: `make go-generate` + `make generate` + `make
 bundle`; RBAC reviewed against `config/rbac/role.yaml`; reader/deployer role
 coverage and `openapi.yaml` `security` annotations updated per **DD-004**;
 tests added with each behavior.
 
-**CI note (external dependency).** The service reads ACM Observability (Thanos
-service, allowlist ConfigMaps) and may watch the `MultiClusterObservability`
-CR. The TLS-scan CI environment installs only ACM + our bundle. Reading the
-Thanos *Service* and ConfigMaps needs no extra CRDs, but if we add a
-**`Watches`/`Owns` on `MultiClusterObservability`** we must confirm the CRD is
-present in CI or add a stub to the CI prereq script, otherwise the manager's
-informer cache sync will time out and crash-loop (see
-`docs/dev/external-dependencies.md`). Preference: avoid watching the MCO CR;
-poll availability via the Thanos Service instead.
+**CI note (external dependency).** The service reads ACM Observability (the Thanos
+service and allowlist ConfigMaps) **only**, and **does not watch the
+`MultiClusterObservability` CR** — availability is polled via the Thanos Service.
+Reading the Thanos *Service* and ConfigMaps needs no extra CRDs, so the TLS-scan
+CI environment (which installs only ACM + our bundle) needs no prereq stub.
+(Watching the MCO CR would require a stub CRD in the CI prereq script to avoid an
+informer cache-sync timeout/crash-loop — which we avoid by not watching it; see
+`docs/dev/external-dependencies.md`.)
 
 **must-gather.** Add a `gather_resource` call for the new performance resources
 in `must-gather/gather`.
