@@ -1,0 +1,217 @@
+{
+  "format": "oran-o2ims-performance-dictionary-draft/v1",
+  "status": "DRAFT_REQUIRES_VALIDATION",
+  "performanceDictionaryId": "dd72c74c-0efa-5e98-9ab9-f66abe5b507e",
+  "measureObjectClass": "PhysicalServer",
+  "inventoryResourceTypeId": null,
+  "standardsValidation": {
+    "wg10DictionarySchema": "NOT_VALIDATED",
+    "collectionMethods": "INCOMPLETE",
+    "publishable": false
+  },
+  "source": {
+    "file": "allowlists.yaml",
+    "files": [
+      "allowlists.yaml",
+      "observability-metrics-custom-allowlist.yaml"
+    ],
+    "configMapName": "observability-metrics-allowlist",
+    "namespace": "open-cluster-management-observability",
+    "resourceVersion": "27155623",
+    "parsedDataSha256": "c43ce1fc1a2c2f97db613d80cee5e05ed1580b075f51f17f0fcb0860b4c437d2",
+    "effectiveDataSha256": "bea9149ddbc7169cf570fa8aba3759c066ca9186e6cb4159fcc65f55738196f2",
+    "customAllowlistIncluded": true,
+    "customAllowlist": {
+      "file": "observability-metrics-custom-allowlist.yaml",
+      "configMapName": "observability-metrics-custom-allowlist",
+      "namespace": "open-cluster-management-observability",
+      "metricCount": 7,
+      "clusterApplicationStatus": "NOT_VERIFIED"
+    },
+    "liveMetadataIncluded": false,
+    "liveSeriesIncluded": false
+  },
+  "performanceMeasureDefinitions": [
+    {
+      "performanceMeasureDefinitionId": "41baf5ef-9401-591c-a440-c747c33a7cbb",
+      "performanceMeasureId": 3275390139,
+      "measurementName": "baremetal_drive_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "PhysicalServer",
+      "description": "Drive health/status code reported by the Ironic exporter for a physical server; retain per-drive and sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "ea6331ad-a34e-5194-9e11-b4d03c9ce0c8",
+      "performanceMeasureId": 1016914120,
+      "measurementName": "baremetal_fan_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "PhysicalServer",
+      "description": "Fan health/status code reported by the Ironic exporter for a physical server; retain per-fan and sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "880efbe3-0e27-5fd6-b190-0360b8d8fcf2",
+      "performanceMeasureId": 3101228274,
+      "measurementName": "baremetal_last_payload_timestamp_seconds",
+      "collectionMethod": null,
+      "measurementUnit": "seconds",
+      "measureObjectClass": "PhysicalServer",
+      "description": "Unix timestamp in seconds of the latest exported payload for a physical server; this value describes telemetry freshness, not power or utilization."
+    },
+    {
+      "performanceMeasureDefinitionId": "6ff9bd5b-db10-5ce6-8aee-d483c8576f73",
+      "performanceMeasureId": 3361173363,
+      "measurementName": "baremetal_power_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "PhysicalServer",
+      "description": "Power health/status code reported by the Ironic exporter for a physical server; this is not a measurement of power draw in watts."
+    },
+    {
+      "performanceMeasureDefinitionId": "0172aa76-22b7-51fa-ade7-d1fbc71cc13e",
+      "performanceMeasureId": 3340550462,
+      "measurementName": "baremetal_temp_cpu_celsius",
+      "collectionMethod": null,
+      "measurementUnit": "celsius",
+      "measureObjectClass": "PhysicalServer",
+      "description": "CPU temperature reported by the Ironic exporter for a physical server; retain the individual sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "b7c5cf97-fd0b-5cce-a550-72044cbb52fb",
+      "performanceMeasureId": 1287344891,
+      "measurementName": "baremetal_temp_systemboard_celsius",
+      "collectionMethod": null,
+      "measurementUnit": "celsius",
+      "measureObjectClass": "PhysicalServer",
+      "description": "System-board temperature reported by the Ironic exporter for a physical server; retain the individual sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "59e3c516-481a-54d4-9dc8-d9767f63511c",
+      "performanceMeasureId": 2137215260,
+      "measurementName": "baremetal_temperature_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "PhysicalServer",
+      "description": "Temperature health/status code reported by the Ironic exporter for a physical server; retain individual sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "eca545ab-9993-5bcb-a6dc-916d62d1214e",
+      "performanceMeasureId": 1657872718,
+      "measurementName": "cpuTimeSeconds",
+      "collectionMethod": null,
+      "measurementUnit": "seconds",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Cumulative node CPU time, separated by CPU and mode; the counter is returned without rate conversion."
+    },
+    {
+      "performanceMeasureDefinitionId": "373cef48-cf35-56fa-90d9-07c0fb393649",
+      "performanceMeasureId": 4214830665,
+      "measurementName": "cpuUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "percent",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Node CPU utilization from the existing utilization recording rule, scaled from ratio to percent."
+    },
+    {
+      "performanceMeasureDefinitionId": "99eed731-cd4d-5a10-9e2a-66b37f097ae8",
+      "performanceMeasureId": 2131327720,
+      "measurementName": "diskIoUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "ratio",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Per-device I/O busy-time rate from the existing recording rule; the raw disk counter is not required at Thanos."
+    },
+    {
+      "performanceMeasureDefinitionId": "1388e1c9-d83f-5a8a-a079-76332f229e34",
+      "performanceMeasureId": 790797876,
+      "measurementName": "diskIoWeightedTimeRate",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "seconds/s",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Per-device weighted I/O time rate from the existing recording rule; this value can exceed one."
+    },
+    {
+      "performanceMeasureDefinitionId": "8ba7f5ba-c236-5fe7-b78e-c39a901e5f57",
+      "performanceMeasureId": 2417909591,
+      "measurementName": "load1PerCpu",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "ratio",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. One-minute load average normalized by CPU count, from the existing recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "d837f88a-8f0c-55d6-b127-8dc887568a5f",
+      "performanceMeasureId": 2270595679,
+      "measurementName": "memoryAvailableBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Memory available for new applications, as reported by the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "e4cb2cd5-26cf-5833-bf2f-e7b2a8fbe089",
+      "performanceMeasureId": 2835079305,
+      "measurementName": "memoryTotalBytes",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Total memory visible to the node OS."
+    },
+    {
+      "performanceMeasureDefinitionId": "b4327d03-e649-5bd5-9fac-75fdee37be9e",
+      "performanceMeasureId": 3996630686,
+      "measurementName": "memoryUtilization",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "ratio",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Node memory utilization ratio from the existing recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "ee9432a3-d844-5c9d-a0f9-adce4ec82679",
+      "performanceMeasureId": 1321739897,
+      "measurementName": "networkReceiveDrops",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "packets/s",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Network receive packet-drop rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "fd18a05f-f62b-52b9-a3a9-2bf1e7ccb9bc",
+      "performanceMeasureId": 3888953788,
+      "measurementName": "networkReceiveThroughput",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes/s",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Network receive byte rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "57616466-4d37-55eb-a5bf-85767df65ac4",
+      "performanceMeasureId": 2113297092,
+      "measurementName": "networkTransmitDrops",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "packets/s",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Network transmit packet-drop rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "a8038351-112c-508e-8ca0-a24ba73fe76e",
+      "performanceMeasureId": 2805983086,
+      "measurementName": "networkTransmitThroughput",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "bytes/s",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Network transmit byte rate excluding loopback, already calculated by the source recording rule."
+    },
+    {
+      "performanceMeasureDefinitionId": "5f512122-5e68-5199-b9cd-5d4578f71a38",
+      "performanceMeasureId": 2029460024,
+      "measurementName": "numCpu",
+      "collectionMethod": "GAUGE",
+      "measurementUnit": "count",
+      "measureObjectClass": "PhysicalServer",
+      "description": "One-to-one bare-metal host OS view. Number of CPUs represented by the node recording rule."
+    }
+  ],
+  "contentSha256": "2328ee336fe9d57e71a3f1b8840b2e16610a8c69d8016c2c542085fc0ab3e3f8"
+}

@@ -1,0 +1,23 @@
+---
+# SPDX-FileCopyrightText: Red Hat
+# SPDX-License-Identifier: Apache-2.0
+#
+# Ironic bare-metal metric names supplied by the user.
+# Includes the per-node payload timestamp for freshness checks.
+# The exporter must already be scraped by cluster Prometheus.
+# If this ConfigMap exists, merge these names into its existing metrics_list.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: observability-metrics-custom-allowlist
+  namespace: open-cluster-management-observability
+data:
+  metrics_list.yaml: |
+    names:
+      - baremetal_drive_status
+      - baremetal_fan_status
+      - baremetal_last_payload_timestamp_seconds
+      - baremetal_power_status
+      - baremetal_temp_cpu_celsius
+      - baremetal_temp_systemboard_celsius
+      - baremetal_temperature_status
