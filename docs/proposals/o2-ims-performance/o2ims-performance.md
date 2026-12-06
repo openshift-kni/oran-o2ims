@@ -31,6 +31,7 @@ change-history: "#appendix-c-document-version-history"
 ## Table of Contents
 
 - [1. Executive Summary](#1-executive-summary)
+- [Prerequisite](#prerequisite)
 - [2. Background](#2-background)
   - [2.1 What the spec requires](#21-what-the-spec-requires)
   - [2.2 What ACM Observability provides](#22-what-acm-observability-provides)
@@ -59,9 +60,8 @@ change-history: "#appendix-c-document-version-history"
   - [9.2 Material items — design](#92-material-items--design)
   - [9.3 Deferred by explicit choice](#93-deferred-by-explicit-choice)
   - [9.4 Thin / partially covered](#94-thin--partially-covered)
-  - [9.5 Realized-coverage limits (from the spike)](#95-realized-coverage-limits-from-the-spike)
+  - [9.5 Not validated by the spike](#95-not-validated-by-the-spike)
   - [9.6 Tier-0 preinstalled PM Jobs (golden set)](#96-tier-0-preinstalled-pm-jobs-golden-set)
-  - [9.7 Out of scope (prerequisite)](#97-out-of-scope-prerequisite)
 - [10. Subscription Implementation (P4)](#10-subscription-implementation-p4)
   - [10.1 Values are delivered only via subscriptions](#101-values-are-delivered-only-via-subscriptions)
   - [10.2 Reuse vs net-new](#102-reuse-vs-net-new)
@@ -120,6 +120,18 @@ O-Cloud the O2IMS Performance **producer** the SMO talks to.
 
 ---
 
+## Prerequisite
+
+**A healthy, already-configured ACM Observability (MCO) stack is a prerequisite,
+and is out of scope for this design.** This includes the custom allowlist
+(`observability-metrics-custom-allowlist`) carrying the bare-metal (`baremetal_*`)
+and any other non-default metrics the service needs. The Performance service
+consumes only the metrics ACM forwards; it does not deploy, configure, or modify
+ACM (no allowlist edits), per the do-not-change-ACM constraint
+([§2.3](#23-hard-constraint-do-not-change-acm-observability)).
+
+---
+
 ## 2. Background
 
 ### 2.1 What the spec requires
@@ -159,10 +171,10 @@ ACM Observability (the `multicluster-observability-operator`, MCO) deploys into
 the `open-cluster-management-observability` namespace and provides exactly the
 "Performance Measurement Store" + "preinstalled collection" the spec assumes.
 
-**POC scope:** this design targets **MCO** (the classic, Thanos-based
+**MVP scope:** this design targets **MCO** (the classic, Thanos-based
 `multicluster-observability-operator`) only. The newer **MCOA**
 (`multicluster-observability-addon`, the OpenTelemetry-Collector-based path) is
-**out of scope** for the POC — its collection/forwarding model differs and would
+**out of scope** for the MVP — its collection/forwarding model differs and would
 need a separate assessment.
 
 MCO provides:
@@ -191,8 +203,10 @@ which is what lets us resolve an O2IMS resource scope to a Thanos selector.
 > secret in `open-cluster-management-observability`
 > (`internal/service/alarms/internal/alertmanager/config.go`, using
 > `ctlrutils.OpenClusterManagementObservabilityNamespace`). The Performance
-> service follows the same "read/augment, never restructure" philosophy, but
-> against Thanos Query instead of Alertmanager.
+> service follows the same "read/augment, never restructure" philosophy —
+> reading metrics from Thanos Query, and (for PM-job alarms,
+> [§9.2.1](#921-pm-job-failure--o-cloud-alarm-clause-21726)) pushing alerts into
+> Alertmanager the same additive way the alarms service does.
 
 ### 2.3 Hard constraint: do not change ACM Observability
 
@@ -424,7 +438,7 @@ forwards **recording rules instead of raw counters**. Observed consequences:
   forwarded — so network measures map to the rules, no allowlist change needed.
 - **Disk I/O** (`node_disk_*`) and **hardware** (`baremetal_*`) are **not** in the
   default allowlist; enabling them is a prerequisite
-  ([§9.7](#97-out-of-scope-prerequisite)). We serve what ACM forwards.
+  ([Prerequisite](#prerequisite)). We serve what ACM forwards.
 
 ### 5.3 Resource scope resolution and layered attribution
 
@@ -768,7 +782,7 @@ We do **not** hand-author a recipe per metric. The catalog is mostly generated;
 the hand-written part is small and per-*pattern*:
 
 1. **Assign the resource layer.** Every allow-listed metric is associated with
-   its owning cluster, node or physical server. Pod, container, VM, namespace,
+   its owning cluster, node or physical server. Pod, container, namespace,
    service and volume labels remain dimensions within those resource layers;
    they do not require additional dictionary ResourceTypes. Cluster-associated
    series are not automatically cluster totals. Attribution, unit/type review,
@@ -850,22 +864,22 @@ NOTIFICATION delivery, [§9.1.1](#911-mvp-scope-by-clause)); **P5 (FILE/STREAM) 
 post-MVP**. **P0 (this proposal) is complete, and P-1 passed on SNO.** The spike
 validated the identity join, allowlist coverage, and hardware telemetry on
 single-node (SNO) clusters only. Two items stay open: **multi-node per-node
-attribution ([§9.5](#95-realized-coverage-limits-from-the-spike)) is unvalidated
+attribution ([§9.5](#95-not-validated-by-the-spike)) is unvalidated
 and gates per-node work from P2a (triggering the k8s-node-only rescope if weak);
 the single-source `baremetal_*` round-trip into ACM Thanos
-([§9.7](#97-out-of-scope-prerequisite)) gates P2d.** The P0 `openapi.yaml`
+([Prerequisite](#prerequisite)) gates P2d.** The P0 `openapi.yaml`
 contract file is committed with the P1 scaffolding PR — it is not part of this
 docs-only PR.
 
 | Phase | PR theme | Scope |
 |-------|----------|-------|
-| **P-1** | Feasibility spike (gate) — SNO pass | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Passed on SNO**, which gates P1+; rescope (e.g. k8s-node only) if the join or coverage is weak. **Still open:** multi-node per-node attribution (unvalidated — affects per-node work from P2a) and the `baremetal_*` round-trip into ACM Thanos (**gates P2d**) — §9.5, §9.7. |
+| **P-1** | Feasibility spike (gate) — SNO pass | Validate three risks on a live ACM hub via [perf-spike.sh](perf-spike.sh) — identity join, coverage, hardware telemetry ([findings](perf-spike-findings.md)). **Passed on SNO**, which gates P1+; rescope (e.g. k8s-node only) if the join or coverage is weak. **Still open:** multi-node per-node attribution (unvalidated — affects per-node work from P2a) and the `baremetal_*` round-trip into ACM Thanos (**gates P2d**) — §9.5, Prerequisite. |
 | **P0** | Proposal — done | This document, which specifies the hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` (all clause-3.7 resources/types). The contract **file** is committed with the P1 scaffolding PR — not this docs-only PR. No handlers yet. |
 | **P1** | Service scaffolding | New `internal/service/performance` tree (cmd, `serve.go`, generated handlers, Postgres `performance` DB + baseline migrations, serviceconfig stub). Inventory-controller deploy wiring, RBAC, SA, bundle. Health/`apiVersions` only. See [Appendix B](#appendix-b-files-to-create-and-modify). |
 | **P2a** | Walking skeleton | Thanos client; PromQL for one measure (cpuUtilization/KubernetesNode); `(cluster,instance)`→`ClusterResource`→`Resource` resolver; preinstalled job via `GET /measurementJobs/{id}` (metadata only, §10.1). Proof: integration test asserting translated value+attribution. |
 | **P2b** | Mapping catalog | Dictionary generator (ACM allowlist + Thanos `/metadata`,`/labels`); mapping-policy file (owning-layer rules, `collectionMethod`/unit, `counterWindow`); Tier-0 golden set (KubernetesNode + NodeCluster); startup validation vs the live allowlist ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)). |
 | **P2c** | Read API surface | Preinstalled PM Jobs; `GET /measurementJobs` (list) + `GET /measurementJobs/{id}` with filter/field-selection/paging (ETSI SOL 013); `GET /performanceServiceConfiguration`; cluster/pool aggregate resolution. |
-| **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set (metrics available via the §9.7 prerequisite). |
+| **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set (metrics available via the Prerequisite). |
 | **P3** | Job lifecycle | `POST`/`PATCH`/`DELETE /measurementJobs/{id}`; `suspend`/`resume` task resources; state machine (ACTIVE/SUSPENDED/DEPRECATED) + deprecation purge; `PUT`/`PATCH /performanceServiceConfiguration`; `collectionInterval` floor validation. |
 | **P4** | Subscriptions + NOTIFICATION | Subscription CRUD (`performanceSubscriptions`); the reporter loop; `PerformanceMeasurementReport` delivery via the notifier (NOTIFICATION); `suppressRedundant`/ON_CHANGE/heartbeat; + correctness/security (§10.9). |
 | **P5** (future) | FILE / STREAM | File generation + FileReady notification + `remoteFileLocation` push; STREAM (GPB) session. Deferred. |
@@ -976,14 +990,24 @@ Notification Reporting (NOTIFICATION only), .7 Job Update, .8 Subscription Query
 
 When a job's status becomes `FAILED`/`DEGRADED` (Thanos unreachable, the
 managed-cluster collector reporting no data, or evaluation errors — §5.6), the
-Performance service **raises an O-Cloud alarm through the Alarms/Monitoring
-service**, keyed by a PM-job alarm definition (e.g. `PerformanceMeasurementJobFailed`,
-`PerformanceDataUnavailable`), and **clears it** when the job returns to
-`RUNNING`. Because PM jobs are virtual (our DB), Alertmanager cannot source these,
-so the Performance service raises them directly via the alarms server (a
-cross-service call); infrastructure-level data-source outages (collector down)
-may also already surface through ACM's own alerts. The alarm definition(s) + an
-ingestion path on the alarms server are **net-new cross-service work**.
+Performance service raises a PM-job alarm (e.g. `PerformanceMeasurementJobFailed`,
+`PerformanceDataUnavailable`) by **pushing an alert into ACM Observability's
+Alertmanager** (`POST /api/v2/alerts`) rather than calling the alarms server
+directly. Alertmanager **cannot autonomously source** these — PM jobs are virtual
+(our DB) and have no Prometheus series to evaluate on a rule — but a pushed alert
+rides the **existing alarm workflow**: the O-RAN webhook receiver (and the alarms
+server's scheduled Alertmanager sync) carry it through the same
+`HandleAlerts`/converter path into an `AlarmEventRecord`. This avoids a bespoke
+cross-service ingestion endpoint. The service **keeps the alert active by
+re-posting on a heartbeat** and lets it **auto-resolve** (or posts a `resolved`
+alert) when the job returns to `RUNNING`. Infrastructure-level data-source
+outages (collector down) may also already surface through ACM's own alerts.
+
+**Net-new work:** the PM-job `AlarmDefinition`(s) in the AlarmDictionary, and
+**label shaping** so the alarms-server converter resolves the correct O-Cloud
+object/`ObjectTypeID` and `AlarmDefinition` for a virtual PM-job alarm (the
+converter keys on `managed_cluster`). The service also needs write access to the
+ACM Alertmanager push API. No new inbound endpoint on the alarms server.
 
 #### 9.2.2 Reporting processes: single structure, multiple via subscriptions
 
@@ -1026,17 +1050,15 @@ These land in **P4** (subscriptions), alongside the NOTIFICATION reporter.
 - The concrete preinstalled PM Job set — now enumerated in
   [9.6](#96-tier-0-preinstalled-pm-jobs-golden-set).
 
-### 9.5 Realized-coverage limits (from the spike)
+### 9.5 Not validated by the spike
 
-Not spec gaps, but they bound what is deliverable on the tested environment:
+The spike validated the core design on SNO. Two items were not exercised and
+remain to be validated during implementation:
 
-- **Multi-node untested** (all SNO) — per-node join/grouping validated only for SNO.
-- **Hardware thin on power-in-watts** (mostly thermal + component status);
-  `ironic_*` excluded.
-- **Single-source hardware round-trip** (`baremetal_*` into ACM Thanos) not yet
-  confirmed.
-- **MCO only** — the POC targets the classic `multicluster-observability-operator`;
-  **MCOA** (`multicluster-observability-addon`, OTel-based) is out of scope (§2.2).
+- **Multi-node per-node attribution** — the identity join/grouping was validated
+  only on single-node (SNO) clusters; multi-node is untested.
+- **Single-source hardware round-trip** — the `baremetal_*` path into ACM Thanos
+  is not yet confirmed end-to-end.
 
 ### 9.6 Tier-0 preinstalled PM Jobs (golden set)
 
@@ -1092,17 +1114,6 @@ PhysicalServer set and `diskIoUtilization` activate once their metrics are added
 to the custom allowlist ([5.2](#52-the-pm-dictionary-metric-catalog)). IDs
 (`performanceMeasureDefinitionId`/`performanceMeasureId`) are synthesized and
 stable per [5.8.3](#583-catalog-entry-schema).
-
-### 9.7 Out of scope (prerequisite)
-
-**Configuration of the ACM Observability (MCO) stack — including the custom
-allowlist (`observability-metrics-custom-allowlist`) containing the bare-metal
-(`baremetal_*`) and any other non-default metrics the service needs — is a
-prerequisite and is out of scope.** The service consumes only the metrics ACM
-forwards; it does not deploy, configure, or modify ACM (no allowlist edits), per
-the do-not-change-ACM constraint
-([§2.3](#23-hard-constraint-do-not-change-acm-observability)), and assumes a
-healthy, already-configured MCO.
 
 ---
 
@@ -1170,17 +1181,20 @@ reporter — in-memory and best-effort for the MVP (see
 
 ### 10.5 Delivery mechanisms
 
-The reporter is shared; only the last mile differs.
+**The MVP delivers reports via NOTIFICATION only.** The service advertises only
+NOTIFICATION and rejects a subscription that requests any other mechanism with a
+`400 ProblemDetails` until that mechanism is implemented.
 
-| Mechanism | Delivery | Reuse |
-|---|---|---|
-| **NOTIFICATION** (baseline) | POST `PerformanceMeasurementReport` to `callback` via outbox + notifier (callback declared in `openapi.yaml`) | ~all |
-| **FILE** | serialize report to a file (XML/3GPP TS 32.435 first), store (PVC/object storage), send **FileReadyNotification** to `callback`, expose a **pull** endpoint; optional **push** to `remoteFileLocation` (spec-undefined protocol) | notifier + storage |
-| **STREAM** | **Kafka** (preferred): produce reports to a topic the consumer subscribes to. Offsets/retention solve connection-loss/backpressure/storm. Needs a broker (Strimzi) + topic/serialization/security contract; coords via `extensions` (no `callback`) | reporter only |
+**NOTIFICATION (MVP, P4).** The reporter POSTs each `PerformanceMeasurementReport`
+to the subscription `callback` (declared in `openapi.yaml`) via the shared
+outbox + notifier, reusing the alarms delivery path.
 
-**Order of adoption:** NOTIFICATION (P4) → FILE (if the SMO is 3GPP-PM-file
-oriented; pull + XML first) → STREAM/Kafka (on concrete demand). Advertise only
-implemented mechanisms; reject others with a clear `ProblemDetails`.
+**FILE and STREAM — deferred (P5, post-MVP).** Out of scope for this design and
+not implemented. The reporter is shared, so only the last-mile delivery differs
+when they are added later: FILE would serialize reports (3GPP TS 32.435 XML) to
+storage with a FileReadyNotification plus a pull endpoint; STREAM would produce
+reports to a broker (e.g. Kafka). Their protocols and contracts are defined when
+demand is concrete.
 
 ### 10.6 Persistence and API
 
