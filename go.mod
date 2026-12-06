@@ -1,6 +1,6 @@
 module github.com/openshift-kni/oran-o2ims
 
-go 1.26.10
+go 1.26.11
 
 // Needed for importing the siteconfig operator, taken from the siteconfig operator repo.
 replace (
