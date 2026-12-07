@@ -415,19 +415,26 @@ resources (example key `resourceTypeId`).
 
 In the ACM-backed realization we reconcile this with ACM's available series:
 
-- We build a catalog by reading ACM's allowlist ConfigMaps
+- The dictionary **ships with the operator as versioned data** (not code): a
+  curated `MeasurementDefinition` set per `ResourceType` — units, collection
+  methods, descriptions, PromQL templates, and **stable `performanceMeasureId`s** —
+  authored offline by the generator plus a mapping-policy file
+  ([5.8.5](#585-building-the-catalog-at-scale)). It is **not** synthesized from the
+  running cluster at runtime (ACM's `observability-thanos-query` returns an empty
+  `/api/v1/metadata`, and most Tier-0 sources are recording rules with no metadata
+  anyway).
+- At **startup** the service reads ACM's allowlist ConfigMaps
   (`observability-metrics-allowlist` + `observability-metrics-custom-allowlist`)
-  read-only at startup and on change, yielding the PromQL metric names, labels,
-  and the resource types they apply to.
-- We **synthesize/align `MeasurementDefinition`s** from that catalog and surface
-  a `performanceDictionaryId` per qualified `ResourceType`, mapping each
-  `performanceMeasureName` → a PromQL metric (+ label template). Where inventory
-  `ResourceType.performanceDictionaryId` is already populated from a WG10
-  dictionary, we align names to it rather than inventing new ones.
+  read-only and **filters** the shipped dictionary against them — advertising only
+  definitions whose source metrics ACM actually forwards and dropping the rest —
+  and surfaces a `performanceDictionaryId` per qualified `ResourceType`. Where
+  inventory `ResourceType.performanceDictionaryId` is already populated from a WG10
+  dictionary, the shipped names align to it rather than inventing new ones.
 
 This catalog backs `measurementSelectionCriteria` validation and PromQL
-translation, defines the **preinstalled PM Jobs** published at boot, and is
-refreshed by watching the ConfigMaps (no writes — we never edit the allowlist).
+translation, defines the **preinstalled PM Jobs** published at boot, and its
+**advertised subset is re-filtered** by watching the ConfigMaps (no writes — we
+never edit the allowlist; the shipped dictionary data itself is versioned).
 How the catalog is structured, generated at scale, and kept compliant is
 detailed in [5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog).
 
@@ -808,11 +815,14 @@ the hand-written part is small and per-*pattern*:
    they do not require additional dictionary ResourceTypes. Cluster-associated
    series are not automatically cluster totals. Attribution, unit/type review,
    collection method and any aggregation recipe are separate decisions.
-2. **Auto-generate the long tail** from Prometheus metadata: `/api/v1/metadata`
-   gives `TYPE` (→ source metric kind, not an automatic O-RAN `collectionMethod`)
-   and `HELP` (→ `description`); the
-   name-suffix convention provides a unit hint requiring producer validation;
-   `/api/v1/labels` + series sampling give available identity labels. IDs are
+2. **Auto-generate the long tail offline** (an authoring-time step, not runtime):
+   `TYPE` (→ source metric kind, not an automatic O-RAN `collectionMethod`) and
+   `HELP` (→ `description`) come from **curated upstream sources** (node-exporter /
+   kube-state-metrics docs, 3GPP/ETSI) — **not** from the running Thanos:
+   `observability-thanos-query`'s `/api/v1/metadata` is empty on ACM, and most
+   Tier-0 sources are recording rules with no metadata. The name-suffix convention
+   provides a unit hint requiring producer validation; `/api/v1/labels` + series
+   sampling (when available) give candidate identity labels. IDs are
    stable within the resource class. Default source templates read the forwarded
    value and keep **only genuine sub-resource labels** as dimensions — a
    **keep-list** (`device`, `mountpoint`, `interface`, `cpu`, `mode`, `fstype`, …)
@@ -843,10 +853,11 @@ the hand-written part is small and per-*pattern*:
    metrics are absent (→ not advertised).
 
 ```text
-ACM allowlist ─┐
-Thanos /metadata,/labels,/series ─┤→ generator → draft dictionary (per ResourceType)
-hand-written mapping-policy file ─┘        ↓ validate vs live allowlist
-                                   versioned published dictionary (data, not code)
+curated upstream docs (TYPE/HELP/unit) ─┐
+ACM allowlist + Thanos /labels,/series ─┤→ generator (offline) → draft dictionary
+hand-written mapping-policy file ───────┘   (/api/v1/metadata is empty on ACM)
+            ↓ ship as versioned data (stable IDs); then at startup
+   filter vs live allowlist → advertised dictionary (data, not code)
 ```
 
 **Coverage degrades gracefully:** Tier 0 = ~30 curated KPIs per ResourceType
@@ -909,7 +920,7 @@ docs-only PR.
 | **P0** | Proposal — done | This document, which specifies the hand-authored `openapi.yaml` for `/O2ims_infrastructurePerformance/v2` (all clause-3.7 resources/types). The contract **file** is committed with the P1 scaffolding PR — not this docs-only PR. No handlers yet. |
 | **P1** | Service scaffolding | New `internal/service/performance` tree (cmd, `serve.go`, generated handlers, Postgres `performance` DB + baseline migrations, serviceconfig stub). Inventory-controller deploy wiring, RBAC, SA, bundle. Health/`apiVersions` only. See [Appendix B](#appendix-b-files-to-create-and-modify). |
 | **P2a** | Walking skeleton | Thanos client; PromQL for one measure (cpuUtilization/KubernetesNode); `(cluster,instance)`→`ClusterResource`→`Resource` resolver; preinstalled job via `GET /measurementJobs/{id}` (metadata only, §10.1). Proof: integration test asserting translated value+attribution. |
-| **P2b** | Mapping catalog | Dictionary generator (ACM allowlist + Thanos `/metadata`,`/labels`); mapping-policy file (owning-layer rules, `collectionMethod`/unit, `counterWindow`); Tier-0 golden set (KubernetesNode + NodeCluster); startup validation vs the live allowlist ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)). |
+| **P2b** | Mapping catalog | Offline dictionary generator (ACM allowlist + curated docs + Thanos `/labels`; `/metadata` is empty on ACM); mapping-policy file (owning-layer rules, `collectionMethod`/unit, `counterWindow`); Tier-0 golden set (KubernetesNode + NodeCluster); ships as versioned data, filtered vs the live allowlist at startup ([5.8](#58-schema-reconciliation-and-the-measurement-mapping-catalog)). |
 | **P2c** | Read API surface | Preinstalled PM Jobs; `GET /measurementJobs` (list) + `GET /measurementJobs/{id}` with filter/field-selection/paging (ETSI SOL 013); `GET /performanceServiceConfiguration`; cluster/pool aggregate resolution. |
 | **P2d** | Hardware layer | `node_name`→BMH→physical `Resource` join; `baremetal_*` golden set (metrics available via the Prerequisite). |
 | **P3** | Job lifecycle | `POST`/`PATCH`/`DELETE /measurementJobs/{id}`; `suspend`/`resume` task resources; state machine (ACTIVE/SUSPENDED/DEPRECATED) + deprecation purge; `PUT`/`PATCH /performanceServiceConfiguration`; `collectionInterval` floor validation. |
