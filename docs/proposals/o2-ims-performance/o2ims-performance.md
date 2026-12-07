@@ -813,8 +813,19 @@ the hand-written part is small and per-*pattern*:
    and `HELP` (→ `description`); the
    name-suffix convention provides a unit hint requiring producer validation;
    `/api/v1/labels` + series sampling give available identity labels. IDs are
-   stable within the resource class. Default source templates read the
-   forwarded value and preserve remaining labels as dimensions. Counter rates
+   stable within the resource class. Default source templates read the forwarded
+   value and keep **only genuine sub-resource labels** as dimensions — a
+   **keep-list** (`device`, `mountpoint`, `interface`, `cpu`, `mode`, `fstype`, …)
+   derived by the generator; `__name__`, `cluster`, identity labels, and ACM
+   collector/Thanos pipeline labels (`pod`, `job`, `tenant_id`, `receive`,
+   `clusterID`) are dropped by default. A keep-list (not a drop-list) is used so an
+   unanticipated pipeline label cannot silently become a dimension: e.g. when a
+   scraped pod restarts, the lookback window briefly holds the old and new `pod`
+   series for the same identity, which — if `pod` were kept — would trip the
+   one-series-per-identity rule and reject the value. Any residual
+   multiple-series-per-identity after the keep-list is applied is a validation
+   error (a missing sub-resource label), surfaced at catalog generation, not
+   silently aggregated. Counter rates
    are separate explicit derived definitions using `rate(...[counterWindow])`,
    where the window is independent of the query step and defaults to
    `max(5m, 3 * effective ACM forwarding interval)` to tolerate one missed

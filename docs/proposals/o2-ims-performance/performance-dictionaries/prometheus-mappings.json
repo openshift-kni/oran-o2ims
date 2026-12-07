@@ -42,7 +42,7 @@
     "insufficientCounterSamples": "DATA_UNAVAILABLE",
     "unresolvedResourceIdentity": "omit and record diagnostic",
     "multipleSeriesPerIdentityAndDimensions": "reject mapping until a source filter or explicit aggregation policy resolves the ambiguity",
-    "extraSemanticLabels": "preserve as dimensions or require an explicit aggregation policy before publication",
+    "extraSemanticLabels": "keep only the generator-listed genuine sub-resource labels (e.g. device, mountpoint, interface, cpu, mode, fstype) as dimensions; drop __name__, cluster, identity labels, and ACM collector/Thanos pipeline labels (pod, job, tenant_id, receive, clusterID) by default; a residual multiple-series-per-identity is a validation error (missing sub-resource label), not a silent aggregation",
     "emptyResolvedScope": "return no records; never issue an unbounded query"
   },
   "mappings": [
@@ -451,11 +451,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -541,11 +538,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -842,12 +836,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "instance"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (instance), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -918,12 +908,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -994,12 +980,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1070,11 +1052,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1160,11 +1139,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1250,11 +1226,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1340,11 +1313,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1430,11 +1400,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1687,11 +1654,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -1777,11 +1741,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2266,11 +2227,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2577,11 +2535,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2651,11 +2606,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2725,11 +2677,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2799,11 +2748,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2873,11 +2819,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -2947,11 +2890,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3021,11 +2961,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3095,11 +3032,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3169,11 +3103,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3243,11 +3174,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3317,11 +3245,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3391,11 +3316,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3465,11 +3387,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3539,11 +3458,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3613,11 +3529,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3687,11 +3600,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3761,11 +3671,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3835,11 +3742,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3909,11 +3813,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -3983,11 +3884,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4057,11 +3955,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4131,11 +4026,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4205,11 +4097,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4279,11 +4168,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4353,11 +4239,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4427,11 +4310,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4501,11 +4381,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4575,11 +4452,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4649,11 +4523,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4723,11 +4594,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4797,11 +4665,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4871,11 +4736,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -4945,11 +4807,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5019,11 +4878,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5093,11 +4949,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5167,11 +5020,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5241,11 +5091,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5645,11 +5492,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5719,11 +5563,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5793,11 +5634,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5867,11 +5705,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -5941,11 +5776,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6015,11 +5847,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6089,11 +5918,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6163,11 +5989,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6237,11 +6060,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6311,11 +6131,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6405,11 +6222,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6499,11 +6313,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6594,11 +6405,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6689,11 +6497,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6763,11 +6568,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6858,11 +6660,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -6953,11 +6752,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7027,11 +6823,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7101,11 +6894,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7175,11 +6965,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7249,11 +7036,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7323,11 +7107,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7397,11 +7178,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7471,11 +7249,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7545,11 +7320,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7619,11 +7391,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7693,11 +7462,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7767,11 +7533,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7841,11 +7604,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7915,11 +7675,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -7989,11 +7746,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8063,11 +7817,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8137,11 +7888,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8211,11 +7959,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8285,11 +8030,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8359,11 +8101,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8433,11 +8172,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8507,11 +8243,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8581,11 +8314,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8655,11 +8385,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8729,11 +8456,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8803,11 +8527,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8877,11 +8598,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -8951,11 +8669,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9025,11 +8740,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9099,11 +8811,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9173,11 +8882,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9247,11 +8953,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9321,11 +9024,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9395,11 +9095,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9469,11 +9166,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9543,11 +9237,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9617,11 +9308,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9691,11 +9379,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9765,11 +9450,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9839,11 +9521,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -9913,11 +9592,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10025,11 +9701,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10099,11 +9772,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10173,11 +9843,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10247,11 +9914,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10359,11 +10023,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10433,11 +10094,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10507,11 +10165,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10581,11 +10236,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10655,11 +10307,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10729,11 +10378,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10803,11 +10449,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10877,11 +10520,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -10951,11 +10591,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11025,11 +10662,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11099,11 +10733,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11173,11 +10804,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11247,11 +10875,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11321,11 +10946,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11395,11 +11017,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11469,11 +11088,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11543,11 +11159,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11617,11 +11230,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11691,11 +11301,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11765,11 +11372,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11839,11 +11443,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11913,11 +11514,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -11987,11 +11585,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12061,11 +11656,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12135,11 +11727,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12209,11 +11798,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12283,11 +11869,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12357,11 +11940,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12431,11 +12011,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12505,11 +12082,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12579,11 +12153,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12653,11 +12224,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12727,11 +12295,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12801,11 +12366,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12875,11 +12437,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -12949,11 +12508,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13023,11 +12579,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13097,11 +12650,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13171,11 +12721,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13245,11 +12792,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13319,11 +12863,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13393,11 +12934,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13467,11 +13005,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13541,11 +13076,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13615,11 +13147,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13689,11 +13218,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13763,11 +13289,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13837,11 +13360,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13911,11 +13431,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -13985,11 +13502,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14059,11 +13573,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14133,11 +13644,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14207,11 +13715,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14281,11 +13786,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14355,11 +13857,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14429,11 +13928,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14503,11 +13999,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14577,11 +14070,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14651,11 +14141,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14725,11 +14212,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14799,11 +14283,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14873,11 +14354,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -14947,11 +14425,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15021,11 +14496,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15095,11 +14567,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15169,11 +14638,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15243,11 +14709,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15355,11 +14818,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15430,11 +14890,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15517,11 +14974,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15732,11 +15186,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -15939,11 +15390,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16013,11 +15461,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16087,11 +15532,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16161,11 +15603,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16235,11 +15674,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16309,11 +15745,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16383,11 +15816,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16457,11 +15887,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16531,11 +15958,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16605,11 +16029,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16679,11 +16100,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16753,11 +16171,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16827,11 +16242,8 @@
       "measurementRole": "CONTEXT_INDICATOR",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16901,11 +16313,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -16975,11 +16384,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17049,11 +16455,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17123,11 +16526,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17197,11 +16597,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17271,11 +16668,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17345,11 +16739,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17419,11 +16810,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17493,11 +16881,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17567,11 +16952,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17641,11 +17023,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17715,11 +17094,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17789,11 +17165,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17863,11 +17236,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -17937,11 +17307,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18011,11 +17378,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18085,11 +17449,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18159,11 +17520,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18233,11 +17591,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18307,11 +17662,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18381,11 +17733,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18455,11 +17804,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18529,11 +17875,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18603,11 +17946,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18677,11 +18017,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18751,11 +18088,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18825,11 +18159,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18899,11 +18230,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -18973,11 +18301,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19047,11 +18372,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19121,11 +18443,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19195,11 +18514,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19269,11 +18585,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19343,11 +18656,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19417,11 +18727,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19491,11 +18798,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19565,11 +18869,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19639,11 +18940,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19713,11 +19011,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19787,11 +19082,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19861,11 +19153,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -19935,11 +19224,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -20009,11 +19295,8 @@
       "measurementRole": "SOURCE_MEASUREMENT",
       "attributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels, and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "namespace",
           "pod",
@@ -20110,14 +19393,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
@@ -20200,14 +19477,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
@@ -20290,14 +19561,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
@@ -20380,14 +19645,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
@@ -20469,14 +19728,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
@@ -20557,14 +19810,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
@@ -20646,14 +19893,8 @@
       },
       "queryScopeRequirement": "Resolve the requested physical resources first; scope each query to the collecting cluster and a verified BMC/BareMetalHost identity matcher.",
       "measurementDimensionPolicy": {
-        "mode": "PRESERVE_ALL_REMAINING_LABELS",
-        "excludeLabels": [
-          "__name__",
-          "cluster",
-          "node_name",
-          "node_uuid",
-          "redfish_system_uuid"
-        ],
+        "mode": "KEEP_SEMANTIC_SUBRESOURCE_LABELS_ONLY",
+        "keepLabels": "generator-emitted keep-list of genuine sub-resource labels only (e.g. device, mountpoint, interface, cpu, mode, fstype); __name__, cluster, identity labels (node_name, node_uuid, redfish_system_uuid), and ACM pipeline labels (pod, job, tenant_id, receive, clusterID) are dropped by default",
         "examples": [
           "sensor_id",
           "health",
