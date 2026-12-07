@@ -2,7 +2,7 @@
 
 ```yaml
 title: o2ims-performance
-version: "0.1"
+version: "0.3"
 authors:
   - @browsell
 reviewers:
@@ -10,11 +10,11 @@ reviewers:
 approvers:
   - TBD
 creation-date: 2026-11-05
-last-updated: 2026-11-05
+last-updated: 2026-12-07
 change-history: "#appendix-c-document-version-history"
 ```
 
-**Epic**: TBD
+**Epic**: CNF-30141
 **Specs**:
 
 - O-RAN.WG6.TS.O2IMS-INTERFACE-R005-v13.00, clause 2.1.7 (service definitions)
@@ -487,6 +487,19 @@ ResourceType(s), (2) resolves matching entities, (3) maps each to its Thanos
 identity labels, and (4) emits records with the `resourceId` / `resourceTypeId`
 of the scoped layer. An empty/match-nothing scope yields an empty result, not an
 error.
+
+**Scope contract.** `resourceScopeCriteria` is a set of key/value filters over
+inventory attributes (clause 3.7.6.2). Supported keys: **`resourceTypeId`**
+(select the layer — KubernetesNode / NodeCluster / PhysicalServer),
+**`resourceId`** (a specific physical `Resource`), **`resourcePoolId`** (all
+resources in a pool), and **`nodeClusterId`** (restrict to one cluster); keys
+combine with AND. An **omitted** scope means **all resources of the job's
+ResourceType** — the common case for the preinstalled jobs
+([9.6](#96-tier-0-preinstalled-pm-jobs-golden-set)). This is bounded, not
+unbounded: the resolver always expands a scope to an **explicit set of Thanos
+label matchers** by enumerating the matched inventory entities, so a query is
+never issued without concrete matchers. (Report *sizing* for such fleet-wide
+scopes — a cap or per-cluster split — is a separate, still-open concern.)
 
 Identity labels, as confirmed by the feasibility spike
 ([perf-spike-findings.md](perf-spike-findings.md)):
@@ -1094,7 +1107,7 @@ allowlist; ⚠️ requires a `observability-metrics-custom-allowlist` entry.
 | networkReceiveDrops | GAUGE | pkt/s | `instance:node_network_receive_drop_excluding_lo:rate1m` | ✅ |
 | networkTransmitDrops | GAUGE | pkt/s | `instance:node_network_transmit_drop_excluding_lo:rate1m` | ✅ |
 | majorPageFaults | GAUGE | faults/s | `instance:node_vmstat_pgmajfault:rate1m` | ✅ |
-| diskIoUtilization | GAUGE | ratio | `rate(node_disk_io_time_seconds_total[${counterWindow}])` | ⚠️ |
+| diskIoUtilization | GAUGE | ratio | `instance_device:node_disk_io_time_seconds:rate1m` | ✅ |
 
 **NodeCluster — per cluster** — aggregate scope
 
@@ -1117,10 +1130,12 @@ allowlist; ⚠️ requires a `observability-metrics-custom-allowlist` entry.
 | fanStatus | SI | status | `baremetal_fan_status` | ⚠️ |
 | powerStatus | SI | status | `baremetal_power_status` | ⚠️ |
 | driveStatus | SI | status | `baremetal_drive_status` | ⚠️ |
-| nvmePowerBudgetWatts | GAUGE | watts | `machine_nvm_avg_power_budget_watts` | ⚠️ |
+| nvmePowerBudgetWatts | GAUGE | watts | `machine_nvm_avg_power_budget_watts` (cAdvisor; joins `instance`→`ClusterResource`→`Resource`, not `node_name`→BMH) | ⚠️ |
 
-The ✅ KubernetesNode + NodeCluster measures ship with no ACM change; the
-PhysicalServer set and `diskIoUtilization` activate once their metrics are added
+The ✅ KubernetesNode + NodeCluster measures ship with no ACM change
+(`diskIoUtilization` included — the default allowlist forwards the
+`instance_device:node_disk_io_time_seconds:rate1m` recording rule, only the raw
+counter is missing); the PhysicalServer set activates once its metrics are added
 to the custom allowlist ([5.2](#52-the-pm-dictionary-metric-catalog)). IDs
 (`performanceMeasureDefinitionId`/`performanceMeasureId`) are synthesized and
 stable per [5.8.3](#583-catalog-entry-schema).
@@ -1378,3 +1393,4 @@ cluster-server/resource-server clients), `internal/reporter` (subscription ticks
 |---------|------|--------|--------|
 | 0.1 | 2026-11-05 | @browsell | Initial proposal: `O2ims_InfrastructurePerformance` over ACM Observability — virtual PM jobs over Thanos, layered attribution, Measurement Mapping Catalog (O-RAN↔Prometheus), NOTIFICATION-first subscriptions, feasibility-spike gate, Tier-0 golden set |
 | 0.2 | 2026-12-04 | @browsell | Correct O-Cloud IM ref to O-RAN.WG6.TS.O-Cloud-IM.0-R005-v08.00 (id 1184; R005 model aligned with v13); R004→R005 delta reviewed — O2IMS-namespace perf model materially unchanged, R005 adds a parallel base namespace 4.2.0.4.x; no design changes |
+| 0.3 | 2026-12-07 | @browsell | Review feedback: MVP cleanups (POC→MVP, bare-metal-only); PM-job alarms via Alertmanager push; §9.5 = spike non-validations; ACM prerequisite its own section; §10.5 NOTIFICATION-only; read ACM collection interval (not fixed); resolver uses shared common/clients |

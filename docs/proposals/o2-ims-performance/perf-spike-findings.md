@@ -78,9 +78,11 @@ instance="cnfdg60.ptp.eng.rdu2.dc.redhat.com", job="node-exporter", …}`
 **Useful hardware sensor set** (`baremetal_*`, all GAUGE/status):
 `baremetal_temp_cpu_celsius`, `baremetal_temp_systemboard_celsius`,
 `baremetal_fan_status`, `baremetal_power_status`, `baremetal_drive_status`,
-`baremetal_temperature_status`, `machine_nvm_avg_power_budget_watts`.
+`baremetal_temperature_status`.
 Thermal + component-health; **thin on actual power draw** (`power_status` is
-state, not watts).
+state, not watts). Plus `machine_nvm_avg_power_budget_watts` — also a
+physical-server hardware property, but **cAdvisor/kubelet-sourced** (node labels),
+not a `baremetal_*`/Redfish metric.
 
 **Excluded:** the ~140 `ironic_*` metrics are Ironic's internal provisioning
 operational counters (`..._call_count` / `..._time`) — not server telemetry.
