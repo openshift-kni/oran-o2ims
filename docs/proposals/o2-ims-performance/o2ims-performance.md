@@ -219,8 +219,9 @@ Performance service **must not**:
 - deploy a parallel Prometheus/Thanos, or remote-write/duplicate ACM's TSDB.
 
 Everything the Performance service needs is obtained **read-only** from Thanos
-Query plus read-only reads of ACM ConfigMaps (allowlist) and, optionally, the
-`MultiClusterObservability` CR for availability/health. The consequences of
+Query plus read-only reads of ACM ConfigMaps (allowlist) and the
+`MultiClusterObservability` CR (for the effective collection interval and
+availability/health). The consequences of
 this constraint are called out explicitly in
 [Section 6](#6-semantic-gaps-and-how-we-resolve-them).
 
@@ -245,9 +246,13 @@ Query at that moment.
 This reinterprets two spec fields, which we document as behavioral contracts:
 
 - **`collectionInterval`** — with virtual jobs there is no collection we
-  control; ACM's collector interval is fixed. We treat `collectionInterval` as
-  the **evaluation/report resolution** (the PromQL `step` and the reporting
-  cadence floor). It is validated against a **floor equal to ACM's effective
+  control; ACM's collection interval is set by MCO
+  (`observabilityAddonSpec.interval`, default 300s) and is **configurable**, so
+  the service **reads the effective value** (read-only, from the
+  `MultiClusterObservability` CR) rather than assuming a fixed one — a hub
+  configured with a non-default interval is handled. We treat `collectionInterval`
+  as the **evaluation/report resolution** (the PromQL `step` and the reporting
+  cadence floor), validated against a **floor equal to ACM's effective (read)
   collection interval**; requests below the floor are rejected (400) with a
   `ProblemDetails` explaining the minimum, mirroring the spec's
   "reportInterval lower than the service can provide → error" rule
@@ -473,9 +478,11 @@ attaches directly to both the `ClusterResource` and (through `ResourceID`) the
 physical `Resource`.
 
 **Resolver.** The resolver queries the inventory upstreams (resource-server and
-cluster-server, via `internal/infrastructure`, as alarms calls other O2IMS
-servers) to resolve entities, and walks the `ClusterResource.ResourceID` hosting
-edge. Given a job's `resourceScopeCriteria`, it (1) selects the target
+cluster-server) via the shared
+`internal/service/common/clients/{clusterserver,resourceserver}` clients — the
+same way §4.2 obtains its clients, since the alarms `internal/infrastructure`
+wrapper is alarms-internal and not importable from another service. It resolves
+entities and walks the `ClusterResource.ResourceID` hosting edge. Given a job's `resourceScopeCriteria`, it (1) selects the target
 ResourceType(s), (2) resolves matching entities, (3) maps each to its Thanos
 identity labels, and (4) emits records with the `resourceId` / `resourceTypeId`
 of the scoped layer. An empty/match-nothing scope yields an empty result, not an
@@ -716,7 +723,8 @@ label in ACM (spike-confirmed).
 The query **`step`** is the job's `collectionInterval`; **`counterWindow`** is a
 *separate* `rate()`/`increase()` window for counter-backed recipes, set long
 enough to retain two samples through one missed forward on a regular cadence
-(default `max(5m, 3 * effective ACM forwarding interval)`). Increase the window
+(default `max(5m, 3 * effective ACM forwarding interval)`, where the forwarding
+interval is the MCO interval the service reads — not a fixed assumption). Increase the window
 for forwarding delay or jitter, and require at least two actual forwarded
 samples; longer gaps yield data unavailable. Keeping it independent of the
 step matters: at the interval floor the step alone could contain a single
@@ -843,7 +851,7 @@ from `counterWindow`; changing the step cannot supply missing source samples.
 
 | Spec expectation | Reality with ACM (unchanged) | Resolution |
 |------------------|------------------------------|------------|
-| PM Job defines its own collection interval | ACM collector interval is fixed and shared | `collectionInterval` = eval/report resolution, floored at ACM's interval; sub-floor requests → 400 |
+| PM Job defines its own collection interval | ACM interval is set by MCO (`observabilityAddonSpec.interval`, default 300s), configurable and shared | Service **reads** the effective interval; `collectionInterval` = eval/report resolution, floored at it; sub-floor requests → 400 |
 | PM Job *collects and stores* measurements | ACM collects & stores; we must not duplicate | Virtual jobs; measurements read on-demand from Thanos (Section 3) |
 | Service controls retention (`retentionPeriod`) | Thanos owns retention | Store the value (alarms pattern) but bound effective behavior to Thanos retention (5.4) |
 | Suspend stops collection | We cannot stop ACM collection | Suspend stops *our* reporting/evaluation only; documented |
@@ -897,12 +905,14 @@ coverage and `openapi.yaml` `security` annotations updated per **DD-004**;
 tests added with each behavior.
 
 **CI note (external dependency).** The service reads ACM Observability (the Thanos
-service and allowlist ConfigMaps) **only**, and **does not watch the
-`MultiClusterObservability` CR** — availability is polled via the Thanos Service.
-Reading the Thanos *Service* and ConfigMaps needs no extra CRDs, so the TLS-scan
-CI environment (which installs only ACM + our bundle) needs no prereq stub.
-(Watching the MCO CR would require a stub CRD in the CI prereq script to avoid an
-informer cache-sync timeout/crash-loop — which we avoid by not watching it; see
+service, allowlist ConfigMaps, and the `MultiClusterObservability` CR for the
+effective collection interval and availability) **only via read-only, uncached
+API reads** — it **does not watch** any of them (availability is polled via the
+Thanos Service). An uncached read starts no informer, so there is no cache-sync
+dependency; and the Thanos Service, ConfigMaps, and the MCO CRD are all provided
+by ACM — which the TLS-scan CI environment installs — so no prereq stub is needed.
+(A cached read or `Watch` of the MCO CR would start an informer and, were the CRD
+ever absent, cause a cache-sync timeout/crash-loop — which we avoid; see
 `docs/dev/external-dependencies.md`.)
 
 **must-gather.** Add a `gather_resource` call for the new performance resources
@@ -1330,7 +1340,8 @@ mock), `internal/serviceconfig/serviceconfig.go`,
 `internal/notifier_provider/{subscription.go,notification.go}`,
 `internal/listener/pg_listener.go`, and net-new `internal/thanos` (query
 client + PromQL translation), `internal/pmdictionary` (allowlist catalog),
-`internal/resolver` (resource-scope), `internal/reporter` (subscription ticks).
+`internal/resolver` (resource-scope; uses the shared `common/clients`
+cluster-server/resource-server clients), `internal/reporter` (subscription ticks).
 
 **Modify — central wiring:**
 
