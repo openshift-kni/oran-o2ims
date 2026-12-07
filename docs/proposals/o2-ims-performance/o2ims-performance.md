@@ -917,15 +917,17 @@ bundle`; RBAC reviewed against `config/rbac/role.yaml`; reader/deployer role
 coverage and `openapi.yaml` `security` annotations updated per **DD-004**;
 tests added with each behavior.
 
-**CI note (external dependency).** The service reads ACM Observability (the Thanos
-service, allowlist ConfigMaps, and the `MultiClusterObservability` CR for the
-effective collection interval and availability) **only via read-only, uncached
-API reads** — it **does not watch** any of them (availability is polled via the
-Thanos Service). An uncached read starts no informer, so there is no cache-sync
-dependency; and the Thanos Service, ConfigMaps, and the MCO CRD are all provided
-by ACM — which the TLS-scan CI environment installs — so no prereq stub is needed.
-(A cached read or `Watch` of the MCO CR would start an informer and, were the CRD
-ever absent, cause a cache-sync timeout/crash-loop — which we avoid; see
+**CI note (external dependency).** The service reads the Thanos Service and the
+allowlist ConfigMaps, and reads the `MultiClusterObservability` CR for the
+effective collection interval and availability. It **watches the allowlist
+ConfigMaps** to refresh the catalog ([5.2](#52-the-pm-dictionary-metric-catalog))
+— ConfigMaps are core objects, so this needs no extra CRD. It **does not watch the
+MCO CR**: that read is **read-only and uncached** (no informer, so no cache-sync
+dependency on the MCO CRD), and availability is polled via the Thanos Service. The
+Thanos Service, ConfigMaps, and the MCO CRD are all provided by ACM — which the
+TLS-scan CI environment installs — so no prereq stub is needed. (A cached read or
+`Watch` of the MCO CR would start an informer and, were the CRD ever absent, cause
+a cache-sync timeout/crash-loop — which we avoid; see
 `docs/dev/external-dependencies.md`.)
 
 **must-gather.** Add a `gather_resource` call for the new performance resources
