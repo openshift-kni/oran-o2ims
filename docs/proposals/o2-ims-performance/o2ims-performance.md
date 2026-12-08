@@ -270,7 +270,12 @@ This reinterprets two spec fields, which we document as behavioral contracts:
   collection interval**; requests below the floor are rejected (400) with a
   `ProblemDetails` explaining the minimum, mirroring the spec's
   "reportInterval lower than the service can provide → error" rule
-  (clause 3.7.6.2.8).
+  (clause 3.7.6.2.8). The floor is re-applied at **evaluation time**, not only at
+  create/patch: the reporter reads the current effective ACM interval before each
+  evaluation, and if a stored job's `collectionInterval` (or a subscription's
+  `reportInterval`) is now **below a raised** floor, the query `step` is clamped up
+  to the current floor and the job is marked **DEGRADED** — never left with a
+  sub-floor step that silently yields sparse/no data.
 - **`measuredResources` / `collectedMeasurements` / `qualifiedResourceTypes`**
   — these are *derived* read-only outputs (the spec already says so for
   `qualifiedResourceTypes` and `measuredResources`). `measuredResources` is
