@@ -389,7 +389,7 @@
       "sourceMetricKinds": {
         "instance:node_cpu_utilisation:rate1m": "recordingRuleOutput"
       },
-      "promql": "100 * instance:node_cpu_utilisation:rate1m{${scope}}",
+      "promql": "100 * instance:node_cpu_utilisation:rate1m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster",
         "instance"
@@ -19970,7 +19970,7 @@
       "sourceMetricKinds": {
         "instance:node_cpu_utilisation:rate1m": "recordingRuleOutput"
       },
-      "promql": "100 * instance:node_cpu_utilisation:rate1m{${scope}}",
+      "promql": "100 * instance:node_cpu_utilisation:rate1m{${scope}${sourceScope}}",
       "resourceIdentityLabels": [
         "cluster",
         "instance"

@@ -139,7 +139,12 @@ This design also assumes, from the provisioning and attribution model:
 - **The hub's own nodes are not `ClusterResource`s** (local-cluster's NodeCluster
   has no `clusterResourceIds`), so node-level series from `local-cluster` are not
   attributed to a ClusterResource; its `baremetal_*` series still attribute to a
-  physical `Resource` through the BMH.
+  physical `Resource` through the BMH. The hub's own `NodeCluster`
+  (`local-cluster`) is also **out of scope for performance reporting** —
+  preinstalled NodeCluster jobs exclude it from their resolved scope (so hub
+  aggregates aren't reported, even though an omitted scope otherwise means all of a
+  type), while `local-cluster` stays eligible as the *collecting* cluster for the
+  physical-server `baremetal_*` measures.
 - **`baremetal_*` also requires the ironic-prometheus-exporter enabled**
   (`Provisioning.spec.prometheusExporter.enabled`, off by default) with the BMHs
   still managed by Ironic.
@@ -764,7 +769,7 @@ measurementUnit: percent
 measureObjectClass: KubernetesNode            # owning layer (ClusterResource)
 description: CPU utilization from the forwarded instance:node_cpu_utilisation:rate1m recording rule (a 1-minute rate, sampled at each forward)
 # --- the Prometheus bridge (our additions, not O-RAN fields) ---
-promql: '100 * instance:node_cpu_utilisation:rate1m{${scope}}'
+promql: '100 * instance:node_cpu_utilisation:rate1m{${scope}${sourceScope}}'
 resourceIdentityLabels: [cluster, instance]   # instance = node FQDN = ClusterResource.Name (spike-confirmed)
 sourceMetrics: [instance:node_cpu_utilisation:rate1m]
 measurementDimensionLabels: []                # concrete per-metric keep-list — the field that drives projection and extensions.measurementDimensions; [] here (one series per node), e.g. [job] for process_resident_memory_bytes, [device] for disk, [mountpoint] for filesystem
