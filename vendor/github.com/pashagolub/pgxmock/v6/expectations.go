@@ -12,6 +12,7 @@ import (
 
 	pgx "github.com/jackc/pgx/v5"
 	pgconn "github.com/jackc/pgx/v5/pgconn"
+	pgtype "github.com/jackc/pgx/v5/pgtype"
 )
 
 // an expectation interface
@@ -75,11 +76,14 @@ func (e *commonExpectation) required() bool {
 }
 
 func (e *commonExpectation) waitForDelay(ctx context.Context) (err error) {
-	select {
-	case <-time.After(e.plannedDelay):
-		err = e.error()
-	case <-ctx.Done():
-		err = ctx.Err()
+	// a done context fails the call rather than racing a zero delay
+	if err = ctx.Err(); err == nil {
+		select {
+		case <-time.After(e.plannedDelay):
+			err = e.error()
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
 	}
 	if e.panicArgument != nil {
 		panic(e.panicArgument)
@@ -329,9 +333,8 @@ func (e *ExpectedExec) WillReturnResult(result pgconn.CommandTag) *ExpectedExec 
 type ExpectedBatch struct {
 	commonExpectation
 	mock            *pgxmock
+	returnsRows     []bool // per expectedQueries: set by ExpectQuery, read by Close
 	expectedQueries []*queryBasedExpectation
-	closed          bool
-	mustBeClosed    bool
 }
 
 // ExpectExec allows to expect Queue().Exec() on this batch.
@@ -339,6 +342,7 @@ func (e *ExpectedBatch) ExpectExec(query string) *ExpectedExec {
 	ee := &ExpectedExec{}
 	ee.expectSQL = query
 	e.expectedQueries = append(e.expectedQueries, &ee.queryBasedExpectation)
+	e.returnsRows = append(e.returnsRows, false)
 	return addExpectation(e.mock, ee)
 }
 
@@ -347,15 +351,14 @@ func (e *ExpectedBatch) ExpectQuery(query string) *ExpectedQuery {
 	eq := &ExpectedQuery{}
 	eq.expectSQL = query
 	e.expectedQueries = append(e.expectedQueries, &eq.queryBasedExpectation)
+	e.returnsRows = append(e.returnsRows, true)
 	return addExpectation(e.mock, eq)
 }
 
 // String returns string representation
 func (e *ExpectedBatch) String() string {
 	msg := "ExpectedBatch => expecting call to SendBatch()\n"
-	if e.mustBeClosed {
-		msg += "\t- batch must be closed\n"
-	}
+	msg += fmt.Sprintf("\t- with %d queued queries\n", len(e.expectedQueries))
 	return msg + e.commonExpectation.String()
 }
 
@@ -390,6 +393,41 @@ func (e *ExpectedDeallocate) String() string {
 		msg += "\t- matches all statements\n"
 	} else {
 		msg += fmt.Sprintf("\t- matches statement name: '%s'\n", e.expectStmtName)
+	}
+	return msg + e.commonExpectation.String()
+}
+
+// ExpectedLoadTypes is used to manage pgx.Conn.LoadType and
+// pgx.Conn.LoadTypes expectations. Returned by pgxmock.ExpectLoadType and
+// pgxmock.ExpectLoadTypes.
+type ExpectedLoadTypes struct {
+	commonExpectation
+	expectTypeNames []string
+	single          bool // expects LoadType rather than LoadTypes
+	types           []*pgtype.Type
+}
+
+// WillReturnTypes sets the types LoadTypes returns; LoadType returns the first:
+//
+//	mock.ExpectLoadTypes("status").
+//		WillReturnTypes(&pgtype.Type{Name: "status", OID: statusOID, Codec: &pgtype.EnumCodec{}})
+func (e *ExpectedLoadTypes) WillReturnTypes(types ...*pgtype.Type) *ExpectedLoadTypes {
+	e.types = types
+	return e
+}
+
+// String returns string representation
+func (e *ExpectedLoadTypes) String() string {
+	method := "LoadTypes()"
+	if e.single {
+		method = "LoadType()"
+	}
+	msg := fmt.Sprintf("ExpectedLoadTypes => expecting call to %s:\n", method)
+	msg += fmt.Sprintf("\t- matches type names: %v\n", e.expectTypeNames)
+	for _, t := range e.types {
+		if t != nil {
+			msg += fmt.Sprintf("\t- returns type '%s' with OID %d\n", t.Name, t.OID)
+		}
 	}
 	return msg + e.commonExpectation.String()
 }
@@ -629,25 +667,21 @@ func (e *ExpectedCopyFrom) recordRowsError(err error) {
 
 // String returns string representation
 func (e *ExpectedCopyFrom) String() string {
-	msg := "ExpectedCopyFrom => expecting CopyFrom which:"
-	msg += "\n  - matches table name: '" + e.expectedTableName.Sanitize() + "'"
-	msg += fmt.Sprintf("\n  - matches column names: '%+v'", e.expectedColumns)
+	msg := "ExpectedCopyFrom => expecting call to CopyFrom():\n"
+	msg += fmt.Sprintf("\t- matches table name: '%s'\n", e.expectedTableName.Sanitize())
+	msg += fmt.Sprintf("\t- matches column names: '%+v'\n", e.expectedColumns)
 	if e.expectedRows != nil {
 		order := ""
 		if e.expectedRows.unordered {
 			order = " in any order"
 		}
-		msg += fmt.Sprintf("\n  - matches %d row(s)%s:", len(e.expectedRows.rows.rows), order)
+		msg += fmt.Sprintf("\t- matches %d row(s)%s:\n", len(e.expectedRows.rows.rows), order)
 		for i, row := range e.expectedRows.rows.rows {
-			msg += fmt.Sprintf("\n      row %d - %+v", i, row)
+			msg += fmt.Sprintf("\t\trow %d - %+v\n", i, row)
 		}
 	}
-
-	if e.err != nil {
-		msg += fmt.Sprintf("\n  - should returns error: %s", e.err)
-	}
-
-	return msg
+	msg += fmt.Sprintf("\t- returns rows affected: %d\n", e.rowsAffected)
+	return msg + e.commonExpectation.String()
 }
 
 // WillReturnResult arranges for an expected CopyFrom() to return a number of rows affected
@@ -661,8 +695,9 @@ type ExpectedReset struct {
 	commonExpectation
 }
 
+// String returns string representation
 func (e *ExpectedReset) String() string {
-	return "ExpectedReset => expecting database Reset"
+	return "ExpectedReset => expecting call to Reset()\n" + e.commonExpectation.String()
 }
 
 // ExpectedRollback is used to manage pgx.Tx.Rollback expectation
@@ -673,9 +708,5 @@ type ExpectedRollback struct {
 
 // String returns string representation
 func (e *ExpectedRollback) String() string {
-	msg := "ExpectedRollback => expecting transaction Rollback"
-	if e.err != nil {
-		msg += fmt.Sprintf(", which should return error: %s", e.err)
-	}
-	return msg
+	return "ExpectedRollback => expecting call to Tx.Rollback()\n" + e.commonExpectation.String()
 }

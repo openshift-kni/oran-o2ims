@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"reflect"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ type connRow rowSets
 
 func (r *connRow) Scan(dest ...any) (err error) {
 	rows := (*rowSets)(r)
+	defer rows.Close() // pgx closes the rows behind QueryRow on every path
 
 	if rows.Err() != nil {
 		return rows.Err()
@@ -38,7 +40,6 @@ func (r *connRow) Scan(dest ...any) (err error) {
 
 	for _, d := range dest {
 		if _, ok := d.(*pgtype.DriverBytes); ok {
-			rows.Close()
 			return fmt.Errorf("cannot scan into *pgtype.DriverBytes from QueryRow")
 		}
 	}
@@ -49,14 +50,20 @@ func (r *connRow) Scan(dest ...any) (err error) {
 		}
 		return rows.Err()
 	}
-	defer rows.Close()
-	return errors.Join(rows.Scan(dest...), rows.Err())
+	// like pgx, close before reporting, so that a CloseError is seen too
+	scanErr := rows.Scan(dest...)
+	rows.Close()
+	if scanErr != nil {
+		return scanErr
+	}
+	return rows.Err()
 }
 
 type rowSets struct {
 	sets     []*Rows
 	RowSetNo int
 	ex       *ExpectedQuery
+	queryErr error // returned by the query, reported by Err ahead of row errors
 	// typeMap is the type map of the mock these rows were returned by. It is
 	// nil for rows built outside a query, e.g. through Rows.Kind().
 	typeMap *lockedTypeMap
@@ -72,7 +79,7 @@ func (rs *rowSets) getTypeMap() *lockedTypeMap {
 }
 
 // TypeMap returns the pgtype.Map these rows are decoded with, which is the one
-// of the mock that produced them, see pgxmock.TypeMap. Rows built outside a
+// of the mock that produced them, see PgxConnIface.TypeMap. Rows built outside a
 // query, e.g. through Rows.Kind(), fall back to a shared default map.
 func (rs *rowSets) TypeMap() *pgtype.Map {
 	return rs.getTypeMap().m
@@ -83,6 +90,9 @@ func (rs *rowSets) Conn() *pgx.Conn {
 }
 
 func (rs *rowSets) Err() error {
+	if rs.queryErr != nil {
+		return rs.queryErr
+	}
 	r := rs.sets[rs.RowSetNo]
 	return r.nextErr[r.recNo-1]
 }
@@ -106,17 +116,27 @@ func (rs *rowSets) Close() {
 	rs.close()
 }
 
-// close marks the current rows closed, jumps to the last row, and sets the
-// close error.
+// close jumps to the last row and keeps the first error, as pgx does
 func (rs *rowSets) close() {
 	r := rs.sets[rs.RowSetNo]
+	if r.closed {
+		return
+	}
+	err := r.nextErr[r.recNo-1]
+	if err == nil {
+		err = r.closeErr
+	}
 	r.recNo = len(r.rows)
-	r.nextErr[r.recNo-1] = r.closeErr
+	r.nextErr[r.recNo-1] = err
 	r.closed = true
 }
 
 // advances to next row
 func (rs *rowSets) Next() bool {
+	if rs.queryErr != nil {
+		rs.close()
+		return false
+	}
 	r := rs.sets[rs.RowSetNo]
 	if r.recNo == len(r.rows) && r.nextErr[r.recNo] == nil {
 		rs.close()
@@ -131,15 +151,28 @@ func (rs *rowSets) Next() bool {
 // true.
 func (rs *rowSets) Values() ([]any, error) {
 	r := rs.sets[rs.RowSetNo]
-	return r.rows[r.recNo-1], r.nextErr[r.recNo-1]
+	if err := r.nextErr[r.recNo-1]; err != nil {
+		return nil, err
+	}
+	return r.currentRow()
+}
+
+// currentRow returns the row the cursor is on, or an error when Next has not
+// been called yet or has already run past the last row.
+func (r *Rows) currentRow() ([]any, error) {
+	if r.recNo < 1 || r.recNo > len(r.rows) {
+		return nil, errors.New("no current row, Next must be called and return true first")
+	}
+	return r.rows[r.recNo-1], nil
 }
 
 func (rs *rowSets) Scan(dest ...any) error {
 	r := rs.sets[rs.RowSetNo]
 	if r.closed {
-		// If there is no error, we should return one anyway. Weirdly, pgx returns
-		// `number of field descriptions must equal number of values, got %d and %d`.
-		return r.nextErr[r.recNo-1]
+		if err := r.nextErr[r.recNo-1]; err != nil {
+			return err
+		}
+		return errors.New("rows are closed")
 	}
 	if len(dest) == 1 {
 		if rc, ok := dest[0].(pgx.RowScanner); ok {
@@ -152,7 +185,11 @@ func (rs *rowSets) Scan(dest ...any) error {
 	if len(r.rows) == 0 {
 		return pgx.ErrNoRows
 	}
-	for i, col := range r.rows[r.recNo-1] {
+	row, err := r.currentRow()
+	if err != nil {
+		return err
+	}
+	for i, col := range row {
 		if dest[i] == nil {
 			//behave compatible with pgx
 			continue
@@ -161,40 +198,124 @@ func (rs *rowSets) Scan(dest ...any) error {
 		if destVal.Kind() != reflect.Pointer {
 			return fmt.Errorf("destination argument must be a pointer for column %s", r.defs[i].Name)
 		}
+		if destVal.IsNil() {
+			return fmt.Errorf("destination argument must be a non-nil pointer for column %s", r.defs[i].Name)
+		}
 		if col == nil {
 			if err := scanNull(destVal, string(r.defs[i].Name)); err != nil {
 				return err
 			}
 			continue
 		}
-		val := reflect.ValueOf(col)
-		if _, ok := dest[i].(*any); ok || val.Type().AssignableTo(destVal.Elem().Type()) {
-			if destElem := destVal.Elem(); destElem.CanSet() {
-				destElem.Set(val)
-			} else {
-				return fmt.Errorf("cannot set destination value for column %s", r.defs[i].Name)
-			}
-		} else if scanner, ok := destVal.Interface().(interface{ Scan(any) error }); ok {
-			// Try to use Scanner interface
-			if err := scanner.Scan(val.Interface()); err != nil {
-				return fmt.Errorf("scanning value error for column '%s': %w", string(r.defs[i].Name), err)
-			}
-		} else if val.CanConvert(destVal.Elem().Type()) {
-			if destElem := destVal.Elem(); destElem.CanSet() {
-				destElem.Set(val.Convert(destElem.Type()))
-			} else {
-				return fmt.Errorf("cannot set destination value for column %s", r.defs[i].Name)
-			}
-		} else if err := rs.scanViaTypeMap(r.defs[i], col, dest[i]); err != nil {
-			// a pgtype codec registered for the column's OID gets the last word
-			if errors.Is(err, errNoTypeMapping) {
-				return fmt.Errorf("destination kind '%v' not supported for value kind '%v' of column '%s'",
-					destVal.Elem().Kind(), val.Kind(), string(r.defs[i].Name))
-			}
-			return fmt.Errorf("scanning value error for column '%s': %w", string(r.defs[i].Name), err)
+		if err := rs.scanValue(r.defs[i], col, destVal); err != nil {
+			return err
 		}
 	}
 	return r.nextErr[r.recNo-1]
+}
+
+// scanValue stores the non-NULL col into destVal: assign, then Scanner or
+// conversion, then the column's pgtype codec as the last resort.
+func (rs *rowSets) scanValue(fd pgconn.FieldDescription, col any, destVal reflect.Value) error {
+	val := reflect.ValueOf(col)
+	destVal = allocPointerChain(destVal, val)
+	if _, ok := destVal.Interface().(*any); ok || val.Type().AssignableTo(destVal.Elem().Type()) {
+		if destElem := destVal.Elem(); destElem.CanSet() {
+			destElem.Set(val)
+		} else {
+			return fmt.Errorf("cannot set destination value for column %s", fd.Name)
+		}
+	} else if scanner, ok := destVal.Interface().(interface{ Scan(any) error }); ok {
+		// a Scanner rejecting the value, e.g. an int32 into a pgtype.Int4, falls
+		// back to the codec registered for the column's OID
+		if err := scanner.Scan(val.Interface()); err != nil && rs.scanViaTypeMap(fd, col, destVal.Interface()) != nil {
+			return fmt.Errorf("scanning value error for column '%s': %w", string(fd.Name), err)
+		}
+	} else if convertible(val, destVal.Elem().Type()) {
+		if destElem := destVal.Elem(); destElem.CanSet() {
+			destElem.Set(val.Convert(destElem.Type()))
+		} else {
+			return fmt.Errorf("cannot set destination value for column %s", fd.Name)
+		}
+	} else if err := rs.scanViaTypeMap(fd, col, destVal.Interface()); err != nil {
+		// a pgtype codec registered for the column's OID gets the last word
+		if errors.Is(err, errNoTypeMapping) {
+			return fmt.Errorf("destination kind '%v' not supported for value kind '%v' of column '%s'",
+				destVal.Elem().Kind(), val.Kind(), string(fd.Name))
+		}
+		return fmt.Errorf("scanning value error for column '%s': %w", string(fd.Name), err)
+	}
+	return nil
+}
+
+// convertible is reflect's CanConvert minus the lossy cases pgx rejects:
+// int to string (a rune) and numbers that truncate or overflow.
+func convertible(val reflect.Value, to reflect.Type) bool {
+	if !val.CanConvert(to) {
+		return false
+	}
+	from := val.Kind()
+	target := reflect.Zero(to)
+	switch {
+	case to.Kind() == reflect.String:
+		return !isSignedKind(from) && !isUnsignedKind(from)
+	case isSignedKind(to.Kind()):
+		switch {
+		case isSignedKind(from):
+			return !target.OverflowInt(val.Int())
+		case isUnsignedKind(from):
+			u := val.Uint()
+			return u <= math.MaxInt64 && !target.OverflowInt(int64(u))
+		case isFloatKind(from):
+			f := val.Float()
+			return f == math.Trunc(f) && f >= math.MinInt64 && f < math.MaxInt64 && !target.OverflowInt(int64(f))
+		}
+	case isUnsignedKind(to.Kind()):
+		switch {
+		case isSignedKind(from):
+			i := val.Int()
+			return i >= 0 && !target.OverflowUint(uint64(i))
+		case isUnsignedKind(from):
+			return !target.OverflowUint(val.Uint())
+		case isFloatKind(from):
+			f := val.Float()
+			return f == math.Trunc(f) && f >= 0 && f < math.MaxUint64 && !target.OverflowUint(uint64(f))
+		}
+	}
+	return true
+}
+
+func isSignedKind(k reflect.Kind) bool {
+	return k >= reflect.Int && k <= reflect.Int64
+}
+
+func isUnsignedKind(k reflect.Kind) bool {
+	return k >= reflect.Uint && k <= reflect.Uintptr
+}
+
+func isFloatKind(k reflect.Kind) bool {
+	return k == reflect.Float32 || k == reflect.Float64
+}
+
+// allocPointerChain walks down a destination that sits behind more than one
+// pointer, such as the **string a pgx.RowToStructByName field may be, and
+// allocates the intermediate pointers on the way. It returns the innermost
+// pointer the value should be scanned into, which is destVal itself for the
+// ordinary single pointer destination.
+//
+// pgtype does the same through its pointer-to-pointer scan plan, so a column
+// that declares an OID already worked; this keeps the plain reflection path,
+// the one a column without an OID takes, in step with it.
+func allocPointerChain(destVal, val reflect.Value) reflect.Value {
+	for destVal.Elem().Kind() == reflect.Pointer &&
+		!val.Type().AssignableTo(destVal.Elem().Type()) &&
+		destVal.Elem().CanSet() {
+		if destVal.Elem().IsNil() {
+			destVal.Elem().Set(reflect.New(destVal.Elem().Type().Elem()))
+		}
+		destVal = destVal.Elem()
+	}
+	return destVal
 }
 
 // scanNull assigns a SQL NULL to dest, mirroring how pgx treats NULL values:
@@ -330,8 +451,12 @@ func (rs *rowSets) RawValues() [][]byte {
 	dest := make([][]byte, len(r.defs))
 	fd := rs.FieldDescriptions()
 
+	row, err := r.currentRow()
+	if err != nil {
+		return nil
+	}
 	m := rs.getTypeMap()
-	for i, col := range r.rows[r.recNo-1] {
+	for i, col := range row {
 		encoded, err := m.encode(fd[i].DataTypeOID, fd[i].Format, col)
 		if err != nil {
 			// fallback to a %v conversion.
