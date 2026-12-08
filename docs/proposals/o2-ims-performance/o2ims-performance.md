@@ -731,7 +731,12 @@ and each measurement's collection behavior must be validated before publication.
 
 The [generated draft dictionaries](performance-dictionaries/README.md) retain
 unresolved collection methods explicitly; they are not publishable O-RAN
-dictionaries.
+dictionaries. Likewise, per-metric `measurementDimensionLabels` are
+generator-emitted from live series and mostly unpopulated in the draft
+(`liveSeriesIncluded: false`) — empty reflects pending generation, not a decision
+to drop a metric's sub-resource dimensions; entries whose selector statically
+fixes a distinguishing label (e.g. `process_resident_memory_bytes`
+`job=~"apiserver|etcd"`) are populated.
 
 #### 5.8.3 Catalog entry schema
 
@@ -757,6 +762,7 @@ description: CPU utilization from the forwarded instance:node_cpu_utilisation:ra
 promql: '100 * instance:node_cpu_utilisation:rate1m{${scope}}'
 resourceIdentityLabels: [cluster, instance]   # instance = node FQDN = ClusterResource.Name (spike-confirmed)
 sourceMetrics: [instance:node_cpu_utilisation:rate1m]
+measurementDimensionLabels: []                # concrete per-metric keep-list — the field that drives projection and extensions.measurementDimensions; [] here (one series per node), e.g. [job] for process_resident_memory_bytes, [device] for disk, [mountpoint] for filesystem
 # counterWindow applies only to counter-derived recipes (rate(...[${counterWindow}])); omitted here — the source is a recording rule
 alsoAttachesTo:                               # overlap bucket only (1:1 hosting)
   resourceType: PhysicalServer                # via ClusterResource.ResourceID

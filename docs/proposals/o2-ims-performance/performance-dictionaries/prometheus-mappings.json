@@ -1,6 +1,7 @@
 {
   "format": "oran-o2ims-prometheus-mapping-draft/v1",
   "status": "DRAFT_REQUIRES_VALIDATION",
+  "measurementDimensionLabelsNote": "Per-metric measurementDimensionLabels are generator-emitted from live series (/labels, /series); liveSeriesIncluded is false in this draft, so most are empty pending generation. The keep-list rule is defined in the proposal (5.8.5); empty here reflects the draft state, not a decision to drop a metric's sub-resource dimensions. Entries whose selector statically fixes a distinguishing label (e.g. process_resident_memory_bytes with job=~apiserver|etcd) are populated.",
   "source": {
     "file": "allowlists.yaml",
     "files": [
@@ -15650,7 +15651,9 @@
       "resourceIdentityLabels": [
         "cluster"
       ],
-      "measurementDimensionLabels": [],
+      "measurementDimensionLabels": [
+        "job"
+      ],
       "scopeResolution": "Resolve the observed cluster label to NodeCluster.Name. This assigns the origin/owning cluster; retain VM, pod, service, namespace and hosted-control-plane labels as dimensions.",
       "availability": "CONFIGURED_NOT_OBSERVED",
       "semanticsEvidence": "MAPPING_POLICY_NOT_LIVE_METADATA",
@@ -18561,7 +18564,9 @@
       "resourceIdentityLabels": [
         "cluster"
       ],
-      "measurementDimensionLabels": [],
+      "measurementDimensionLabels": [
+        "job"
+      ],
       "scopeResolution": "Resolve the observed cluster label to NodeCluster.Name. This assigns the origin/owning cluster; retain VM, pod, service, namespace and hosted-control-plane labels as dimensions.",
       "availability": "CONFIGURED_NOT_OBSERVED",
       "semanticsEvidence": "MAPPING_POLICY_NOT_LIVE_METADATA",
