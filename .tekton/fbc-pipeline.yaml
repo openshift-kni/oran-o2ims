@@ -405,7 +405,7 @@ spec:
       - name: name
         value: fbc-fips-check-oci-ta
       - name: bundle
-        value: quay.io/konflux-ci/tekton-catalog/task-fbc-fips-check-oci-ta:0.1@sha256:7cdd56fdc529f9f551ef0e0e223de9a619d1a55ad113ce767fdb16c351373076
+        value: quay.io/konflux-ci/tekton-catalog/task-fbc-fips-check-oci-ta:0.1@sha256:433939c9b539548267494151b191d64a3f2168635360209dd54f80ce06a55443
       - name: kind
         value: task
       resolver: bundles
