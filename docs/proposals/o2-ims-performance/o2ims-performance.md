@@ -1190,7 +1190,7 @@ allowlist; ⚠️ requires a `observability-metrics-custom-allowlist` entry.
 | fanStatus | SI | status | `baremetal_fan_status` | ⚠️ |
 | powerStatus | SI | status | `baremetal_power_status` | ⚠️ |
 | driveStatus | SI | status | `baremetal_drive_status` | ⚠️ |
-| nvmePowerBudgetWatts | GAUGE | watts | `machine_nvm_avg_power_budget_watts` (cAdvisor; joins `instance`→`ClusterResource`→`Resource`, not `node_name`→BMH) | ⚠️ |
+| nvmPowerBudgetWatts | GAUGE | watts | `machine_nvm_avg_power_budget_watts` (cAdvisor; NVM = non-volatile/persistent memory, not NVMe; joins `instance`→`ClusterResource`→`Resource`, not `node_name`→BMH) | ⚠️ |
 
 The ✅ KubernetesNode + NodeCluster measures ship with no ACM change
 (`diskIoUtilization` included — the default allowlist forwards the
