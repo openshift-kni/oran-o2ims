@@ -24,6 +24,8 @@ import (
 	unsafe "unsafe"
 
 	v1beta1 "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1beta1"
+	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	conversion "k8s.io/apimachinery/pkg/conversion"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 )
@@ -95,43 +97,8 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
-	if err := s.AddGeneratedConversionFunc((*BareMetalHostSpec)(nil), (*v1beta1.BareMetalHostSpec)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_BareMetalHostSpec_To_v1beta1_BareMetalHostSpec(a.(*BareMetalHostSpec), b.(*v1beta1.BareMetalHostSpec), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.BareMetalHostSpec)(nil), (*BareMetalHostSpec)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_BareMetalHostSpec_To_v1alpha1_BareMetalHostSpec(a.(*v1beta1.BareMetalHostSpec), b.(*BareMetalHostSpec), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*BareMetalHostStatus)(nil), (*v1beta1.BareMetalHostStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_BareMetalHostStatus_To_v1beta1_BareMetalHostStatus(a.(*BareMetalHostStatus), b.(*v1beta1.BareMetalHostStatus), scope)
-	}); err != nil {
-		return err
-	}
 	if err := s.AddGeneratedConversionFunc((*v1beta1.BareMetalHostStatus)(nil), (*BareMetalHostStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_BareMetalHostStatus_To_v1alpha1_BareMetalHostStatus(a.(*v1beta1.BareMetalHostStatus), b.(*BareMetalHostStatus), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*CPU)(nil), (*v1beta1.CPU)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_CPU_To_v1beta1_CPU(a.(*CPU), b.(*v1beta1.CPU), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.CPU)(nil), (*CPU)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_CPU_To_v1alpha1_CPU(a.(*v1beta1.CPU), b.(*CPU), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*CredentialsStatus)(nil), (*v1beta1.CredentialsStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(a.(*CredentialsStatus), b.(*v1beta1.CredentialsStatus), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.CredentialsStatus)(nil), (*CredentialsStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(a.(*v1beta1.CredentialsStatus), b.(*CredentialsStatus), scope)
 	}); err != nil {
 		return err
 	}
@@ -162,16 +129,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}
 	if err := s.AddGeneratedConversionFunc((*v1beta1.Firmware)(nil), (*Firmware)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_Firmware_To_v1alpha1_Firmware(a.(*v1beta1.Firmware), b.(*Firmware), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*FirmwareConfig)(nil), (*v1beta1.FirmwareConfig)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_FirmwareConfig_To_v1beta1_FirmwareConfig(a.(*FirmwareConfig), b.(*v1beta1.FirmwareConfig), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.FirmwareConfig)(nil), (*FirmwareConfig)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_FirmwareConfig_To_v1alpha1_FirmwareConfig(a.(*v1beta1.FirmwareConfig), b.(*FirmwareConfig), scope)
 	}); err != nil {
 		return err
 	}
@@ -245,16 +202,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
-	if err := s.AddGeneratedConversionFunc((*Image)(nil), (*v1beta1.Image)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_Image_To_v1beta1_Image(a.(*Image), b.(*v1beta1.Image), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.Image)(nil), (*Image)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_Image_To_v1alpha1_Image(a.(*v1beta1.Image), b.(*Image), scope)
-	}); err != nil {
-		return err
-	}
 	if err := s.AddGeneratedConversionFunc((*LLDP)(nil), (*v1beta1.LLDP)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1alpha1_LLDP_To_v1beta1_LLDP(a.(*LLDP), b.(*v1beta1.LLDP), scope)
 	}); err != nil {
@@ -262,16 +209,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}
 	if err := s.AddGeneratedConversionFunc((*v1beta1.LLDP)(nil), (*LLDP)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_LLDP_To_v1alpha1_LLDP(a.(*v1beta1.LLDP), b.(*LLDP), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*NIC)(nil), (*v1beta1.NIC)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_NIC_To_v1beta1_NIC(a.(*NIC), b.(*v1beta1.NIC), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.NIC)(nil), (*NIC)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_NIC_To_v1alpha1_NIC(a.(*v1beta1.NIC), b.(*NIC), scope)
 	}); err != nil {
 		return err
 	}
@@ -305,11 +242,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
-	if err := s.AddGeneratedConversionFunc((*ProvisionStatus)(nil), (*v1beta1.ProvisionStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus(a.(*ProvisionStatus), b.(*v1beta1.ProvisionStatus), scope)
-	}); err != nil {
-		return err
-	}
 	if err := s.AddGeneratedConversionFunc((*v1beta1.ProvisionStatus)(nil), (*ProvisionStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_ProvisionStatus_To_v1alpha1_ProvisionStatus(a.(*v1beta1.ProvisionStatus), b.(*ProvisionStatus), scope)
 	}); err != nil {
@@ -332,16 +264,6 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}
 	if err := s.AddGeneratedConversionFunc((*v1beta1.RebootAnnotationArguments)(nil), (*RebootAnnotationArguments)(nil), func(a, b interface{}, scope conversion.Scope) error {
 		return Convert_v1beta1_RebootAnnotationArguments_To_v1alpha1_RebootAnnotationArguments(a.(*v1beta1.RebootAnnotationArguments), b.(*RebootAnnotationArguments), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*RootDeviceHints)(nil), (*v1beta1.RootDeviceHints)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(a.(*RootDeviceHints), b.(*v1beta1.RootDeviceHints), scope)
-	}); err != nil {
-		return err
-	}
-	if err := s.AddGeneratedConversionFunc((*v1beta1.RootDeviceHints)(nil), (*RootDeviceHints)(nil), func(a, b interface{}, scope conversion.Scope) error {
-		return Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(a.(*v1beta1.RootDeviceHints), b.(*RootDeviceHints), scope)
 	}); err != nil {
 		return err
 	}
@@ -395,6 +317,86 @@ func RegisterConversions(s *runtime.Scheme) error {
 	}); err != nil {
 		return err
 	}
+	if err := s.AddConversionFunc((*v1.ObjectReference)(nil), (*v1beta1.ConsumerReference)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1_ObjectReference_To_v1beta1_ConsumerReference(a.(*v1.ObjectReference), b.(*v1beta1.ConsumerReference), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*BareMetalHostSpec)(nil), (*v1beta1.BareMetalHostSpec)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_BareMetalHostSpec_To_v1beta1_BareMetalHostSpec(a.(*BareMetalHostSpec), b.(*v1beta1.BareMetalHostSpec), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*BareMetalHostStatus)(nil), (*v1beta1.BareMetalHostStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_BareMetalHostStatus_To_v1beta1_BareMetalHostStatus(a.(*BareMetalHostStatus), b.(*v1beta1.BareMetalHostStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*CPU)(nil), (*v1beta1.CPU)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_CPU_To_v1beta1_CPU(a.(*CPU), b.(*v1beta1.CPU), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*CredentialsStatus)(nil), (*v1beta1.CredentialsStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(a.(*CredentialsStatus), b.(*v1beta1.CredentialsStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*Image)(nil), (*v1beta1.Image)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_Image_To_v1beta1_Image(a.(*Image), b.(*v1beta1.Image), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*NIC)(nil), (*v1beta1.NIC)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_NIC_To_v1beta1_NIC(a.(*NIC), b.(*v1beta1.NIC), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*ProvisionStatus)(nil), (*v1beta1.ProvisionStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus(a.(*ProvisionStatus), b.(*v1beta1.ProvisionStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*RootDeviceHints)(nil), (*v1beta1.RootDeviceHints)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(a.(*RootDeviceHints), b.(*v1beta1.RootDeviceHints), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.BareMetalHostSpec)(nil), (*BareMetalHostSpec)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_BareMetalHostSpec_To_v1alpha1_BareMetalHostSpec(a.(*v1beta1.BareMetalHostSpec), b.(*BareMetalHostSpec), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.CPU)(nil), (*CPU)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_CPU_To_v1alpha1_CPU(a.(*v1beta1.CPU), b.(*CPU), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.ConsumerReference)(nil), (*v1.ObjectReference)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_ConsumerReference_To_v1_ObjectReference(a.(*v1beta1.ConsumerReference), b.(*v1.ObjectReference), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.CredentialsStatus)(nil), (*CredentialsStatus)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(a.(*v1beta1.CredentialsStatus), b.(*CredentialsStatus), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.Image)(nil), (*Image)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_Image_To_v1alpha1_Image(a.(*v1beta1.Image), b.(*Image), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.NIC)(nil), (*NIC)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_NIC_To_v1alpha1_NIC(a.(*v1beta1.NIC), b.(*NIC), scope)
+	}); err != nil {
+		return err
+	}
+	if err := s.AddConversionFunc((*v1beta1.RootDeviceHints)(nil), (*RootDeviceHints)(nil), func(a, b interface{}, scope conversion.Scope) error {
+		return Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(a.(*v1beta1.RootDeviceHints), b.(*RootDeviceHints), scope)
+	}); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -419,7 +421,12 @@ func Convert_v1beta1_Accelerator_To_v1alpha1_Accelerator(in *v1beta1.Accelerator
 }
 
 func autoConvert_v1alpha1_AppliedNetworkAttachmentConfig_To_v1beta1_AppliedNetworkAttachmentConfig(in *AppliedNetworkAttachmentConfig, out *v1beta1.AppliedNetworkAttachmentConfig, s conversion.Scope) error {
-	*out = *(*v1beta1.AppliedNetworkAttachmentConfig)(unsafe.Pointer(in))
+	out.Name = in.Name
+	out.MACAddress = in.MACAddress
+	if err := Convert_v1alpha1_SwitchPortConfig_To_v1beta1_SwitchPortConfig(&in.SwitchPortConfig, &out.SwitchPortConfig, s); err != nil {
+		return err
+	}
+	out.SwitchPort = (*v1beta1.SwitchPortIdentifier)(unsafe.Pointer(in.SwitchPort))
 	return nil
 }
 
@@ -429,7 +436,12 @@ func Convert_v1alpha1_AppliedNetworkAttachmentConfig_To_v1beta1_AppliedNetworkAt
 }
 
 func autoConvert_v1beta1_AppliedNetworkAttachmentConfig_To_v1alpha1_AppliedNetworkAttachmentConfig(in *v1beta1.AppliedNetworkAttachmentConfig, out *AppliedNetworkAttachmentConfig, s conversion.Scope) error {
-	*out = *(*AppliedNetworkAttachmentConfig)(unsafe.Pointer(in))
+	out.Name = in.Name
+	out.MACAddress = in.MACAddress
+	if err := Convert_v1beta1_SwitchPortConfig_To_v1alpha1_SwitchPortConfig(&in.SwitchPortConfig, &out.SwitchPortConfig, s); err != nil {
+		return err
+	}
+	out.SwitchPort = (*SwitchPortIdentifier)(unsafe.Pointer(in.SwitchPort))
 	return nil
 }
 
@@ -512,7 +524,17 @@ func Convert_v1beta1_BareMetalHost_To_v1alpha1_BareMetalHost(in *v1beta1.BareMet
 
 func autoConvert_v1alpha1_BareMetalHostList_To_v1beta1_BareMetalHostList(in *BareMetalHostList, out *v1beta1.BareMetalHostList, s conversion.Scope) error {
 	out.ListMeta = in.ListMeta
-	out.Items = *(*[]v1beta1.BareMetalHost)(unsafe.Pointer(&in.Items))
+	if in.Items != nil {
+		in, out := &in.Items, &out.Items
+		*out = make([]v1beta1.BareMetalHost, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_BareMetalHost_To_v1beta1_BareMetalHost(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.Items = nil
+	}
 	return nil
 }
 
@@ -523,7 +545,17 @@ func Convert_v1alpha1_BareMetalHostList_To_v1beta1_BareMetalHostList(in *BareMet
 
 func autoConvert_v1beta1_BareMetalHostList_To_v1alpha1_BareMetalHostList(in *v1beta1.BareMetalHostList, out *BareMetalHostList, s conversion.Scope) error {
 	out.ListMeta = in.ListMeta
-	out.Items = *(*[]BareMetalHost)(unsafe.Pointer(&in.Items))
+	if in.Items != nil {
+		in, out := &in.Items, &out.Items
+		*out = make([]BareMetalHost, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_BareMetalHost_To_v1alpha1_BareMetalHost(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.Items = nil
+	}
 	return nil
 }
 
@@ -533,37 +565,212 @@ func Convert_v1beta1_BareMetalHostList_To_v1alpha1_BareMetalHostList(in *v1beta1
 }
 
 func autoConvert_v1alpha1_BareMetalHostSpec_To_v1beta1_BareMetalHostSpec(in *BareMetalHostSpec, out *v1beta1.BareMetalHostSpec, s conversion.Scope) error {
-	*out = *(*v1beta1.BareMetalHostSpec)(unsafe.Pointer(in))
+	out.Taints = *(*[]v1.Taint)(unsafe.Pointer(&in.Taints))
+	if err := Convert_v1alpha1_BMCDetails_To_v1beta1_BMCDetails(&in.BMC, &out.BMC, s); err != nil {
+		return err
+	}
+	if in.RAID != nil {
+		in, out := &in.RAID, &out.RAID
+		*out = new(v1beta1.RAIDConfig)
+		if err := Convert_v1alpha1_RAIDConfig_To_v1beta1_RAIDConfig(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RAID = nil
+	}
+	// WARNING: in.Firmware requires manual conversion: does not exist in peer-type
+	// WARNING: in.HardwareProfile requires manual conversion: does not exist in peer-type
+	if in.RootDeviceHints != nil {
+		in, out := &in.RootDeviceHints, &out.RootDeviceHints
+		*out = new(v1beta1.RootDeviceHints)
+		if err := Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RootDeviceHints = nil
+	}
+	out.BootMode = v1beta1.BootMode(in.BootMode)
+	out.BootMACAddress = in.BootMACAddress
+	// WARNING: in.Online requires manual conversion: does not exist in peer-type
+	if in.ConsumerRef != nil {
+		in, out := &in.ConsumerRef, &out.ConsumerRef
+		*out = new(v1beta1.ConsumerReference)
+		if err := Convert_v1_ObjectReference_To_v1beta1_ConsumerReference(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.ConsumerRef = nil
+	}
+	if in.Image != nil {
+		in, out := &in.Image, &out.Image
+		*out = new(v1beta1.Image)
+		if err := Convert_v1alpha1_Image_To_v1beta1_Image(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.Image = nil
+	}
+	// WARNING: in.UserData requires manual conversion: does not exist in peer-type
+	out.PreprovisioningNetworkDataName = in.PreprovisioningNetworkDataName
+	// WARNING: in.NetworkData requires manual conversion: does not exist in peer-type
+	// WARNING: in.MetaData requires manual conversion: does not exist in peer-type
+	out.Description = in.Description
+	out.ExternallyProvisioned = in.ExternallyProvisioned
+	out.AutomatedCleaningMode = v1beta1.AutomatedCleaningMode(in.AutomatedCleaningMode)
+	out.CustomDeploy = (*v1beta1.CustomDeploy)(unsafe.Pointer(in.CustomDeploy))
+	out.Architecture = in.Architecture
+	out.DisablePowerOff = in.DisablePowerOff
+	out.InspectionMode = v1beta1.InspectionMode(in.InspectionMode)
+	out.NetworkInterfaces = *(*[]v1beta1.NetworkInterface)(unsafe.Pointer(&in.NetworkInterfaces))
 	return nil
-}
-
-// Convert_v1alpha1_BareMetalHostSpec_To_v1beta1_BareMetalHostSpec is an autogenerated conversion function.
-func Convert_v1alpha1_BareMetalHostSpec_To_v1beta1_BareMetalHostSpec(in *BareMetalHostSpec, out *v1beta1.BareMetalHostSpec, s conversion.Scope) error {
-	return autoConvert_v1alpha1_BareMetalHostSpec_To_v1beta1_BareMetalHostSpec(in, out, s)
 }
 
 func autoConvert_v1beta1_BareMetalHostSpec_To_v1alpha1_BareMetalHostSpec(in *v1beta1.BareMetalHostSpec, out *BareMetalHostSpec, s conversion.Scope) error {
-	*out = *(*BareMetalHostSpec)(unsafe.Pointer(in))
+	out.Taints = *(*[]v1.Taint)(unsafe.Pointer(&in.Taints))
+	if err := Convert_v1beta1_BMCDetails_To_v1alpha1_BMCDetails(&in.BMC, &out.BMC, s); err != nil {
+		return err
+	}
+	if in.RAID != nil {
+		in, out := &in.RAID, &out.RAID
+		*out = new(RAIDConfig)
+		if err := Convert_v1beta1_RAIDConfig_To_v1alpha1_RAIDConfig(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RAID = nil
+	}
+	if in.RootDeviceHints != nil {
+		in, out := &in.RootDeviceHints, &out.RootDeviceHints
+		*out = new(RootDeviceHints)
+		if err := Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RootDeviceHints = nil
+	}
+	out.BootMode = BootMode(in.BootMode)
+	out.BootMACAddress = in.BootMACAddress
+	// WARNING: in.PoweredOn requires manual conversion: does not exist in peer-type
+	if in.ConsumerRef != nil {
+		in, out := &in.ConsumerRef, &out.ConsumerRef
+		*out = new(v1.ObjectReference)
+		if err := Convert_v1beta1_ConsumerReference_To_v1_ObjectReference(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.ConsumerRef = nil
+	}
+	if in.Image != nil {
+		in, out := &in.Image, &out.Image
+		*out = new(Image)
+		if err := Convert_v1beta1_Image_To_v1alpha1_Image(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.Image = nil
+	}
+	// WARNING: in.UserDataName requires manual conversion: does not exist in peer-type
+	out.PreprovisioningNetworkDataName = in.PreprovisioningNetworkDataName
+	// WARNING: in.NetworkDataName requires manual conversion: does not exist in peer-type
+	// WARNING: in.MetaDataName requires manual conversion: does not exist in peer-type
+	out.Description = in.Description
+	out.ExternallyProvisioned = in.ExternallyProvisioned
+	out.AutomatedCleaningMode = AutomatedCleaningMode(in.AutomatedCleaningMode)
+	out.CustomDeploy = (*CustomDeploy)(unsafe.Pointer(in.CustomDeploy))
+	out.Architecture = in.Architecture
+	out.DisablePowerOff = in.DisablePowerOff
+	out.InspectionMode = InspectionMode(in.InspectionMode)
+	out.NetworkInterfaces = *(*[]NetworkInterface)(unsafe.Pointer(&in.NetworkInterfaces))
 	return nil
-}
-
-// Convert_v1beta1_BareMetalHostSpec_To_v1alpha1_BareMetalHostSpec is an autogenerated conversion function.
-func Convert_v1beta1_BareMetalHostSpec_To_v1alpha1_BareMetalHostSpec(in *v1beta1.BareMetalHostSpec, out *BareMetalHostSpec, s conversion.Scope) error {
-	return autoConvert_v1beta1_BareMetalHostSpec_To_v1alpha1_BareMetalHostSpec(in, out, s)
 }
 
 func autoConvert_v1alpha1_BareMetalHostStatus_To_v1beta1_BareMetalHostStatus(in *BareMetalHostStatus, out *v1beta1.BareMetalHostStatus, s conversion.Scope) error {
-	*out = *(*v1beta1.BareMetalHostStatus)(unsafe.Pointer(in))
+	out.OperationalStatus = v1beta1.OperationalStatus(in.OperationalStatus)
+	out.ErrorType = v1beta1.ErrorType(in.ErrorType)
+	out.LastUpdated = (*metav1.Time)(unsafe.Pointer(in.LastUpdated))
+	// WARNING: in.HardwareProfile requires manual conversion: does not exist in peer-type
+	// WARNING: in.HardwareDetails requires manual conversion: does not exist in peer-type
+	if err := Convert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus(&in.Provisioning, &out.Provisioning, s); err != nil {
+		return err
+	}
+	if err := Convert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(&in.GoodCredentials, &out.GoodCredentials, s); err != nil {
+		return err
+	}
+	if err := Convert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(&in.TriedCredentials, &out.TriedCredentials, s); err != nil {
+		return err
+	}
+	out.ErrorMessage = in.ErrorMessage
+	out.PoweredOn = in.PoweredOn
+	if err := Convert_v1alpha1_OperationHistory_To_v1beta1_OperationHistory(&in.OperationHistory, &out.OperationHistory, s); err != nil {
+		return err
+	}
+	out.ErrorCount = int32(in.ErrorCount)
+	out.ProvisioningFailCount = int32(in.ProvisioningFailCount)
+	if in.LastAttemptedImage != nil {
+		in, out := &in.LastAttemptedImage, &out.LastAttemptedImage
+		*out = new(v1beta1.Image)
+		if err := Convert_v1alpha1_Image_To_v1beta1_Image(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.LastAttemptedImage = nil
+	}
+	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
+	if in.AppliedNetworkAttachmentConfigs != nil {
+		in, out := &in.AppliedNetworkAttachmentConfigs, &out.AppliedNetworkAttachmentConfigs
+		*out = make([]v1beta1.AppliedNetworkAttachmentConfig, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_AppliedNetworkAttachmentConfig_To_v1beta1_AppliedNetworkAttachmentConfig(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.AppliedNetworkAttachmentConfigs = nil
+	}
 	return nil
 }
 
-// Convert_v1alpha1_BareMetalHostStatus_To_v1beta1_BareMetalHostStatus is an autogenerated conversion function.
-func Convert_v1alpha1_BareMetalHostStatus_To_v1beta1_BareMetalHostStatus(in *BareMetalHostStatus, out *v1beta1.BareMetalHostStatus, s conversion.Scope) error {
-	return autoConvert_v1alpha1_BareMetalHostStatus_To_v1beta1_BareMetalHostStatus(in, out, s)
-}
-
 func autoConvert_v1beta1_BareMetalHostStatus_To_v1alpha1_BareMetalHostStatus(in *v1beta1.BareMetalHostStatus, out *BareMetalHostStatus, s conversion.Scope) error {
-	*out = *(*BareMetalHostStatus)(unsafe.Pointer(in))
+	out.Conditions = *(*[]metav1.Condition)(unsafe.Pointer(&in.Conditions))
+	out.OperationalStatus = OperationalStatus(in.OperationalStatus)
+	out.ErrorType = ErrorType(in.ErrorType)
+	out.LastUpdated = (*metav1.Time)(unsafe.Pointer(in.LastUpdated))
+	if err := Convert_v1beta1_ProvisionStatus_To_v1alpha1_ProvisionStatus(&in.Provisioning, &out.Provisioning, s); err != nil {
+		return err
+	}
+	if err := Convert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(&in.GoodCredentials, &out.GoodCredentials, s); err != nil {
+		return err
+	}
+	if err := Convert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(&in.TriedCredentials, &out.TriedCredentials, s); err != nil {
+		return err
+	}
+	out.ErrorMessage = in.ErrorMessage
+	out.PoweredOn = in.PoweredOn
+	if err := Convert_v1beta1_OperationHistory_To_v1alpha1_OperationHistory(&in.OperationHistory, &out.OperationHistory, s); err != nil {
+		return err
+	}
+	out.ErrorCount = int(in.ErrorCount)
+	out.ProvisioningFailCount = int(in.ProvisioningFailCount)
+	if in.LastAttemptedImage != nil {
+		in, out := &in.LastAttemptedImage, &out.LastAttemptedImage
+		*out = new(Image)
+		if err := Convert_v1beta1_Image_To_v1alpha1_Image(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.LastAttemptedImage = nil
+	}
+	if in.AppliedNetworkAttachmentConfigs != nil {
+		in, out := &in.AppliedNetworkAttachmentConfigs, &out.AppliedNetworkAttachmentConfigs
+		*out = make([]AppliedNetworkAttachmentConfig, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_AppliedNetworkAttachmentConfig_To_v1alpha1_AppliedNetworkAttachmentConfig(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.AppliedNetworkAttachmentConfigs = nil
+	}
 	return nil
 }
 
@@ -573,43 +780,33 @@ func Convert_v1beta1_BareMetalHostStatus_To_v1alpha1_BareMetalHostStatus(in *v1b
 }
 
 func autoConvert_v1alpha1_CPU_To_v1beta1_CPU(in *CPU, out *v1beta1.CPU, s conversion.Scope) error {
-	*out = *(*v1beta1.CPU)(unsafe.Pointer(in))
+	out.Arch = in.Arch
+	out.Model = in.Model
+	out.ClockMegahertz = v1beta1.ClockSpeed(in.ClockMegahertz)
+	out.Flags = *(*[]string)(unsafe.Pointer(&in.Flags))
+	// WARNING: in.Count requires manual conversion: does not exist in peer-type
 	return nil
-}
-
-// Convert_v1alpha1_CPU_To_v1beta1_CPU is an autogenerated conversion function.
-func Convert_v1alpha1_CPU_To_v1beta1_CPU(in *CPU, out *v1beta1.CPU, s conversion.Scope) error {
-	return autoConvert_v1alpha1_CPU_To_v1beta1_CPU(in, out, s)
 }
 
 func autoConvert_v1beta1_CPU_To_v1alpha1_CPU(in *v1beta1.CPU, out *CPU, s conversion.Scope) error {
-	*out = *(*CPU)(unsafe.Pointer(in))
+	out.Arch = in.Arch
+	out.Model = in.Model
+	out.ClockMegahertz = ClockSpeed(in.ClockMegahertz)
+	out.Flags = *(*[]string)(unsafe.Pointer(&in.Flags))
+	// WARNING: in.ThreadCount requires manual conversion: does not exist in peer-type
 	return nil
-}
-
-// Convert_v1beta1_CPU_To_v1alpha1_CPU is an autogenerated conversion function.
-func Convert_v1beta1_CPU_To_v1alpha1_CPU(in *v1beta1.CPU, out *CPU, s conversion.Scope) error {
-	return autoConvert_v1beta1_CPU_To_v1alpha1_CPU(in, out, s)
 }
 
 func autoConvert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(in *CredentialsStatus, out *v1beta1.CredentialsStatus, s conversion.Scope) error {
-	*out = *(*v1beta1.CredentialsStatus)(unsafe.Pointer(in))
+	// WARNING: in.Reference requires manual conversion: does not exist in peer-type
+	out.Version = in.Version
 	return nil
-}
-
-// Convert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus is an autogenerated conversion function.
-func Convert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(in *CredentialsStatus, out *v1beta1.CredentialsStatus, s conversion.Scope) error {
-	return autoConvert_v1alpha1_CredentialsStatus_To_v1beta1_CredentialsStatus(in, out, s)
 }
 
 func autoConvert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(in *v1beta1.CredentialsStatus, out *CredentialsStatus, s conversion.Scope) error {
-	*out = *(*CredentialsStatus)(unsafe.Pointer(in))
+	// WARNING: in.Ref requires manual conversion: does not exist in peer-type
+	out.Version = in.Version
 	return nil
-}
-
-// Convert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus is an autogenerated conversion function.
-func Convert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(in *v1beta1.CredentialsStatus, out *CredentialsStatus, s conversion.Scope) error {
-	return autoConvert_v1beta1_CredentialsStatus_To_v1alpha1_CredentialsStatus(in, out, s)
 }
 
 func autoConvert_v1alpha1_CustomDeploy_To_v1beta1_CustomDeploy(in *CustomDeploy, out *v1beta1.CustomDeploy, s conversion.Scope) error {
@@ -672,26 +869,6 @@ func Convert_v1beta1_Firmware_To_v1alpha1_Firmware(in *v1beta1.Firmware, out *Fi
 	return autoConvert_v1beta1_Firmware_To_v1alpha1_Firmware(in, out, s)
 }
 
-func autoConvert_v1alpha1_FirmwareConfig_To_v1beta1_FirmwareConfig(in *FirmwareConfig, out *v1beta1.FirmwareConfig, s conversion.Scope) error {
-	*out = *(*v1beta1.FirmwareConfig)(unsafe.Pointer(in))
-	return nil
-}
-
-// Convert_v1alpha1_FirmwareConfig_To_v1beta1_FirmwareConfig is an autogenerated conversion function.
-func Convert_v1alpha1_FirmwareConfig_To_v1beta1_FirmwareConfig(in *FirmwareConfig, out *v1beta1.FirmwareConfig, s conversion.Scope) error {
-	return autoConvert_v1alpha1_FirmwareConfig_To_v1beta1_FirmwareConfig(in, out, s)
-}
-
-func autoConvert_v1beta1_FirmwareConfig_To_v1alpha1_FirmwareConfig(in *v1beta1.FirmwareConfig, out *FirmwareConfig, s conversion.Scope) error {
-	*out = *(*FirmwareConfig)(unsafe.Pointer(in))
-	return nil
-}
-
-// Convert_v1beta1_FirmwareConfig_To_v1alpha1_FirmwareConfig is an autogenerated conversion function.
-func Convert_v1beta1_FirmwareConfig_To_v1alpha1_FirmwareConfig(in *v1beta1.FirmwareConfig, out *FirmwareConfig, s conversion.Scope) error {
-	return autoConvert_v1beta1_FirmwareConfig_To_v1alpha1_FirmwareConfig(in, out, s)
-}
-
 func autoConvert_v1alpha1_HardwareData_To_v1beta1_HardwareData(in *HardwareData, out *v1beta1.HardwareData, s conversion.Scope) error {
 	out.ObjectMeta = in.ObjectMeta
 	if err := Convert_v1alpha1_HardwareDataSpec_To_v1beta1_HardwareDataSpec(&in.Spec, &out.Spec, s); err != nil {
@@ -720,7 +897,17 @@ func Convert_v1beta1_HardwareData_To_v1alpha1_HardwareData(in *v1beta1.HardwareD
 
 func autoConvert_v1alpha1_HardwareDataList_To_v1beta1_HardwareDataList(in *HardwareDataList, out *v1beta1.HardwareDataList, s conversion.Scope) error {
 	out.ListMeta = in.ListMeta
-	out.Items = *(*[]v1beta1.HardwareData)(unsafe.Pointer(&in.Items))
+	if in.Items != nil {
+		in, out := &in.Items, &out.Items
+		*out = make([]v1beta1.HardwareData, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_HardwareData_To_v1beta1_HardwareData(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.Items = nil
+	}
 	return nil
 }
 
@@ -731,7 +918,17 @@ func Convert_v1alpha1_HardwareDataList_To_v1beta1_HardwareDataList(in *HardwareD
 
 func autoConvert_v1beta1_HardwareDataList_To_v1alpha1_HardwareDataList(in *v1beta1.HardwareDataList, out *HardwareDataList, s conversion.Scope) error {
 	out.ListMeta = in.ListMeta
-	out.Items = *(*[]HardwareData)(unsafe.Pointer(&in.Items))
+	if in.Items != nil {
+		in, out := &in.Items, &out.Items
+		*out = make([]HardwareData, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_HardwareData_To_v1alpha1_HardwareData(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.Items = nil
+	}
 	return nil
 }
 
@@ -741,7 +938,15 @@ func Convert_v1beta1_HardwareDataList_To_v1alpha1_HardwareDataList(in *v1beta1.H
 }
 
 func autoConvert_v1alpha1_HardwareDataSpec_To_v1beta1_HardwareDataSpec(in *HardwareDataSpec, out *v1beta1.HardwareDataSpec, s conversion.Scope) error {
-	*out = *(*v1beta1.HardwareDataSpec)(unsafe.Pointer(in))
+	if in.HardwareDetails != nil {
+		in, out := &in.HardwareDetails, &out.HardwareDetails
+		*out = new(v1beta1.HardwareDetails)
+		if err := Convert_v1alpha1_HardwareDetails_To_v1beta1_HardwareDetails(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.HardwareDetails = nil
+	}
 	return nil
 }
 
@@ -751,7 +956,15 @@ func Convert_v1alpha1_HardwareDataSpec_To_v1beta1_HardwareDataSpec(in *HardwareD
 }
 
 func autoConvert_v1beta1_HardwareDataSpec_To_v1alpha1_HardwareDataSpec(in *v1beta1.HardwareDataSpec, out *HardwareDataSpec, s conversion.Scope) error {
-	*out = *(*HardwareDataSpec)(unsafe.Pointer(in))
+	if in.HardwareDetails != nil {
+		in, out := &in.HardwareDetails, &out.HardwareDetails
+		*out = new(HardwareDetails)
+		if err := Convert_v1beta1_HardwareDetails_To_v1alpha1_HardwareDetails(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.HardwareDetails = nil
+	}
 	return nil
 }
 
@@ -761,7 +974,30 @@ func Convert_v1beta1_HardwareDataSpec_To_v1alpha1_HardwareDataSpec(in *v1beta1.H
 }
 
 func autoConvert_v1alpha1_HardwareDetails_To_v1beta1_HardwareDetails(in *HardwareDetails, out *v1beta1.HardwareDetails, s conversion.Scope) error {
-	*out = *(*v1beta1.HardwareDetails)(unsafe.Pointer(in))
+	out.Accelerators = *(*[]v1beta1.Accelerator)(unsafe.Pointer(&in.Accelerators))
+	if err := Convert_v1alpha1_HardwareSystemVendor_To_v1beta1_HardwareSystemVendor(&in.SystemVendor, &out.SystemVendor, s); err != nil {
+		return err
+	}
+	if err := Convert_v1alpha1_Firmware_To_v1beta1_Firmware(&in.Firmware, &out.Firmware, s); err != nil {
+		return err
+	}
+	out.RAMMebibytes = int32(in.RAMMebibytes)
+	if in.NIC != nil {
+		in, out := &in.NIC, &out.NIC
+		*out = make([]v1beta1.NIC, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_NIC_To_v1beta1_NIC(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.NIC = nil
+	}
+	out.Storage = *(*[]v1beta1.Storage)(unsafe.Pointer(&in.Storage))
+	if err := Convert_v1alpha1_CPU_To_v1beta1_CPU(&in.CPU, &out.CPU, s); err != nil {
+		return err
+	}
+	out.Hostname = in.Hostname
 	return nil
 }
 
@@ -771,7 +1007,30 @@ func Convert_v1alpha1_HardwareDetails_To_v1beta1_HardwareDetails(in *HardwareDet
 }
 
 func autoConvert_v1beta1_HardwareDetails_To_v1alpha1_HardwareDetails(in *v1beta1.HardwareDetails, out *HardwareDetails, s conversion.Scope) error {
-	*out = *(*HardwareDetails)(unsafe.Pointer(in))
+	out.Accelerators = *(*[]Accelerator)(unsafe.Pointer(&in.Accelerators))
+	if err := Convert_v1beta1_HardwareSystemVendor_To_v1alpha1_HardwareSystemVendor(&in.SystemVendor, &out.SystemVendor, s); err != nil {
+		return err
+	}
+	if err := Convert_v1beta1_Firmware_To_v1alpha1_Firmware(&in.Firmware, &out.Firmware, s); err != nil {
+		return err
+	}
+	out.RAMMebibytes = int(in.RAMMebibytes)
+	if in.NIC != nil {
+		in, out := &in.NIC, &out.NIC
+		*out = make([]NIC, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_NIC_To_v1alpha1_NIC(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.NIC = nil
+	}
+	out.Storage = *(*[]Storage)(unsafe.Pointer(&in.Storage))
+	if err := Convert_v1beta1_CPU_To_v1alpha1_CPU(&in.CPU, &out.CPU, s); err != nil {
+		return err
+	}
+	out.Hostname = in.Hostname
 	return nil
 }
 
@@ -781,7 +1040,25 @@ func Convert_v1beta1_HardwareDetails_To_v1alpha1_HardwareDetails(in *v1beta1.Har
 }
 
 func autoConvert_v1alpha1_HardwareRAIDVolume_To_v1beta1_HardwareRAIDVolume(in *HardwareRAIDVolume, out *v1beta1.HardwareRAIDVolume, s conversion.Scope) error {
-	*out = *(*v1beta1.HardwareRAIDVolume)(unsafe.Pointer(in))
+	if in.SizeGibibytes != nil {
+		in, out := &in.SizeGibibytes, &out.SizeGibibytes
+		*out = new(int32)
+		**out = int32(**in)
+	} else {
+		out.SizeGibibytes = nil
+	}
+	out.Level = in.Level
+	out.Name = in.Name
+	out.Rotational = (*bool)(unsafe.Pointer(in.Rotational))
+	if in.NumberOfPhysicalDisks != nil {
+		in, out := &in.NumberOfPhysicalDisks, &out.NumberOfPhysicalDisks
+		*out = new(int32)
+		**out = int32(**in)
+	} else {
+		out.NumberOfPhysicalDisks = nil
+	}
+	out.Controller = in.Controller
+	out.PhysicalDisks = *(*[]string)(unsafe.Pointer(&in.PhysicalDisks))
 	return nil
 }
 
@@ -791,7 +1068,25 @@ func Convert_v1alpha1_HardwareRAIDVolume_To_v1beta1_HardwareRAIDVolume(in *Hardw
 }
 
 func autoConvert_v1beta1_HardwareRAIDVolume_To_v1alpha1_HardwareRAIDVolume(in *v1beta1.HardwareRAIDVolume, out *HardwareRAIDVolume, s conversion.Scope) error {
-	*out = *(*HardwareRAIDVolume)(unsafe.Pointer(in))
+	if in.SizeGibibytes != nil {
+		in, out := &in.SizeGibibytes, &out.SizeGibibytes
+		*out = new(int)
+		**out = int(**in)
+	} else {
+		out.SizeGibibytes = nil
+	}
+	out.Level = in.Level
+	out.Name = in.Name
+	out.Rotational = (*bool)(unsafe.Pointer(in.Rotational))
+	if in.NumberOfPhysicalDisks != nil {
+		in, out := &in.NumberOfPhysicalDisks, &out.NumberOfPhysicalDisks
+		*out = new(int)
+		**out = int(**in)
+	} else {
+		out.NumberOfPhysicalDisks = nil
+	}
+	out.Controller = in.Controller
+	out.PhysicalDisks = *(*[]string)(unsafe.Pointer(&in.PhysicalDisks))
 	return nil
 }
 
@@ -841,23 +1136,21 @@ func Convert_v1beta1_HostNetworkAttachmentRef_To_v1alpha1_HostNetworkAttachmentR
 }
 
 func autoConvert_v1alpha1_Image_To_v1beta1_Image(in *Image, out *v1beta1.Image, s conversion.Scope) error {
-	*out = *(*v1beta1.Image)(unsafe.Pointer(in))
+	out.URL = in.URL
+	out.Checksum = in.Checksum
+	out.ChecksumType = v1beta1.ChecksumType(in.ChecksumType)
+	// WARNING: in.DiskFormat requires manual conversion: does not exist in peer-type
+	out.OCIAuthSecretName = (*string)(unsafe.Pointer(in.OCIAuthSecretName))
 	return nil
-}
-
-// Convert_v1alpha1_Image_To_v1beta1_Image is an autogenerated conversion function.
-func Convert_v1alpha1_Image_To_v1beta1_Image(in *Image, out *v1beta1.Image, s conversion.Scope) error {
-	return autoConvert_v1alpha1_Image_To_v1beta1_Image(in, out, s)
 }
 
 func autoConvert_v1beta1_Image_To_v1alpha1_Image(in *v1beta1.Image, out *Image, s conversion.Scope) error {
-	*out = *(*Image)(unsafe.Pointer(in))
+	out.URL = in.URL
+	out.Checksum = in.Checksum
+	out.ChecksumType = ChecksumType(in.ChecksumType)
+	// WARNING: in.Format requires manual conversion: does not exist in peer-type
+	out.OCIAuthSecretName = (*string)(unsafe.Pointer(in.OCIAuthSecretName))
 	return nil
-}
-
-// Convert_v1beta1_Image_To_v1alpha1_Image is an autogenerated conversion function.
-func Convert_v1beta1_Image_To_v1alpha1_Image(in *v1beta1.Image, out *Image, s conversion.Scope) error {
-	return autoConvert_v1beta1_Image_To_v1alpha1_Image(in, out, s)
 }
 
 func autoConvert_v1alpha1_LLDP_To_v1beta1_LLDP(in *LLDP, out *v1beta1.LLDP, s conversion.Scope) error {
@@ -881,23 +1174,34 @@ func Convert_v1beta1_LLDP_To_v1alpha1_LLDP(in *v1beta1.LLDP, out *LLDP, s conver
 }
 
 func autoConvert_v1alpha1_NIC_To_v1beta1_NIC(in *NIC, out *v1beta1.NIC, s conversion.Scope) error {
-	*out = *(*v1beta1.NIC)(unsafe.Pointer(in))
+	out.Name = in.Name
+	// WARNING: in.Model requires manual conversion: does not exist in peer-type
+	out.MAC = in.MAC
+	out.IP = in.IP
+	out.SpeedGbps = int32(in.SpeedGbps)
+	out.VLANs = *(*[]v1beta1.VLAN)(unsafe.Pointer(&in.VLANs))
+	out.VLANID = v1beta1.VLANID(in.VLANID)
+	out.PXE = in.PXE
+	out.LLDP = (*v1beta1.LLDP)(unsafe.Pointer(in.LLDP))
+	out.PCIAddress = in.PCIAddress
+	out.InfinibandClientID = in.InfinibandClientID
 	return nil
-}
-
-// Convert_v1alpha1_NIC_To_v1beta1_NIC is an autogenerated conversion function.
-func Convert_v1alpha1_NIC_To_v1beta1_NIC(in *NIC, out *v1beta1.NIC, s conversion.Scope) error {
-	return autoConvert_v1alpha1_NIC_To_v1beta1_NIC(in, out, s)
 }
 
 func autoConvert_v1beta1_NIC_To_v1alpha1_NIC(in *v1beta1.NIC, out *NIC, s conversion.Scope) error {
-	*out = *(*NIC)(unsafe.Pointer(in))
+	out.Name = in.Name
+	// WARNING: in.Vendor requires manual conversion: does not exist in peer-type
+	// WARNING: in.DeviceID requires manual conversion: does not exist in peer-type
+	out.MAC = in.MAC
+	out.IP = in.IP
+	out.SpeedGbps = int(in.SpeedGbps)
+	out.VLANs = *(*[]VLAN)(unsafe.Pointer(&in.VLANs))
+	out.VLANID = VLANID(in.VLANID)
+	out.PXE = in.PXE
+	out.LLDP = (*LLDP)(unsafe.Pointer(in.LLDP))
+	out.PCIAddress = in.PCIAddress
+	out.InfinibandClientID = in.InfinibandClientID
 	return nil
-}
-
-// Convert_v1beta1_NIC_To_v1alpha1_NIC is an autogenerated conversion function.
-func Convert_v1beta1_NIC_To_v1alpha1_NIC(in *v1beta1.NIC, out *NIC, s conversion.Scope) error {
-	return autoConvert_v1beta1_NIC_To_v1alpha1_NIC(in, out, s)
 }
 
 func autoConvert_v1alpha1_NetworkInterface_To_v1beta1_NetworkInterface(in *NetworkInterface, out *v1beta1.NetworkInterface, s conversion.Scope) error {
@@ -961,17 +1265,61 @@ func Convert_v1beta1_OperationMetric_To_v1alpha1_OperationMetric(in *v1beta1.Ope
 }
 
 func autoConvert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus(in *ProvisionStatus, out *v1beta1.ProvisionStatus, s conversion.Scope) error {
-	*out = *(*v1beta1.ProvisionStatus)(unsafe.Pointer(in))
+	out.State = v1beta1.ProvisioningState(in.State)
+	out.ID = in.ID
+	if err := Convert_v1alpha1_Image_To_v1beta1_Image(&in.Image, &out.Image, s); err != nil {
+		return err
+	}
+	if in.RootDeviceHints != nil {
+		in, out := &in.RootDeviceHints, &out.RootDeviceHints
+		*out = new(v1beta1.RootDeviceHints)
+		if err := Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RootDeviceHints = nil
+	}
+	out.BootMode = v1beta1.BootMode(in.BootMode)
+	if in.RAID != nil {
+		in, out := &in.RAID, &out.RAID
+		*out = new(v1beta1.RAIDConfig)
+		if err := Convert_v1alpha1_RAIDConfig_To_v1beta1_RAIDConfig(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RAID = nil
+	}
+	// WARNING: in.Firmware requires manual conversion: does not exist in peer-type
+	out.CustomDeploy = (*v1beta1.CustomDeploy)(unsafe.Pointer(in.CustomDeploy))
 	return nil
 }
 
-// Convert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus is an autogenerated conversion function.
-func Convert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus(in *ProvisionStatus, out *v1beta1.ProvisionStatus, s conversion.Scope) error {
-	return autoConvert_v1alpha1_ProvisionStatus_To_v1beta1_ProvisionStatus(in, out, s)
-}
-
 func autoConvert_v1beta1_ProvisionStatus_To_v1alpha1_ProvisionStatus(in *v1beta1.ProvisionStatus, out *ProvisionStatus, s conversion.Scope) error {
-	*out = *(*ProvisionStatus)(unsafe.Pointer(in))
+	out.State = ProvisioningState(in.State)
+	out.ID = in.ID
+	if err := Convert_v1beta1_Image_To_v1alpha1_Image(&in.Image, &out.Image, s); err != nil {
+		return err
+	}
+	if in.RootDeviceHints != nil {
+		in, out := &in.RootDeviceHints, &out.RootDeviceHints
+		*out = new(RootDeviceHints)
+		if err := Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RootDeviceHints = nil
+	}
+	out.BootMode = BootMode(in.BootMode)
+	if in.RAID != nil {
+		in, out := &in.RAID, &out.RAID
+		*out = new(RAIDConfig)
+		if err := Convert_v1beta1_RAIDConfig_To_v1alpha1_RAIDConfig(*in, *out, s); err != nil {
+			return err
+		}
+	} else {
+		out.RAID = nil
+	}
+	out.CustomDeploy = (*CustomDeploy)(unsafe.Pointer(in.CustomDeploy))
 	return nil
 }
 
@@ -981,7 +1329,28 @@ func Convert_v1beta1_ProvisionStatus_To_v1alpha1_ProvisionStatus(in *v1beta1.Pro
 }
 
 func autoConvert_v1alpha1_RAIDConfig_To_v1beta1_RAIDConfig(in *RAIDConfig, out *v1beta1.RAIDConfig, s conversion.Scope) error {
-	*out = *(*v1beta1.RAIDConfig)(unsafe.Pointer(in))
+	if in.HardwareRAIDVolumes != nil {
+		in, out := &in.HardwareRAIDVolumes, &out.HardwareRAIDVolumes
+		*out = make([]v1beta1.HardwareRAIDVolume, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_HardwareRAIDVolume_To_v1beta1_HardwareRAIDVolume(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.HardwareRAIDVolumes = nil
+	}
+	if in.SoftwareRAIDVolumes != nil {
+		in, out := &in.SoftwareRAIDVolumes, &out.SoftwareRAIDVolumes
+		*out = make([]v1beta1.SoftwareRAIDVolume, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_SoftwareRAIDVolume_To_v1beta1_SoftwareRAIDVolume(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.SoftwareRAIDVolumes = nil
+	}
 	return nil
 }
 
@@ -991,7 +1360,28 @@ func Convert_v1alpha1_RAIDConfig_To_v1beta1_RAIDConfig(in *RAIDConfig, out *v1be
 }
 
 func autoConvert_v1beta1_RAIDConfig_To_v1alpha1_RAIDConfig(in *v1beta1.RAIDConfig, out *RAIDConfig, s conversion.Scope) error {
-	*out = *(*RAIDConfig)(unsafe.Pointer(in))
+	if in.HardwareRAIDVolumes != nil {
+		in, out := &in.HardwareRAIDVolumes, &out.HardwareRAIDVolumes
+		*out = make([]HardwareRAIDVolume, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_HardwareRAIDVolume_To_v1alpha1_HardwareRAIDVolume(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.HardwareRAIDVolumes = nil
+	}
+	if in.SoftwareRAIDVolumes != nil {
+		in, out := &in.SoftwareRAIDVolumes, &out.SoftwareRAIDVolumes
+		*out = make([]SoftwareRAIDVolume, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_SoftwareRAIDVolume_To_v1alpha1_SoftwareRAIDVolume(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.SoftwareRAIDVolumes = nil
+	}
 	return nil
 }
 
@@ -1021,27 +1411,54 @@ func Convert_v1beta1_RebootAnnotationArguments_To_v1alpha1_RebootAnnotationArgum
 }
 
 func autoConvert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(in *RootDeviceHints, out *v1beta1.RootDeviceHints, s conversion.Scope) error {
-	*out = *(*v1beta1.RootDeviceHints)(unsafe.Pointer(in))
+	// WARNING: in.DeviceName requires manual conversion: does not exist in peer-type
+	out.HCTL = in.HCTL
+	// WARNING: in.Model requires manual conversion: does not exist in peer-type
+	// WARNING: in.Vendor requires manual conversion: does not exist in peer-type
+	out.SerialNumber = in.SerialNumber
+	out.MinSizeGigabytes = int32(in.MinSizeGigabytes)
+	out.WWN = in.WWN
+	out.WWNWithExtension = in.WWNWithExtension
+	out.WWNVendorExtension = in.WWNVendorExtension
+	out.Rotational = (*bool)(unsafe.Pointer(in.Rotational))
 	return nil
-}
-
-// Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints is an autogenerated conversion function.
-func Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(in *RootDeviceHints, out *v1beta1.RootDeviceHints, s conversion.Scope) error {
-	return autoConvert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(in, out, s)
 }
 
 func autoConvert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(in *v1beta1.RootDeviceHints, out *RootDeviceHints, s conversion.Scope) error {
-	*out = *(*RootDeviceHints)(unsafe.Pointer(in))
+	// WARNING: in.DevicePath requires manual conversion: does not exist in peer-type
+	out.HCTL = in.HCTL
+	// WARNING: in.ModelContains requires manual conversion: does not exist in peer-type
+	// WARNING: in.VendorContains requires manual conversion: does not exist in peer-type
+	out.SerialNumber = in.SerialNumber
+	out.MinSizeGigabytes = int(in.MinSizeGigabytes)
+	out.WWN = in.WWN
+	out.WWNWithExtension = in.WWNWithExtension
+	out.WWNVendorExtension = in.WWNVendorExtension
+	out.Rotational = (*bool)(unsafe.Pointer(in.Rotational))
 	return nil
 }
 
-// Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints is an autogenerated conversion function.
-func Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(in *v1beta1.RootDeviceHints, out *RootDeviceHints, s conversion.Scope) error {
-	return autoConvert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(in, out, s)
-}
-
 func autoConvert_v1alpha1_SoftwareRAIDVolume_To_v1beta1_SoftwareRAIDVolume(in *SoftwareRAIDVolume, out *v1beta1.SoftwareRAIDVolume, s conversion.Scope) error {
-	*out = *(*v1beta1.SoftwareRAIDVolume)(unsafe.Pointer(in))
+	out.RootVolume = in.RootVolume
+	if in.SizeGibibytes != nil {
+		in, out := &in.SizeGibibytes, &out.SizeGibibytes
+		*out = new(int32)
+		**out = int32(**in)
+	} else {
+		out.SizeGibibytes = nil
+	}
+	out.Level = in.Level
+	if in.PhysicalDisks != nil {
+		in, out := &in.PhysicalDisks, &out.PhysicalDisks
+		*out = make([]v1beta1.RootDeviceHints, len(*in))
+		for i := range *in {
+			if err := Convert_v1alpha1_RootDeviceHints_To_v1beta1_RootDeviceHints(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.PhysicalDisks = nil
+	}
 	return nil
 }
 
@@ -1051,7 +1468,26 @@ func Convert_v1alpha1_SoftwareRAIDVolume_To_v1beta1_SoftwareRAIDVolume(in *Softw
 }
 
 func autoConvert_v1beta1_SoftwareRAIDVolume_To_v1alpha1_SoftwareRAIDVolume(in *v1beta1.SoftwareRAIDVolume, out *SoftwareRAIDVolume, s conversion.Scope) error {
-	*out = *(*SoftwareRAIDVolume)(unsafe.Pointer(in))
+	out.RootVolume = in.RootVolume
+	if in.SizeGibibytes != nil {
+		in, out := &in.SizeGibibytes, &out.SizeGibibytes
+		*out = new(int)
+		**out = int(**in)
+	} else {
+		out.SizeGibibytes = nil
+	}
+	out.Level = in.Level
+	if in.PhysicalDisks != nil {
+		in, out := &in.PhysicalDisks, &out.PhysicalDisks
+		*out = make([]RootDeviceHints, len(*in))
+		for i := range *in {
+			if err := Convert_v1beta1_RootDeviceHints_To_v1alpha1_RootDeviceHints(&(*in)[i], &(*out)[i], s); err != nil {
+				return err
+			}
+		}
+	} else {
+		out.PhysicalDisks = nil
+	}
 	return nil
 }
 
@@ -1081,7 +1517,24 @@ func Convert_v1beta1_Storage_To_v1alpha1_Storage(in *v1beta1.Storage, out *Stora
 }
 
 func autoConvert_v1alpha1_SwitchPortConfig_To_v1beta1_SwitchPortConfig(in *SwitchPortConfig, out *v1beta1.SwitchPortConfig, s conversion.Scope) error {
-	*out = *(*v1beta1.SwitchPortConfig)(unsafe.Pointer(in))
+	out.Mode = v1beta1.SwitchPortMode(in.Mode)
+	out.NativeVLAN = int32(in.NativeVLAN)
+	if in.AllowedVLANs != nil {
+		in, out := &in.AllowedVLANs, &out.AllowedVLANs
+		*out = make([]int32, len(*in))
+		for i := range *in {
+			(*out)[i] = int32((*in)[i])
+		}
+	} else {
+		out.AllowedVLANs = nil
+	}
+	if in.MTU != nil {
+		in, out := &in.MTU, &out.MTU
+		*out = new(int32)
+		**out = int32(**in)
+	} else {
+		out.MTU = nil
+	}
 	return nil
 }
 
@@ -1091,7 +1544,24 @@ func Convert_v1alpha1_SwitchPortConfig_To_v1beta1_SwitchPortConfig(in *SwitchPor
 }
 
 func autoConvert_v1beta1_SwitchPortConfig_To_v1alpha1_SwitchPortConfig(in *v1beta1.SwitchPortConfig, out *SwitchPortConfig, s conversion.Scope) error {
-	*out = *(*SwitchPortConfig)(unsafe.Pointer(in))
+	out.Mode = SwitchPortMode(in.Mode)
+	out.NativeVLAN = int(in.NativeVLAN)
+	if in.AllowedVLANs != nil {
+		in, out := &in.AllowedVLANs, &out.AllowedVLANs
+		*out = make([]int, len(*in))
+		for i := range *in {
+			(*out)[i] = int((*in)[i])
+		}
+	} else {
+		out.AllowedVLANs = nil
+	}
+	if in.MTU != nil {
+		in, out := &in.MTU, &out.MTU
+		*out = new(int)
+		**out = int(**in)
+	} else {
+		out.MTU = nil
+	}
 	return nil
 }
 

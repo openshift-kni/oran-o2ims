@@ -55,6 +55,12 @@ const (
 	// when rebooting - hard/soft.
 	RebootAnnotationPrefix = "reboot.metal3.io"
 
+	// ServiceAnnotation is the annotation which requests servicing of a
+	// provisioned host without rebooting it first.
+	// Only changes with the onRequest HostUpdatePolicy are applied.
+	// It is removed once servicing has finished or if there is nothing to do.
+	ServiceAnnotation = "service.metal3.io"
+
 	// InspectAnnotationPrefix is used to specify if automatic introspection carried out
 	// during registration of BMH is enabled or disabled.
 	InspectAnnotationPrefix = "inspect.metal3.io"
@@ -64,11 +70,9 @@ const (
 	// is disabled.
 	HardwareDetailsAnnotation = InspectAnnotationPrefix + "/hardwaredetails"
 
-	// InspectAnnotationValueDisabled is a constant string="disabled"
-	// This is particularly useful to check if inspect annotation is disabled
-	// inspect.metal3.io=disabled.
-	//
-	// Deprecated: use InspectionMode instead.
+	// InspectAnnotationValueDisabled is not usable as of the v1beta1 API
+	// version: set spec.inspectionMode to "disabled" instead. The constant
+	// remains so that the conversion can translate it.
 	InspectAnnotationValueDisabled = "disabled"
 )
 
@@ -91,44 +95,54 @@ const (
 // RootDeviceHints holds the hints for specifying the storage location
 // for the root filesystem for the image.
 type RootDeviceHints struct {
-	// A Linux device name like "/dev/vda", or a by-path link to it like
+	// devicePath is a Linux device path like "/dev/vda", or a by-path link to it like
 	// "/dev/disk/by-path/pci-0000:01:00.0-scsi-0:2:0:0". The hint must match
 	// the actual value exactly.
-	DeviceName string `json:"deviceName,omitempty"`
+	// +optional
+	DevicePath string `json:"devicePath,omitempty"`
 
-	// A SCSI bus address like 0:0:0:0. The hint must match the actual
+	// hctl is a SCSI bus address like 0:0:0:0. The hint must match the actual
 	// value exactly.
+	// +optional
 	HCTL string `json:"hctl,omitempty"`
 
-	// A vendor-specific device identifier. The hint can be a
+	// modelContains is a vendor-specific device identifier. The hint matches when it is a
 	// substring of the actual value.
-	Model string `json:"model,omitempty"`
+	// +optional
+	ModelContains string `json:"modelContains,omitempty"`
 
-	// The name of the vendor or manufacturer of the device. The hint
-	// can be a substring of the actual value.
-	Vendor string `json:"vendor,omitempty"`
+	// vendorContains is the name of the vendor or manufacturer of the device. The hint
+	// matches when it is a substring of the actual value.
+	// +optional
+	VendorContains string `json:"vendorContains,omitempty"`
 
-	// Device serial number. The hint must match the actual value
+	// serialNumber is the device serial number. The hint must match the actual value
 	// exactly.
+	// +optional
 	SerialNumber string `json:"serialNumber,omitempty"`
 
-	// The minimum size of the device in Gigabytes.
+	// minSizeGigabytes is the minimum size of the device in Gigabytes.
+	// +optional
 	// +kubebuilder:validation:Minimum=0
-	MinSizeGigabytes int `json:"minSizeGigabytes,omitempty"`
+	MinSizeGigabytes int32 `json:"minSizeGigabytes,omitempty"`
 
-	// Unique storage identifier. The hint must match the actual value
+	// wwn is the unique storage identifier. The hint must match the actual value
 	// exactly.
+	// +optional
 	WWN string `json:"wwn,omitempty"`
 
-	// Unique storage identifier with the vendor extension
+	// wwnWithExtension is the unique storage identifier with the vendor extension
 	// appended. The hint must match the actual value exactly.
+	// +optional
 	WWNWithExtension string `json:"wwnWithExtension,omitempty"`
 
-	// Unique vendor storage identifier. The hint must match the
+	// wwnVendorExtension is the unique vendor storage identifier. The hint must match the
 	// actual value exactly.
+	// +optional
 	WWNVendorExtension string `json:"wwnVendorExtension,omitempty"`
 
-	// True if the device should use spinning media, false otherwise.
+	// rotational is true if the device should use spinning media, false otherwise.
+	// +optional
 	Rotational *bool `json:"rotational,omitempty"`
 }
 
@@ -362,89 +376,103 @@ const (
 // the bare metal controller module on host.
 type BMCDetails struct {
 
-	// Address holds the URL for accessing the controller on the network.
+	// address holds the URL for accessing the controller on the network.
 	// The scheme part designates the driver to use with the host.
+	// +required
 	Address string `json:"address"`
 
-	// The name of the secret containing the BMC credentials (requires
+	// credentialsName is the name of the secret containing the BMC credentials (requires
 	// keys "username" and "password").
+	// +required
 	CredentialsName string `json:"credentialsName"`
 
-	// DisableCertificateVerification disables verification of server
+	// disableCertificateVerification disables verification of server
 	// certificates when using HTTPS to connect to the BMC. This is
 	// required when the server certificate is self-signed, but is
 	// insecure because it allows a man-in-the-middle to intercept the
 	// connection.
+	// +optional
 	DisableCertificateVerification bool `json:"disableCertificateVerification,omitempty"`
 }
 
 // HardwareRAIDVolume defines the desired configuration of volume in hardware RAID.
 type HardwareRAIDVolume struct {
-	// Size of the logical disk to be created in GiB. If unspecified or
+	// sizeGibibytes is the size of the logical disk to be created in GiB. If unspecified or
 	// set be 0, the maximum capacity of disk will be used for logical
 	// disk.
+	// +optional
 	// +kubebuilder:validation:Minimum=0
-	SizeGibibytes *int `json:"sizeGibibytes,omitempty"`
+	SizeGibibytes *int32 `json:"sizeGibibytes,omitempty"`
 
-	// RAID level for the logical disk. The following levels are supported:
+	// level is the RAID level for the logical disk. The following levels are supported:
 	// 0, 1, 2, 5, 6, 1+0, 5+0, 6+0 (drivers may support only some of them).
+	// +required
 	// +kubebuilder:validation:Enum="0";"1";"2";"5";"6";"1+0";"5+0";"6+0"
 	Level string `json:"level" required:"true"`
 
-	// Name of the volume. Should be unique within the Node. If not
+	// name of the volume. Should be unique within the Node. If not
 	// specified, the name will be auto-generated.
+	// +optional
 	// +kubebuilder:validation:MaxLength=64
 	Name string `json:"name,omitempty"`
 
-	// Select disks with only rotational (if set to true) or solid-state
+	// rotational selects disks with only rotational (if set to true) or solid-state
 	// (if set to false) storage. By default, any disks can be picked.
+	// +optional
 	Rotational *bool `json:"rotational,omitempty"`
 
-	// Integer, number of physical disks to use for the logical disk.
+	// numberOfPhysicalDisks is the number of physical disks to use for the logical disk.
 	// Defaults to minimum number of disks required for the particular RAID
 	// level.
+	// +optional
 	// +kubebuilder:validation:Minimum=1
-	NumberOfPhysicalDisks *int `json:"numberOfPhysicalDisks,omitempty"`
+	NumberOfPhysicalDisks *int32 `json:"numberOfPhysicalDisks,omitempty"`
 
-	// The name of the RAID controller to use.
+	// controller is the name of the RAID controller to use.
+	// +optional
 	Controller string `json:"controller,omitempty"`
 
-	// Optional list of physical disk names to be used for the hardware RAID volumes. The disk names are interpreted
+	// physicalDisks is an optional list of physical disk names to be used for the hardware RAID volumes. The disk names are interpreted
 	// by the hardware RAID controller, and the format is hardware specific.
+	// +optional
 	PhysicalDisks []string `json:"physicalDisks,omitempty"`
 }
 
 // SoftwareRAIDVolume defines the desired configuration of volume in software RAID.
 type SoftwareRAIDVolume struct {
-	// Setting this to true, causes installer to consider this volume as root device for installation.
+	// rootVolume set to true causes the installer to consider this volume as the root device for installation.
 	// This can only be set for one of the volumes.
-	// +kubebuilder:default:=false
+	// +optional
+	// +default=false
 	RootVolume bool `json:"rootVolume,omitempty"`
 
-	// Size of the logical disk to be created in GiB.
+	// sizeGibibytes is the size of the logical disk to be created in GiB.
 	// If unspecified or set be 0, the maximum capacity of disk will be used for logical disk.
+	// +optional
 	// +kubebuilder:validation:Minimum=0
-	SizeGibibytes *int `json:"sizeGibibytes,omitempty"`
+	SizeGibibytes *int32 `json:"sizeGibibytes,omitempty"`
 
-	// RAID level for the logical disk. The following levels are supported:
+	// level is the RAID level for the logical disk. The following levels are supported:
 	// 0, 1 and 1+0.
+	// +required
 	// +kubebuilder:validation:Enum="0";"1";"1+0"
 	Level string `json:"level" required:"true"`
 
-	// A list of device hints, the number of items should be greater than or equal to 2.
+	// physicalDisks is a list of device hints, the number of items should be greater than or equal to 2.
+	// +optional
 	// +kubebuilder:validation:MinItems=2
 	PhysicalDisks []RootDeviceHints `json:"physicalDisks,omitempty"`
 }
 
 // RAIDConfig contains the configuration that are required to config RAID in Bare Metal server.
 type RAIDConfig struct {
-	// The list of logical disks for hardware RAID, if rootDeviceHints isn't used, first volume is root volume.
+	// hardwareRAIDVolumes is the list of logical disks for hardware RAID, if rootDeviceHints isn't used, first volume is root volume.
 	// You can set the value of this field to `[]` to clear all the hardware RAID configurations.
 	// +optional
 	// +nullable
 	HardwareRAIDVolumes []HardwareRAIDVolume `json:"hardwareRAIDVolumes"`
 
-	// The list of logical disks for software RAID, if rootDeviceHints isn't used, first volume is root volume.
+	// softwareRAIDVolumes is the list of logical disks for software RAID, if rootDeviceHints isn't used, first volume is root volume.
 	// If HardwareRAIDVolumes is set this item will be invalid.
 	// The number of created Software RAID devices must be 1 or 2.
 	// If there is only one Software RAID device, it has to be a RAID-1.
@@ -458,55 +486,43 @@ type RAIDConfig struct {
 	SoftwareRAIDVolumes []SoftwareRAIDVolume `json:"softwareRAIDVolumes"`
 }
 
-// FirmwareConfig contains the configuration that you want to configure BIOS settings in Bare metal server.
-//
-// Deprecated: no longer supported by any driver.
-type FirmwareConfig struct {
-	// Supports the virtualization of platform hardware.
-	// +kubebuilder:validation:Enum=true;false
-	VirtualizationEnabled *bool `json:"virtualizationEnabled,omitempty"`
-
-	// Allows a single physical processor core to appear as several logical processors.
-	// +kubebuilder:validation:Enum=true;false
-	SimultaneousMultithreadingEnabled *bool `json:"simultaneousMultithreadingEnabled,omitempty"`
-
-	// SR-IOV support enables a hypervisor to create virtual instances of a PCI-express device, potentially increasing performance.
-	// +kubebuilder:validation:Enum=true;false
-	SriovEnabled *bool `json:"sriovEnabled,omitempty"`
-}
-
 // SwitchPortIdentifier defines the attributes required to identify a switch port.
 type SwitchPortIdentifier struct {
-	// SwitchID is expected to be the management MAC address of the switch
+	// switchID is expected to be the management MAC address of the switch
+	// +required
 	// +kubebuilder:validation:Pattern=`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`
 	SwitchID string `json:"switchID"`
 
-	// PortID is expected to be the configuration name of the port in the
+	// portID is expected to be the configuration name of the port in the
 	// switch management system.
+	// +required
 	PortID string `json:"portID"`
 
-	// SwitchSystemName is expected to be the common name for the switch
+	// switchSystemName is expected to be the common name for the switch
+	// +optional
 	SwitchSystemName string `json:"switchSystemName,omitempty"`
 }
 
 // SwitchPortConfig represents the switchport configuration for individual
 // node ports.
 type SwitchPortConfig struct {
-	// Mode is the switch port mode (access or trunk)
+	// mode is the switch port mode (access or trunk)
+	// +required
 	Mode SwitchPortMode `json:"mode"`
-	// NativeVLAN is the native/untagged VLAN ID
-	NativeVLAN int `json:"nativeVLAN"`
-	// AllowedVLANs is the list of allowed tagged VLAN IDs (trunk mode)
+	// nativeVLAN is the native/untagged VLAN ID
+	// +required
+	NativeVLAN int32 `json:"nativeVLAN"`
+	// allowedVLANs is the list of allowed tagged VLAN IDs (trunk mode)
 	// +optional
-	AllowedVLANs []int `json:"allowedVLANs,omitempty"`
-	// MTU is the maximum transmission unit size
+	AllowedVLANs []int32 `json:"allowedVLANs,omitempty"`
+	// mtu is the maximum transmission unit size
 	// +optional
-	MTU *int `json:"mtu,omitempty"`
+	MTU *int32 `json:"mtu,omitempty"`
 }
 
 // NetworkInterface defines the network configuration for a specific interface.
 type NetworkInterface struct {
-	// Name of the network interface (e.g., "eth0", "ens1f0")
+	// name of the network interface (e.g., "eth0", "ens1f0")
 	// This must match the name of a NIC discovered during inspection
 	// (see HardwareData resource).
 	// Mutually exclusive with MACAddress.
@@ -514,17 +530,18 @@ type NetworkInterface struct {
 	// +kubebuilder:validation:Pattern=`^[a-zA-Z0-9._-]+$`
 	Name string `json:"name,omitempty"`
 
-	// MAC address of the network interface.  This must match the MAC address
+	// macAddress is the MAC address of the network interface. This must match the MAC address
 	// of a NIC discovered during inspection (see HardwareData resource).
 	// Mutually exclusive with Name.
 	// +optional
 	// +kubebuilder:validation:Pattern=`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`
 	MACAddress string `json:"macAddress,omitempty"`
 
-	// HostNetworkAttachment references the HostNetworkAttachment for this interface
+	// hostNetworkAttachment references the HostNetworkAttachment for this interface
+	// +required
 	HostNetworkAttachment HostNetworkAttachmentRef `json:"hostNetworkAttachment"`
 
-	// SwitchPort defines the switch port on which this interface is attached.
+	// switchPort defines the switch port on which this interface is attached.
 	// This is intended to be a replacement for LLDP information if
 	// LLDP is not enabled on the neighboring switches or if inspection is not
 	// used on the BMH.  If LLDP information is acquired during inspection and
@@ -535,99 +552,129 @@ type NetworkInterface struct {
 	SwitchPort *SwitchPortIdentifier `json:"switchPort,omitempty"`
 }
 
+// +structType=atomic
+
+// ConsumerReference identifies the object that is using a BareMetalHost.
+// It carries the API group of the consumer rather than its API version, so
+// that it keeps matching when the consumer's API version changes.
+type ConsumerReference struct {
+	// name of the consumer.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	Name string `json:"name,omitempty"`
+
+	// namespace of the consumer. It may differ from the namespace of the
+	// host.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	Namespace string `json:"namespace,omitempty"`
+
+	// apiGroup of the consumer, e.g. infrastructure.cluster.x-k8s.io.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	APIGroup string `json:"apiGroup,omitempty"`
+
+	// kind of the consumer, e.g. Metal3Machine.
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	Kind string `json:"kind,omitempty"`
+}
+
 // BareMetalHostSpec defines the desired state of BareMetalHost.
 type BareMetalHostSpec struct {
-	// Taints is the full, authoritative list of taints to apply to
+	// taints is the full, authoritative list of taints to apply to
 	// the corresponding Machine.
 	//
 	// Deprecated: the Taints field was never actually implemented.
 	// +optional
 	Taints []corev1.Taint `json:"taints,omitempty"`
 
-	// How do we connect to the BMC (Baseboard Management Controller) on
+	// bmc defines how to connect to the BMC (Baseboard Management Controller) on
 	// the host?
+	// +optional
 	BMC BMCDetails `json:"bmc,omitempty"`
 
-	// RAID configuration for bare metal server. If set, the RAID settings
+	// raid configuration for bare metal server. If set, the RAID settings
 	// will be applied before the host is provisioned. If not, the current
 	// settings will not be modified. Only one of the sub-fields
 	// hardwareRAIDVolumes and softwareRAIDVolumes can be set at the same
 	// time.
+	// +optional
 	RAID *RAIDConfig `json:"raid,omitempty"`
 
-	// Firmware (BIOS) configuration for bare metal server.
-	//
-	// Deprecated: no longer implemented. An alternative is to
-	// use HostFirmwareSettings resources that allow changing arbitrary
-	// values and support the generic Redfish-based drivers.
-	Firmware *FirmwareConfig `json:"firmware,omitempty"`
-
-	// What is the name of the hardware profile for this host?
-	// Hardware profiles are deprecated and should not be used.
-	// Use the separate fields Architecture and RootDeviceHints instead.
-	// Set to "empty" to prepare for the future version of the API
-	// without hardware profiles.
-	HardwareProfile string `json:"hardwareProfile,omitempty"`
-
-	// Provide guidance about how to choose the device for the image
-	// being provisioned. The default is currently to use /dev/sda as
-	// the root device.
+	// rootDeviceHints provides guidance about how to choose the device for the image
+	// being provisioned. By default the first detected disk that is large
+	// enough to store the disk image is used.
+	// +optional
 	RootDeviceHints *RootDeviceHints `json:"rootDeviceHints,omitempty"`
 
-	// Select the method of initializing the hardware during boot.
+	// bootMode selects the method of initializing the hardware during boot.
 	// Defaults to UEFI. Legacy boot should only be used for hardware that
 	// does not support UEFI correctly. Set to UEFISecureBoot to turn
 	// secure boot on automatically after provisioning.
 	// +optional
 	BootMode BootMode `json:"bootMode,omitempty"`
 
-	// The MAC address of the NIC used for provisioning the host. In case
+	// bootMACAddress is the MAC address of the NIC used for provisioning the host. In case
 	// of network boot, this is the MAC address of the PXE booting
 	// interface. The MAC address of the BMC must never be used here!
+	// +optional
 	// +kubebuilder:validation:Pattern=`[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}`
 	BootMACAddress string `json:"bootMACAddress,omitempty"`
 
-	// Should the host be powered on? If the host is currently in a stable
+	// poweredOn indicates whether the host should be powered on. If the host is currently in a stable
 	// state (e.g. provisioned), its power state will be forced to match
 	// this value.
-	Online bool `json:"online"`
+	// +required
+	PoweredOn bool `json:"poweredOn"`
 
-	// ConsumerRef can be used to store information about something
+	// consumerRef can be used to store information about something
 	// that is using a host. When it is not empty, the host is
 	// considered "in use". The common use case is a link to a Machine
 	// resource when the host is used by Cluster API.
-	ConsumerRef *corev1.ObjectReference `json:"consumerRef,omitempty"`
+	// +optional
+	ConsumerRef *ConsumerReference `json:"consumerRef,omitempty"`
 
-	// Image holds the details of the image to be provisioned. Populating
+	// image holds the details of the image to be provisioned. Populating
 	// the image will cause the host to start provisioning.
+	// +optional
 	Image *Image `json:"image,omitempty"`
 
-	// UserData holds the reference to the Secret containing the user data
+	// userDataName is the name of the Secret containing the user data
 	// which is passed to the Config Drive and interpreted by the
 	// first-boot software such as cloud-init. The format of user data is
 	// specific to the first-boot software.
-	UserData *corev1.SecretReference `json:"userData,omitempty"`
+	// +optional
+	UserDataName string `json:"userDataName,omitempty"`
 
-	// PreprovisioningNetworkDataName is the name of the Secret in the
+	// preprovisioningNetworkDataName is the name of the Secret in the
 	// local namespace containing network configuration which is passed to
 	// the preprovisioning image, and to the Config Drive if not overridden
-	// by specifying NetworkData.
+	// by specifying NetworkDataName.
+	// +optional
 	PreprovisioningNetworkDataName string `json:"preprovisioningNetworkDataName,omitempty"`
 
-	// NetworkData holds the reference to the Secret containing network
+	// networkDataName is the name of the Secret containing network
 	// configuration which is passed to the Config Drive and interpreted
 	// by the first boot software such as cloud-init.
-	NetworkData *corev1.SecretReference `json:"networkData,omitempty"`
+	// +optional
+	NetworkDataName string `json:"networkDataName,omitempty"`
 
-	// MetaData holds the reference to the Secret containing host metadata
+	// metaDataName is the name of the Secret containing host metadata
 	// which is passed to the Config Drive. By default, metadata will be
 	// generated for the host, so most users do not need to set this field.
-	MetaData *corev1.SecretReference `json:"metaData,omitempty"`
+	// +optional
+	MetaDataName string `json:"metaDataName,omitempty"`
 
-	// Description is a human-entered text used to help identify the host.
+	// description is a human-entered text used to help identify the host.
+	// +optional
 	Description string `json:"description,omitempty"`
 
-	// ExternallyProvisioned means something else has provisioned the
+	// externallyProvisioned means something else has provisioned the
 	// image running on the host, and the operator should only manage
 	// the power status. This field is used for integration with already
 	// provisioned hosts and when pivoting hosts between clusters.
@@ -640,33 +687,33 @@ type BareMetalHostSpec struct {
 	// ensure hosts are labeled appropriately so CAPM3's host selector can
 	// distinguish them from CAPM3-managed hosts. If unsure, leave this
 	// field as false.
+	// +optional
 	ExternallyProvisioned bool `json:"externallyProvisioned,omitempty"`
 
-	// When set to disabled, automated cleaning will be skipped
+	// automatedCleaningMode controls automated cleaning. When set to disabled, automated cleaning will be skipped
 	// during provisioning and deprovisioning.
 	// +optional
-	// +kubebuilder:default:=metadata
-	// +kubebuilder:validation:Optional
+	// +default="metadata"
 	AutomatedCleaningMode AutomatedCleaningMode `json:"automatedCleaningMode,omitempty"`
 
-	// A custom deploy procedure. This is an advanced feature that allows
+	// customDeploy is a custom deploy procedure. This is an advanced feature that allows
 	// using a custom deploy step provided by a site-specific deployment
 	// ramdisk. Most users will want to use "image" instead. Setting this
 	// field triggers provisioning.
 	// +optional
 	CustomDeploy *CustomDeploy `json:"customDeploy,omitempty"`
 
-	// CPU architecture of the host, e.g. "x86_64" or "aarch64". If unset,
+	// architecture is the CPU architecture of the host, e.g. "x86_64" or "aarch64". If unset,
 	// eventually populated by inspection.
 	// +optional
 	Architecture string `json:"architecture,omitempty"`
 
-	// When set to true, power off of the node will be disabled,
+	// disablePowerOff controls power off of the node. When set to true, power off of the node will be disabled,
 	// instead, a reboot will be used in place of power on/off
 	// +optional
 	DisablePowerOff bool `json:"disablePowerOff,omitempty"`
 
-	// Specifies the mode for host inspection.
+	// inspectionMode specifies the mode for host inspection.
 	// "disabled" - no inspection will be performed
 	// "agent" - normal agent-based inspection will run
 	// "fast" - out-of-band inspection via BMC (Redfish), no ramdisk boot
@@ -674,7 +721,7 @@ type BareMetalHostSpec struct {
 	// +kubebuilder:validation:Enum=disabled;agent;fast
 	InspectionMode InspectionMode `json:"inspectionMode,omitempty"`
 
-	// NetworkInterfaces defines the network configuration for each interface.
+	// networkInterfaces defines the network configuration for each interface.
 	// This will be used to configure switch ports for the host.  Interface
 	// names must correspond to actual NICs discovered during inspection
 	// (see HardwareData resource).  They are referenced by either the name
@@ -694,13 +741,10 @@ const (
 )
 
 // ChecksumType holds the algorithm name for the checksum
-// +kubebuilder:validation:Enum=md5;sha256;sha512;auto
+// +kubebuilder:validation:Enum=sha256;sha512;auto
 type ChecksumType string
 
 const (
-	// MD5 checksum type.
-	MD5 ChecksumType = "md5"
-
 	// SHA256 checksum type.
 	SHA256 ChecksumType = "sha256"
 
@@ -714,33 +758,39 @@ const (
 // Image holds the details of an image either to provisioned or that
 // has been provisioned.
 type Image struct {
-	// URL is a location of an image to deploy.
+	// url is a location of an image to deploy.
+	// +required
 	URL string `json:"url"`
 
-	// Checksum is the checksum for the image. Required for all formats
+	// checksum is the checksum for the image. Required for all formats
 	// except for "live-iso" and OCI images (oci://).
+	// +optional
 	Checksum string `json:"checksum,omitempty"`
 
-	// ChecksumType is the checksum algorithm for the image, e.g md5, sha256 or sha512.
+	// checksumType is the checksum algorithm for the image, e.g sha256 or sha512.
 	// The special value "auto" can be used to detect the algorithm from the checksum.
-	// If missing, MD5 is used. If in doubt, use "auto".
+	// If missing, the algorithm is detected from the checksum, same as "auto".
+	// MD5 is not supported as an explicit type; use "auto" for MD5 checksums.
+	// +optional
 	ChecksumType ChecksumType `json:"checksumType,omitempty"`
 
-	// Format contains the format of the image (raw, qcow2, ...).
+	// format contains the format of the image (raw, qcow2, ...).
 	// When set to "live-iso", an ISO 9660 image referenced by the url will
 	// be live-booted and not deployed to disk.
-	// +kubebuilder:validation:Enum=raw;qcow2;vdi;vmdk;live-iso
-	DiskFormat *string `json:"format,omitempty"`
+	// +kubebuilder:validation:Enum=raw;qcow2;live-iso
+	// +optional
+	Format *string `json:"format,omitempty"`
 
-	// OCIAuthSecretName optionally names a Docker-config secret containing
+	// ociAuthSecretName optionally names a Docker-config secret containing
 	// registry credentials for oci:// images. Must be in the same namespace
 	// as the BareMetalHost. Allowed types: kubernetes.io/dockerconfigjson|dockercfg.
 	// Only used when Image.URL has the oci:// scheme.
+	// +optional
 	OCIAuthSecretName *string `json:"ociAuthSecretName,omitempty"`
 }
 
 func (image *Image) IsLiveISO() bool {
-	return image != nil && image.DiskFormat != nil && *image.DiskFormat == "live-iso"
+	return image != nil && image.Format != nil && *image.Format == "live-iso"
 }
 
 // IsOCI returns true if the image URL uses the OCI scheme (oci://).
@@ -753,17 +803,22 @@ func (image *Image) IsOCI() bool {
 
 // Custom deploy is a description of a customized deploy process.
 type CustomDeploy struct {
-	// Custom deploy method name.
+	// method is the custom deploy method name.
 	// This name is specific to the deploy ramdisk used. If you don't have
 	// a custom deploy ramdisk, you shouldn't use CustomDeploy.
+	// +required
 	Method string `json:"method"`
 }
 
 // CredentialsStatus contains the reference and version of the last
 // set of BMC credentials the controller was able to validate.
 type CredentialsStatus struct {
-	Reference *corev1.SecretReference `json:"credentials,omitempty"`
-	Version   string                  `json:"credentialsVersion,omitempty"`
+	// credentials is a reference to the secret containing the credentials.
+	// +optional
+	Ref *corev1.SecretReference `json:"credentials,omitempty"`
+	// credentialsVersion is the resource version of the credentials secret.
+	// +optional
+	Version string `json:"credentialsVersion,omitempty"`
 }
 
 // RebootMode defines known variations of reboot modes.
@@ -778,8 +833,12 @@ const (
 
 // RebootAnnotationArguments defines the arguments of the RebootAnnotation type.
 type RebootAnnotationArguments struct {
-	Mode  RebootMode `json:"mode"`
-	Force bool       `json:"force"`
+	// mode selects how the host is rebooted, hard or soft.
+	// +required
+	Mode RebootMode `json:"mode"`
+	// force indicates whether the reboot is forced.
+	// +required
+	Force bool `json:"force"`
 }
 
 type DetachedDeleteAction string
@@ -790,10 +849,11 @@ const (
 )
 
 type DetachedAnnotationArguments struct {
-	// DeleteAction indicates the desired delete logic when the detached annotation is present
+	// deleteAction indicates the desired delete logic when the detached annotation is present
+	// +optional
 	DeleteAction DetachedDeleteAction `json:"deleteAction,omitempty"`
 
-	// Force indicates if detaching should be forced regardless of the host's state
+	// force indicates if detaching should be forced regardless of the host's state
 	// +optional
 	Force bool `json:"force,omitempty"`
 }
@@ -802,11 +862,11 @@ type DetachedAnnotationArguments struct {
 // content of a secret object.
 func (cs CredentialsStatus) Match(secret corev1.Secret) bool {
 	switch {
-	case cs.Reference == nil:
+	case cs.Ref == nil:
 		return false
-	case cs.Reference.Name != secret.ObjectMeta.Name:
+	case cs.Ref.Name != secret.ObjectMeta.Name:
 		return false
-	case cs.Reference.Namespace != secret.ObjectMeta.Namespace:
+	case cs.Ref.Namespace != secret.ObjectMeta.Namespace:
 		return false
 	case cs.Version != secret.ObjectMeta.ResourceVersion:
 		return false
@@ -817,8 +877,12 @@ func (cs CredentialsStatus) Match(secret corev1.Secret) bool {
 // OperationMetric contains metadata about an operation (inspection,
 // provisioning, etc.) used for tracking metrics.
 type OperationMetric struct {
+	// start is the time the operation started.
+	// +optional
 	// +nullable
 	Start metav1.Time `json:"start,omitempty"`
+	// end is the time the operation ended.
+	// +optional
 	// +nullable
 	End metav1.Time `json:"end,omitempty"`
 }
@@ -835,25 +899,36 @@ func (om OperationMetric) Duration() time.Duration {
 // OperationHistory holds information about operations performed on a
 // host.
 type OperationHistory struct {
-	Register    OperationMetric `json:"register,omitempty"`
-	Inspect     OperationMetric `json:"inspect,omitempty"`
-	Provision   OperationMetric `json:"provision,omitempty"`
+	// register holds the metrics of the registration operation.
+	// +optional
+	Register OperationMetric `json:"register,omitempty"`
+	// inspect holds the metrics of the inspection operation.
+	// +optional
+	Inspect OperationMetric `json:"inspect,omitempty"`
+	// provision holds the metrics of the provisioning operation.
+	// +optional
+	Provision OperationMetric `json:"provision,omitempty"`
+	// deprovision holds the metrics of the deprovisioning operation.
+	// +optional
 	Deprovision OperationMetric `json:"deprovision,omitempty"`
 }
 
 // AppliedNetworkAttachmentConfig records the port configuration that was last successfully
 // applied to an Ironic port for a network interface.
 type AppliedNetworkAttachmentConfig struct {
-	// Name is the network interface name (e.g., "eno1np0")
+	// name is the network interface name (e.g., "eno1np0")
+	// +required
 	Name string `json:"name"`
-	// MACAddress is the resolved MAC address of the interface when the
+	// macAddress is the resolved MAC address of the interface when the
 	// configuration was applied. It identifies the port during recovery even
 	// if later inspection reports a different interface name.
+	// +required
 	// +kubebuilder:validation:Pattern=`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`
 	MACAddress string `json:"macAddress"`
-	// SwitchPortConfig is the switch port configuration that was applied
+	// switchPortConfig is the switch port configuration that was applied
+	// +required
 	SwitchPortConfig SwitchPortConfig `json:"switchPortConfig"`
-	// SwitchPort is the identifier of the switch port that was
+	// switchPort is the identifier of the switch port that was
 	// configured.  If not provided then LLDP information will be used.
 	// +optional
 	SwitchPort *SwitchPortIdentifier `json:"switchPort,omitempty"`
@@ -864,74 +939,75 @@ type BareMetalHostStatus struct {
 	// Important: Run "make generate manifests" to regenerate code
 	// after modifying this file
 
-	// OperationalStatus holds the status of the host
-	// +kubebuilder:validation:Enum="";OK;discovered;error;delayed;detached;servicing
-	OperationalStatus OperationalStatus `json:"operationalStatus"`
-
-	// ErrorType indicates the type of failure encountered when the
-	// OperationalStatus is OperationalStatusError
-	// +kubebuilder:validation:Enum=provisioned registration error;registration error;inspection error;preparation error;provisioning error;power management error;detach error;servicing error;secret access error
-	ErrorType ErrorType `json:"errorType,omitempty"`
-
-	// LastUpdated identifies when this status was last observed.
-	// +optional
-	LastUpdated *metav1.Time `json:"lastUpdated,omitempty"`
-
-	// The name of the profile matching the hardware details.
-	// Hardware profiles are deprecated and should not be relied on.
-	HardwareProfile string `json:"hardwareProfile,omitempty"`
-
-	// The hardware discovered to exist on the host.
-	// This field will be removed in the next API version in favour of the
-	// separate HardwareData resource.
-	HardwareDetails *HardwareDetails `json:"hardware,omitempty"`
-
-	// Information tracked by the provisioner.
-	Provisioning ProvisionStatus `json:"provisioning"`
-
-	// The last credentials we were able to validate as working.
-	GoodCredentials CredentialsStatus `json:"goodCredentials,omitempty"`
-
-	// The last credentials we sent to the provisioning backend.
-	TriedCredentials CredentialsStatus `json:"triedCredentials,omitempty"`
-
-	// The last error message reported by the provisioning subsystem.
-	ErrorMessage string `json:"errorMessage"`
-
-	// The currently detected power state of the host. This field may get
-	// briefly out of sync with the actual state of the hardware while
-	// provisioning processes are running.
-	PoweredOn bool `json:"poweredOn"`
-
-	// OperationHistory holds information about operations performed
-	// on this host.
-	OperationHistory OperationHistory `json:"operationHistory,omitempty"`
-
-	// ErrorCount records how many times the host has encoutered an error since the last successful operation
-	// +kubebuilder:default:=0
-	ErrorCount int `json:"errorCount"`
-
-	// ProvisioningFailCount records how many times provisioning has failed
-	// consecutively for the current image. Unlike ErrorCount, it is not reset
-	// on deprovisioning and is only cleared on successful provisioning or when
-	// a new image is specified.
-	// +kubebuilder:default:=0
-	ProvisioningFailCount int `json:"provisioningFailCount"`
-
-	// LastAttemptedImage stores the full image spec of the last provisioning
-	// attempt, used to detect user-initiated image changes (URL, checksum,
-	// format, etc.) that should reset the provisioning retry limit counter.
-	// +optional
-	LastAttemptedImage *Image `json:"lastAttemptedImage,omitempty"`
-
-	// Conditions defines current service state of the BareMetalHost.
+	// conditions defines current service state of the BareMetalHost.
 	// +optional
 	// +listType=map
 	// +listMapKey=type
 	// +kubebuilder:validation:MaxItems=32
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
-	// AppliedNetworkAttachmentConfigs stores the resolved port configurations that were
+	// operationalStatus holds the status of the host
+	// +required
+	// +kubebuilder:validation:Enum="";OK;discovered;error;delayed;detached;servicing
+	OperationalStatus OperationalStatus `json:"operationalStatus"`
+
+	// errorType indicates the type of failure encountered when the
+	// OperationalStatus is OperationalStatusError
+	// +optional
+	// +kubebuilder:validation:Enum=provisioned registration error;registration error;inspection error;preparation error;provisioning error;power management error;detach error;servicing error;secret access error
+	ErrorType ErrorType `json:"errorType,omitempty"`
+
+	// lastUpdated identifies when this status was last observed.
+	// +optional
+	LastUpdated *metav1.Time `json:"lastUpdated,omitempty"`
+
+	// provisioning holds information tracked by the provisioner.
+	// +required
+	Provisioning ProvisionStatus `json:"provisioning"`
+
+	// goodCredentials is the last credentials we were able to validate as working.
+	// +optional
+	GoodCredentials CredentialsStatus `json:"goodCredentials,omitempty"`
+
+	// triedCredentials is the last credentials we sent to the provisioning backend.
+	// +optional
+	TriedCredentials CredentialsStatus `json:"triedCredentials,omitempty"`
+
+	// errorMessage is the last error message reported by the provisioning subsystem.
+	// +required
+	ErrorMessage string `json:"errorMessage"`
+
+	// poweredOn is the currently detected power state of the host. This field may get
+	// briefly out of sync with the actual state of the hardware while
+	// provisioning processes are running.
+	// +required
+	PoweredOn bool `json:"poweredOn"`
+
+	// operationHistory holds information about operations performed
+	// on this host.
+	// +optional
+	OperationHistory OperationHistory `json:"operationHistory,omitempty"`
+
+	// errorCount records how many times the host has encoutered an error since the last successful operation
+	// +optional
+	// +default=0
+	ErrorCount int32 `json:"errorCount,omitempty"`
+
+	// provisioningFailCount records how many times provisioning has failed
+	// consecutively for the current image. Unlike ErrorCount, it is not reset
+	// on deprovisioning and is only cleared on successful provisioning or when
+	// a new image is specified.
+	// +optional
+	// +default=0
+	ProvisioningFailCount int32 `json:"provisioningFailCount,omitempty"`
+
+	// lastAttemptedImage stores the full image spec of the last provisioning
+	// attempt, used to detect user-initiated image changes (URL, checksum,
+	// format, etc.) that should reset the provisioning retry limit counter.
+	// +optional
+	LastAttemptedImage *Image `json:"lastAttemptedImage,omitempty"`
+
+	// appliedNetworkAttachmentConfigs stores the resolved port configurations that were
 	// last successfully applied to Ironic ports. This records the actual
 	// VLAN/MTU/mode values (not HNA references) so that drift detection
 	// can identify changes to HostNetworkAttachment specs or deletions.
@@ -941,33 +1017,34 @@ type BareMetalHostStatus struct {
 
 // ProvisionStatus holds the state information for a single target.
 type ProvisionStatus struct {
-	// An indicator for what the provisioner is doing with the host.
+	// state is an indicator for what the provisioner is doing with the host.
+	// +required
 	State ProvisioningState `json:"state"`
 
-	// The hosts's ID from the underlying provisioning tool (e.g. the
+	// id is the host's ID from the underlying provisioning tool (e.g. the
 	// Ironic node UUID).
-	//nolint:tagliatelle
-	ID string `json:"ID"`
+	// +required
+	ID string `json:"id"`
 
-	// Image holds the details of the last image successfully
+	// image holds the details of the last image successfully
 	// provisioned to the host.
+	// +optional
 	Image Image `json:"image,omitempty"`
 
-	// The root device hints used to provision the host.
+	// rootDeviceHints is the root device hints used to provision the host.
+	// +optional
 	RootDeviceHints *RootDeviceHints `json:"rootDeviceHints,omitempty"`
 
-	// BootMode indicates the boot mode used to provision the host.
+	// bootMode indicates the boot mode used to provision the host.
+	// +optional
 	BootMode BootMode `json:"bootMode,omitempty"`
 
-	// The RAID configuration that has been applied.
+	// raid is the RAID configuration that has been applied.
+	// +optional
 	RAID *RAIDConfig `json:"raid,omitempty"`
 
-	// The firmware settings that have been applied.
-	//
-	// Deprecated: no longer implemented and is always empty.
-	Firmware *FirmwareConfig `json:"firmware,omitempty"`
-
-	// Custom deploy procedure applied to the host.
+	// customDeploy is the custom deploy procedure applied to the host.
+	// +optional
 	CustomDeploy *CustomDeploy `json:"customDeploy,omitempty"`
 }
 
@@ -981,15 +1058,21 @@ type ProvisionStatus struct {
 // +kubebuilder:printcolumn:name="State",type="string",JSONPath=".status.provisioning.state",description="Provisioning status"
 // +kubebuilder:printcolumn:name="Consumer",type="string",JSONPath=".spec.consumerRef.name",description="Consumer using this host"
 // +kubebuilder:printcolumn:name="BMC",type="string",JSONPath=".spec.bmc.address",description="Address of management controller",priority=1
-// +kubebuilder:printcolumn:name="Online",type="string",JSONPath=".spec.online",description="Whether the host is online or not"
+// +kubebuilder:printcolumn:name="Online",type="string",JSONPath=".spec.poweredOn",description="Whether the host is online or not"
 // +kubebuilder:printcolumn:name="Error",type="string",JSONPath=".status.errorType",description="Type of the most recent error"
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Time duration since creation of BaremetalHost"
 // +kubebuilder:object:root=true
 type BareMetalHost struct {
-	metav1.TypeMeta   `json:",inline"`
+	metav1.TypeMeta `json:",inline"`
+	// metadata is the standard object metadata.
+	// +optional
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	Spec   BareMetalHostSpec   `json:"spec,omitempty"`
+	// spec is the desired state of the BareMetalHost.
+	// +optional
+	Spec BareMetalHostSpec `json:"spec,omitempty"`
+	// status is the observed state of the BareMetalHost.
+	// +optional
 	Status BareMetalHostStatus `json:"status,omitempty"`
 }
 
@@ -1017,26 +1100,6 @@ func (host *BareMetalHost) HasBMCDetails() bool {
 	return host.Spec.BMC.Address != "" || host.Spec.BMC.CredentialsName != ""
 }
 
-// NeedsHardwareProfile returns true if the profile is not set.
-func (host *BareMetalHost) NeedsHardwareProfile() bool {
-	return host.Status.HardwareProfile == ""
-}
-
-// HardwareProfile returns the hardware profile name for the host.
-func (host *BareMetalHost) HardwareProfile() string {
-	return host.Status.HardwareProfile
-}
-
-// SetHardwareProfile updates the hardware profile name and returns
-// true when a change is made or false when no change is made.
-func (host *BareMetalHost) SetHardwareProfile(name string) (dirty bool) {
-	if host.Status.HardwareProfile != name {
-		host.Status.HardwareProfile = name
-		dirty = true
-	}
-	return dirty
-}
-
 // SetOperationalStatus updates the OperationalStatus field and returns
 // true when a change is made or false when no change is made.
 func (host *BareMetalHost) SetOperationalStatus(status OperationalStatus) bool {
@@ -1062,45 +1125,17 @@ func (host *BareMetalHost) CredentialsKey() types.NamespacedName {
 	}
 }
 
-// InspectionDisabled returns true if inspection is disabled via either
-// the inspect.metal3.io annotation or the inspectionMode field.
+// InspectionDisabled returns true if inspection is disabled via the
+// inspectionMode field.
 func (host *BareMetalHost) InspectionDisabled() bool {
-	// Check the new InspectionMode field first
-	if host.Spec.InspectionMode == InspectionModeDisabled {
-		return true
-	}
-
-	// Fall back to the legacy annotation for backward compatibility
-	annotations := host.GetAnnotations()
-	return annotations[InspectAnnotationPrefix] == InspectAnnotationValueDisabled
-}
-
-// NeedsHardwareInspection looks at the state of the host to determine
-// if hardware inspection should be run.
-func (host *BareMetalHost) NeedsHardwareInspection() bool {
-	if host.Spec.ExternallyProvisioned {
-		// Never perform inspection if we already know something is
-		// using the host and we didn't provision it.
-		return false
-	}
-	if host.WasProvisioned() {
-		// Never perform inspection if we have already provisioned
-		// this host, because we don't want to reboot it.
-		return false
-	}
-	if host.InspectionDisabled() {
-		// Never perform inspection if it's explicitly disabled
-		return false
-	}
-	// FIXME(dtantsur): the HardwareDetails field is deprecated.
-	return host.Status.HardwareDetails == nil
+	return host.Spec.InspectionMode == InspectionModeDisabled
 }
 
 // NeedsProvisioning compares the settings with the provisioning
 // status and returns true when more work is needed or false
 // otherwise.
 func (host *BareMetalHost) NeedsProvisioning() bool {
-	if !host.Spec.Online {
+	if !host.Spec.PoweredOn {
 		// The host is not supposed to be powered on.
 		return false
 	}
@@ -1162,7 +1197,7 @@ func (host *BareMetalHost) WasProvisioned() bool {
 // credentials known to work.
 func (host *BareMetalHost) UpdateGoodCredentials(currentSecret corev1.Secret) {
 	host.Status.GoodCredentials.Version = currentSecret.ObjectMeta.ResourceVersion
-	host.Status.GoodCredentials.Reference = &corev1.SecretReference{
+	host.Status.GoodCredentials.Ref = &corev1.SecretReference{
 		Name:      currentSecret.ObjectMeta.Name,
 		Namespace: currentSecret.ObjectMeta.Namespace,
 	}
@@ -1173,7 +1208,7 @@ func (host *BareMetalHost) UpdateGoodCredentials(currentSecret corev1.Secret) {
 // credentials known to work.
 func (host *BareMetalHost) UpdateTriedCredentials(currentSecret corev1.Secret) {
 	host.Status.TriedCredentials.Version = currentSecret.ObjectMeta.ResourceVersion
-	host.Status.TriedCredentials.Reference = &corev1.SecretReference{
+	host.Status.TriedCredentials.Ref = &corev1.SecretReference{
 		Name:      currentSecret.ObjectMeta.Name,
 		Namespace: currentSecret.ObjectMeta.Namespace,
 	}
@@ -1205,8 +1240,26 @@ func (host *BareMetalHost) NewEvent(reason, message string) corev1.Event {
 		Count:               1,
 		Type:                corev1.EventTypeNormal,
 		ReportingController: "metal3.io/baremetal-controller",
-		Related:             host.Spec.ConsumerRef,
+		Related:             relatedObject(host.Spec.ConsumerRef),
 	}
+}
+
+// relatedObject returns the consumer as the object reference used for the
+// related object of an event. The consumer has no API version, so only the
+// group is filled in.
+func relatedObject(consumer *ConsumerReference) *corev1.ObjectReference {
+	if consumer == nil {
+		return nil
+	}
+	ref := &corev1.ObjectReference{
+		Kind:      consumer.Kind,
+		Namespace: consumer.Namespace,
+		Name:      consumer.Name,
+	}
+	if consumer.APIGroup != "" {
+		ref.APIVersion = consumer.APIGroup + "/"
+	}
+	return ref
 }
 
 // OperationMetricForState returns a pointer to the metric for the given
@@ -1227,7 +1280,7 @@ func (host *BareMetalHost) OperationMetricForState(operation ProvisioningState) 
 	return
 }
 
-var supportedChecksums = strings.Join([]string{string(AutoChecksum), string(MD5), string(SHA256), string(SHA512)}, ", ")
+var supportedChecksums = strings.Join([]string{string(AutoChecksum), string(SHA256), string(SHA512)}, ", ")
 
 // GetChecksum method returns the checksum of an image.
 func (image *Image) GetChecksum() (checksum, checksumType string, err error) {
@@ -1242,7 +1295,7 @@ func (image *Image) GetChecksum() (checksum, checksumType string, err error) {
 		return "", "", nil
 	}
 
-	if image.DiskFormat != nil && *image.DiskFormat == "live-iso" {
+	if image.Format != nil && *image.Format == "live-iso" {
 		return "", "", nil
 	}
 
@@ -1252,7 +1305,7 @@ func (image *Image) GetChecksum() (checksum, checksumType string, err error) {
 	}
 
 	switch image.ChecksumType {
-	case MD5, SHA256, SHA512:
+	case SHA256, SHA512:
 		checksumType = string(image.ChecksumType)
 	case "", AutoChecksum:
 		// No type, let Ironic detect

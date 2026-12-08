@@ -55,9 +55,20 @@ const (
 	// when rebooting - hard/soft.
 	RebootAnnotationPrefix = "reboot.metal3.io"
 
+	// ServiceAnnotation is the annotation which requests servicing of a
+	// provisioned host without rebooting it first.
+	// Only changes with the onRequest HostUpdatePolicy are applied.
+	// It is removed once servicing has finished or if there is nothing to do.
+	ServiceAnnotation = "service.metal3.io"
+
 	// InspectAnnotationPrefix is used to specify if automatic introspection carried out
 	// during registration of BMH is enabled or disabled.
 	InspectAnnotationPrefix = "inspect.metal3.io"
+
+	// EmptyHardwareProfile is the name of the hardware profile that does not
+	// configure anything. Hardware profiles are deprecated and do not exist in
+	// v1beta1, which behaves as if this one was always used.
+	EmptyHardwareProfile = "empty"
 
 	// HardwareDetailsAnnotation provides the hardware details for the host
 	// in case its not already part of the host status and when introspection
