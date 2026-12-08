@@ -148,10 +148,11 @@ ResourceTypes. Missing unit/type metadata is recorded separately and does not
 prevent assigning the resource class.
 
 Cluster-wide and workload/service series are associated with the observed
-owning/origin `cluster` and keep only their genuine sub-resource labels as
-dimensions (a keep-list; `__name__`, `cluster`, identity labels, and ACM
-collector/Thanos pipeline labels such as `pod`, `job`, `tenant_id`, `receive`,
-`clusterID` are dropped by default). This
+owning/origin `cluster` and keep only their genuine sub-resource / measured-identity
+labels as dimensions (a per-metric keep-list; `__name__`, `cluster`, resolution
+identity labels, and pure collector/provenance labels such as `tenant_id`,
+`receive`, `clusterID` are always dropped; `pod`/`job` are kept per metric only
+when they identify the measured workload/component, else dropped). This
 includes recommendation, health, policy, storage and user-workload series.
 A VM or hosted-control-plane label does not automatically change that cluster
 identity: attribution to a different represented cluster requires a verified
@@ -411,9 +412,11 @@ included in the template; alternative selectors remain alternatives joined by
 PromQL `or`.
 
 Keep semantic dimensions such as `cpu`, `mode`, `device`, `mountpoint`, `fstype`,
-`condition` and `status` — a keep-list, so any label not on it (identity,
-`cluster`, and ACM pipeline labels such as `pod`, `job`, `tenant_id`, `receive`,
-`clusterID`) is dropped by default rather than silently kept. Validate any
+`condition` and `status` — a per-metric keep-list, so any label not on it
+(resolution identity, `cluster`, and pure collector/provenance labels such as
+`tenant_id`, `receive`, `clusterID`) is dropped by default rather than silently
+kept. `pod`/`job` are kept per metric only when they identify the measured
+workload/component (e.g. `job=apiserver|etcd`), else dropped. Validate any
 additional retained labels and their representation in the final report schema.
 Do not discard dimensions, sum
 legacy gauges with their replacement gauges, or arbitrarily select among

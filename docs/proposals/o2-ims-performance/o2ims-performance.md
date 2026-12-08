@@ -130,6 +130,20 @@ consumes only the metrics ACM forwards; it does not deploy, configure, or modify
 ACM (no allowlist edits), per the do-not-change-ACM constraint
 ([§2.3](#23-hard-constraint-do-not-change-acm-observability)).
 
+This design also assumes, from the provisioning and attribution model:
+
+- **Only clusters provisioned through O-Cloud Manager** (via `ProvisioningRequest`)
+  are in scope — provisioning is what records which physical server each Kubernetes
+  node runs on, and without that link the service cannot tie a node's hardware
+  metrics back to the right server.
+- **The hub's own nodes are not `ClusterResource`s** (local-cluster's NodeCluster
+  has no `clusterResourceIds`), so node-level series from `local-cluster` are not
+  attributed to a ClusterResource; its `baremetal_*` series still attribute to a
+  physical `Resource` through the BMH.
+- **`baremetal_*` also requires the ironic-prometheus-exporter enabled**
+  (`Provisioning.spec.prometheusExporter.enabled`, off by default) with the BMHs
+  still managed by Ironic.
+
 ---
 
 ## 2. Background
@@ -611,6 +625,8 @@ O-Cloud Information Model. The relevant types and their mapping to Thanos:
   labels, `performanceMeasurementDefinitionId` ← dictionary lookup.
   `isSuspect` is set `true` when Thanos marks the point stale/partial, and
   (per interface NOTE on resume) `true` on the first sample after a job resumes.
+  For per-sub-resource measures the record carries the sub-resource labels in
+  `extensions.measurementDimensions` (see the report payload below).
 - **`CollectedMeasurement`** (IM 4.2.0.4.15) — per-`resourceTypeId` catalog
   entry: `performanceMeasurementDefinitionId`, `timeAdded[]`, `timeDeleted[]`,
   `isCurrentlyMeasured`. This is derived bookkeeping (what the job measures over
@@ -635,8 +651,21 @@ PerformanceMeasurementReport
         resourceId
         measurementValues[]  ── MeasurementValue
            performanceMeasureName | performanceMeasurementId,
-           measurementCollectionTime, value, isSuspect
+           measurementCollectionTime, value, isSuspect,
+           extensions.measurementDimensions{}   # e.g. {device: sda} — see below
 ```
+
+**Per-sub-resource dimensions.** Some measures are per sub-resource — filesystem
+per `mountpoint`, disk/network per `device`/`interface` — so one resource and
+definition can yield several values at the same timestamp (e.g. two disks on one
+node). The base `MeasurementValue` has no field to tell them apart, so we carry
+the kept sub-resource labels (the keep-list,
+[5.8.5](#585-building-the-catalog-at-scale)) in the IM's **`extensions`** as a
+`measurementDimensions` map on each value (e.g. `{device: sda}`). This preserves
+every value and keeps them distinguishable without inventing non-standard
+top-level fields or exploding the dictionary into one definition per
+device/mountpoint. Measures intended as a node-level total aggregate the
+sub-resource away in the recipe instead.
 
 This structure drives both the OpenAPI schema for the callback and the
 reporter's result assembly in [4.3](#43-write-path-subscriptions-and-reporting).
@@ -719,16 +748,16 @@ that O-RAN has no field for — the PromQL recipe and the resource-identity labe
 # --- the O-RAN PerformanceMeasureDefinition (standardized fields) ---
 performanceMeasureDefinitionId: 31040dec-…   # synthesized, stable
 performanceMeasureId: 1001                    # synthesized, stable
-measurementName: cpuAverageUtilization
+measurementName: cpuUtilization
 collectionMethod: GAUGE                       # drives the transform
 measurementUnit: percent
 measureObjectClass: KubernetesNode            # owning layer (ClusterResource)
-description: Average CPU utilization over the trailing counterWindow
+description: CPU utilization from the forwarded instance:node_cpu_utilisation:rate1m recording rule (a 1-minute rate, sampled at each forward)
 # --- the Prometheus bridge (our additions, not O-RAN fields) ---
-promql: '100 * (1 - avg by (cluster,instance)(rate(node_cpu_seconds_total{mode="idle", <scope>}[${counterWindow}])))'
+promql: '100 * instance:node_cpu_utilisation:rate1m{${scope}}'
 resourceIdentityLabels: [cluster, instance]   # instance = node FQDN = ClusterResource.Name (spike-confirmed)
-sourceMetrics: [node_cpu_seconds_total]
-counterWindow: 'max(5m, 3 * effective ACM forwarding interval)' # resolve to a duration; independent of query step
+sourceMetrics: [instance:node_cpu_utilisation:rate1m]
+# counterWindow applies only to counter-derived recipes (rate(...[${counterWindow}])); omitted here — the source is a recording rule
 alsoAttachesTo:                               # overlap bucket only (1:1 hosting)
   resourceType: PhysicalServer                # via ClusterResource.ResourceID
 ```
@@ -758,9 +787,10 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   the matching entities and their identity-label matchers (walking the
   `ClusterResource.ResourceID` hosting edge when the scope is the physical layer);
   `measurementSelectionCriteria` → catalog entries → partition by collecting
-  cluster and verified source binding → render `promql` with `${step}`
-  (= `collectionInterval`), `${counterWindow}`, and the resource/source matchers
-  → one Thanos `query_range` per binding. Each selector intersects the resource
+  cluster and verified source binding → render `promql` with the
+  `${scope}`/`${sourceScope}` matchers (and `${counterWindow}` for counter-derived
+  recipes) → one Thanos `query_range` per binding, with the `query_range` `step` =
+  `collectionInterval` (a request parameter, not a PromQL substitution). Each selector intersects the resource
   scope with one exact cluster and that cluster's verified source matchers;
   never combine independent cluster and source regex alternatives. Unresolved
   bindings block execution of their partition. Merge only validated results,
@@ -810,8 +840,9 @@ We do **not** hand-author a recipe per metric. The catalog is mostly generated;
 the hand-written part is small and per-*pattern*:
 
 1. **Assign the resource layer.** Every allow-listed metric is associated with
-   its owning cluster, node or physical server. Pod, container, namespace,
-   service and volume labels remain dimensions within those resource layers;
+   its owning cluster, node or physical server. Workload/sub-resource labels
+   (pod, container, namespace, service, volume) remain dimensions **when they
+   identify the measured resource** — the per-metric keep-list decides (step 2);
    they do not require additional dictionary ResourceTypes. Cluster-associated
    series are not automatically cluster totals. Attribution, unit/type review,
    collection method and any aggregation recipe are separate decisions.
@@ -824,18 +855,23 @@ the hand-written part is small and per-*pattern*:
    provides a unit hint requiring producer validation; `/api/v1/labels` + series
    sampling (when available) give candidate identity labels. IDs are
    stable within the resource class. Default source templates read the forwarded
-   value and keep **only genuine sub-resource labels** as dimensions — a
-   **keep-list** (`device`, `mountpoint`, `interface`, `cpu`, `mode`, `fstype`, …)
-   derived by the generator; `__name__`, `cluster`, identity labels, and ACM
-   collector/Thanos pipeline labels (`pod`, `job`, `tenant_id`, `receive`,
-   `clusterID`) are dropped by default. A keep-list (not a drop-list) is used so an
-   unanticipated pipeline label cannot silently become a dimension: e.g. when a
-   scraped pod restarts, the lookback window briefly holds the old and new `pod`
-   series for the same identity, which — if `pod` were kept — would trip the
-   one-series-per-identity rule and reject the value. Any residual
-   multiple-series-per-identity after the keep-list is applied is a validation
-   error (a missing sub-resource label), surfaced at catalog generation, not
-   silently aggregated. Counter rates
+   value and keep **only genuine sub-resource / measured-identity labels** as
+   dimensions — a **per-metric keep-list** (`device`, `mountpoint`, `interface`,
+   `cpu`, `mode`, `fstype`, …) derived by the generator. **Always dropped:**
+   `__name__`, `cluster`, the resolution identity labels, and pure
+   collector/provenance labels (`tenant_id`, `receive`, `clusterID`).
+   **`pod`/`job` are role-dependent, decided per metric:** kept when the label
+   *identifies the measured resource or component* (a per-pod workload metric; or
+   `process_resident_memory_bytes{job=~"apiserver|etcd"}`, where `job` separates
+   the two series), dropped when it only names the collector/pipeline. A keep-list
+   (not a drop-list) is used so an unanticipated provenance label cannot silently
+   become a dimension. **Collision handling has two stages:** (a) at **catalog
+   generation**, if the kept-dimension set still leaves more than one series per
+   identity it is a validation error (a missing sub-resource label), not a silent
+   aggregation; (b) at **runtime report projection**, if an (identity + kept
+   dimensions) tuple still matches more than one live series — e.g. the old and new
+   `pod` overlapping in the lookback after a restart — the point is reported
+   `DATA_UNAVAILABLE`/`isSuspect`, never an arbitrary pick. Counter rates
    are separate explicit derived definitions using `rate(...[counterWindow])`,
    where the window is independent of the query step and defaults to
    `max(5m, 3 * effective ACM forwarding interval)` to tolerate one missed
