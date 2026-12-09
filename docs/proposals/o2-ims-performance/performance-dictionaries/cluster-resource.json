@@ -2,7 +2,7 @@
   "format": "oran-o2ims-performance-dictionary-draft/v1",
   "status": "DRAFT_REQUIRES_VALIDATION",
   "performanceDictionaryId": "61a852e5-0e07-5398-9549-9a8d3084ae58",
-  "measureObjectClass": "KubernetesNode",
+  "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
   "inventoryResourceTypeId": null,
   "standardsValidation": {
     "wg10DictionarySchema": "NOT_VALIDATED",
@@ -38,7 +38,7 @@
       "measurementName": "allocatableCpuCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Allocatable cpu for the Kubernetes node."
     },
     {
@@ -47,7 +47,7 @@
       "measurementName": "allocatableEphemeralStorageBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Allocatable ephemeral_storage for the Kubernetes node."
     },
     {
@@ -56,7 +56,7 @@
       "measurementName": "allocatableMemoryBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Allocatable memory for the Kubernetes node."
     },
     {
@@ -65,7 +65,7 @@
       "measurementName": "allocatablePods",
       "collectionMethod": "GAUGE",
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Allocatable pods for the Kubernetes node."
     },
     {
@@ -74,7 +74,7 @@
       "measurementName": "capacityCpuCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Capacity cpu for the Kubernetes node."
     },
     {
@@ -83,7 +83,7 @@
       "measurementName": "capacityEphemeralStorageBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Capacity ephemeral_storage for the Kubernetes node."
     },
     {
@@ -92,7 +92,7 @@
       "measurementName": "capacityMemoryBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Capacity memory for the Kubernetes node."
     },
     {
@@ -101,7 +101,7 @@
       "measurementName": "capacityPods",
       "collectionMethod": "GAUGE",
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Capacity pods for the Kubernetes node."
     },
     {
@@ -110,7 +110,7 @@
       "measurementName": "cpuTimeSeconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Cumulative node CPU time, separated by CPU and mode; the counter is returned without rate conversion."
     },
     {
@@ -119,7 +119,7 @@
       "measurementName": "cpuUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "percent",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Node CPU utilization from the existing utilization recording rule, scaled from ratio to percent."
     },
     {
@@ -128,7 +128,7 @@
       "measurementName": "descheduler:nodepressure:cpu:avg1m",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "descheduler:nodepressure:cpu:avg1m: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -137,7 +137,7 @@
       "measurementName": "descheduler:nodeutilization:cpu:avg1m",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "descheduler:nodeutilization:cpu:avg1m: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -146,7 +146,7 @@
       "measurementName": "diskIoUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Per-device I/O busy-time rate from the existing recording rule; the raw disk counter is not required at Thanos."
     },
     {
@@ -155,7 +155,7 @@
       "measurementName": "diskIoWeightedTimeRate",
       "collectionMethod": "GAUGE",
       "measurementUnit": "seconds/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Per-device weighted I/O time rate from the existing recording rule; this value can exceed one."
     },
     {
@@ -164,7 +164,7 @@
       "measurementName": "filesystemAvailBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Filesystem space available to non-root users."
     },
     {
@@ -173,7 +173,7 @@
       "measurementName": "filesystemFreeBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Filesystem free space including reserved blocks."
     },
     {
@@ -182,7 +182,7 @@
       "measurementName": "filesystemSizeBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Filesystem size."
     },
     {
@@ -191,7 +191,7 @@
       "measurementName": "filesystemUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "percent",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Filesystem utilization computed as 100 * (1 - available / size); reserved blocks count as utilized."
     },
     {
@@ -200,7 +200,7 @@
       "measurementName": "instance:node_filesystem_usage:sum",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "instance:node_filesystem_usage:sum: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -209,7 +209,7 @@
       "measurementName": "kube_node_labels",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kube_node_labels: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -218,7 +218,7 @@
       "measurementName": "kube_node_role",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kube_node_role: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -227,7 +227,7 @@
       "measurementName": "kubelet_running_container_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kubelet_running_container_count: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -236,7 +236,7 @@
       "measurementName": "kubelet_runtime_operations",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kubelet_runtime_operations: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -245,7 +245,7 @@
       "measurementName": "kubelet_runtime_operations_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kubelet_runtime_operations_duration_seconds_sum: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -254,7 +254,7 @@
       "measurementName": "kubelet_volume_stats_available_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kubelet_volume_stats_available_bytes: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -263,7 +263,7 @@
       "measurementName": "kubelet_volume_stats_capacity_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "kubelet_volume_stats_capacity_bytes: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -272,7 +272,7 @@
       "measurementName": "legacyAllocatableCpuCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Legacy allocatable-CPU gauge; an alternative to allocatableCpuCores."
     },
     {
@@ -281,7 +281,7 @@
       "measurementName": "legacyAllocatableMemoryBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Legacy allocatable-memory gauge; an alternative to allocatableMemoryBytes."
     },
     {
@@ -290,7 +290,7 @@
       "measurementName": "legacyCapacityCpuCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Legacy CPU-capacity gauge; an alternative to capacityCpuCores."
     },
     {
@@ -299,7 +299,7 @@
       "measurementName": "legacyCapacityPods",
       "collectionMethod": "GAUGE",
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Legacy pod-capacity gauge; an alternative to capacityPods."
     },
     {
@@ -308,7 +308,7 @@
       "measurementName": "load1PerCpu",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "One-minute load average normalized by CPU count, from the existing recording rule."
     },
     {
@@ -317,7 +317,7 @@
       "measurementName": "machine_cpu_cores",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "machine_cpu_cores: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -326,7 +326,7 @@
       "measurementName": "machine_memory_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "machine_memory_bytes: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -335,7 +335,7 @@
       "measurementName": "majorPageFaults",
       "collectionMethod": "GAUGE",
       "measurementUnit": "faults/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Major page-fault rate, already calculated by the source recording rule."
     },
     {
@@ -344,7 +344,7 @@
       "measurementName": "memoryAvailableBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Memory available for new applications, as reported by the node OS."
     },
     {
@@ -353,7 +353,7 @@
       "measurementName": "memoryPressureWaitingRate",
       "collectionMethod": "GAUGE",
       "measurementUnit": "seconds/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Memory-pressure waiting time per second over counterWindow."
     },
     {
@@ -362,7 +362,7 @@
       "measurementName": "memoryPressureWaitingTimeSeconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Cumulative memory-pressure waiting time reported by the node OS."
     },
     {
@@ -371,7 +371,7 @@
       "measurementName": "memoryTotalBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Total memory visible to the node OS."
     },
     {
@@ -380,7 +380,7 @@
       "measurementName": "memoryUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Node memory utilization ratio from the existing recording rule."
     },
     {
@@ -389,7 +389,7 @@
       "measurementName": "networkReceiveDrops",
       "collectionMethod": "GAUGE",
       "measurementUnit": "packets/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Network receive packet-drop rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -398,7 +398,7 @@
       "measurementName": "networkReceiveThroughput",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Network receive byte rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -407,7 +407,7 @@
       "measurementName": "networkTransmitDrops",
       "collectionMethod": "GAUGE",
       "measurementUnit": "packets/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Network transmit packet-drop rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -416,7 +416,7 @@
       "measurementName": "networkTransmitThroughput",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Network transmit byte rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -425,7 +425,7 @@
       "measurementName": "nodeCondition",
       "collectionMethod": null,
       "measurementUnit": "boolean",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Indicator for each node condition and status combination; preserve both dimensions."
     },
     {
@@ -434,7 +434,7 @@
       "measurementName": "nodeUnschedulable",
       "collectionMethod": null,
       "measurementUnit": "boolean",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "One when the node is marked unschedulable, zero otherwise."
     },
     {
@@ -443,7 +443,7 @@
       "measurementName": "node_accelerator_card_info",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "node_accelerator_card_info: forwarded source value associated with the owning KubernetesNode; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -452,7 +452,7 @@
       "measurementName": "numCpu",
       "collectionMethod": "GAUGE",
       "measurementUnit": "count",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Number of CPUs represented by the node recording rule."
     },
     {
@@ -461,7 +461,7 @@
       "measurementName": "swapFreeBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Free swap space visible to the node OS."
     },
     {
@@ -470,7 +470,7 @@
       "measurementName": "swapTotalBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "Total swap space visible to the node OS."
     },
     {
@@ -479,7 +479,7 @@
       "measurementName": "tcpOutSegmentRate",
       "collectionMethod": "GAUGE",
       "measurementUnit": "segments/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "TCP segments sent per second over counterWindow."
     },
     {
@@ -488,7 +488,7 @@
       "measurementName": "tcpRetransmittedSegmentRate",
       "collectionMethod": "GAUGE",
       "measurementUnit": "segments/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "TCP segments retransmitted per second over counterWindow."
     },
     {
@@ -497,7 +497,7 @@
       "measurementName": "tcpSynRetransmissionRate",
       "collectionMethod": "GAUGE",
       "measurementUnit": "segments/s",
-      "measureObjectClass": "KubernetesNode",
+      "measureObjectClass": "oran.o2ims.cluster.ClusterResource",
       "description": "TCP SYN retransmissions per second over counterWindow."
     }
   ],

@@ -37,6 +37,7 @@ change-history: "#appendix-c-document-version-history"
   - [2.2 What ACM Observability provides](#22-what-acm-observability-provides)
   - [2.3 Hard constraint: do not change ACM Observability](#23-hard-constraint-do-not-change-acm-observability)
 - [3. Key Design Decision: Virtual PM Jobs over Thanos](#3-key-design-decision-virtual-pm-jobs-over-thanos)
+- [DD-PERF-001: Measured-object identity via objectClass](#dd-perf-001-measured-object-identity-via-objectclass)
 - [4. Architecture](#4-architecture)
   - [4.1 Component overview](#41-component-overview)
   - [4.2 Read path (measurement retrieval)](#42-read-path-measurement-retrieval)
@@ -295,6 +296,34 @@ because ACM *is* the Performance Measurement Store by design. See
 
 ---
 
+## DD-PERF-001: Measured-object identity via objectClass
+
+A `MeasuredResource` in the spec is identified by `resourceId` / `resourceTypeId`,
+which name an **inventory `Resource`** (`O2ims_InfrastructureInventory`, interface
+clause 3.7.6.2 / O-Cloud IM 4.2.0.4). But a performance measure's owning object is
+often a **`ClusterResource`** or **`NodeCluster`**, which live in the
+**`O2ims_InfrastructureCluster`** namespace — `resourceId` cannot name them. The
+alarms service already solved the identical cross-namespace problem for
+`AlarmEventRecord` with a namespace-agnostic triple
+(`objectClass` + `objectId` + `objectTypeId`), where `objectClass` is the
+fully-qualified class (e.g. `oran.o2ims.cluster.NodeCluster`,
+`oran.o2ims.resource.Resource`); this was also raised in review (PR 5313,
+alegacy — "a generic `objectId` like we suggested for the alarms").
+
+**Decision:** the Performance service identifies the measured object the same way.
+Every `MeasuredResource` / `PerformanceMeasurementRecord` carries, and the service
+populates, **`objectClass` + `objectId` + `objectTypeId`**, with `objectClass` ∈
+{`oran.o2ims.resource.Resource`, `oran.o2ims.cluster.ClusterResource`,
+`oran.o2ims.cluster.NodeCluster`}. The spec's `resourceId` / `resourceTypeId` are
+**retained in the schema** (defined optional/nullable in our `openapi.yaml`) for
+shape-compatibility but **left unset** — `objectClass`/`objectId`/`objectTypeId`
+are authoritative, and consumers must read `objectClass` to resolve the id against
+the correct server. This is a deliberate deviation from the spec's `resources`
+binding, consistent with the alarms precedent, and is catalogued in
+[§9.3](#93-deferred-by-explicit-choice).
+
+---
+
 ## 4. Architecture
 
 ### 4.1 Component overview
@@ -492,32 +521,41 @@ distinct entities**, not a single resource:
   host via **`ClusterResource.ResourceID → Resource`** (the hosting edge).
 
 A bare-metal server maps **1:1** to a Kubernetes node (`ClusterResource`); there
-is no virtualized/VM-node case. Metrics partition by the layer that produces them — but all arrive
+is no virtualized/VM-node case. Each metric belongs to **exactly one** owning
+layer, chosen by **what it measures, not who scraped it** — all series arrive
 through a **single query source, ACM Observability Thanos** (see
 [5.3.1](#531-single-source-via-acm-thanos)):
 
-| Bucket | Producer → how it reaches ACM Thanos | Attaches to | Join label(s) |
+| Metric class | Producer → how it reaches ACM Thanos | Owner (`objectClass`) | Join label(s) |
 |---|---|---|---|
-| Server-only — thermal, fan, power/drive status (`baremetal_*`) | `metal3-ironic-prometheus-exporter` (hub) → hub Prometheus → ACM `local-cluster` collector → Thanos (needs custom allowlist) | physical `Resource` only | `node_name` → BMH → `Resource` |
-| Node-only — kubelet, pod capacity/allocatable, logical FS | kube-state / kubelet → spoke collector → Thanos | `ClusterResource` only | `(cluster, instance)` |
-| Overlap — CPU, memory, NIC/disk | node-exporter → spoke collector → Thanos | **both**, via the hosting edge | `(cluster, instance)` |
+| Server hardware — `baremetal_*` (thermal/fan/power/drive) + node-exporter sensors (`node_hwmon_*`, `node_edac_*`, RAPL, DMI) | ironic + node-exporter | `oran.o2ims.resource.Resource` | `node_name`→BMH, or `(cluster,instance)`→hosting edge |
+| Node / OS view — CPU, memory, logical FS, network, load, page faults, kubelet | node-exporter / kube-state / kubelet → spoke collector → Thanos | `ClusterResource` (`oran.o2ims.cluster.ClusterResource`) | `(cluster, instance)` |
+| Cluster aggregate — `cluster:*` recording rules | spoke collector → Thanos | `NodeCluster` (`oran.o2ims.cluster.NodeCluster`) | `cluster` |
 
-For the **overlap** bucket, node-exporter reports the OS's view of the physical
-server's devices, so the series is genuinely a property of both the Kubernetes
-node and the physical server. Because hosting is **1:1**, the same series/value
-attaches directly to both the `ClusterResource` and (through `ResourceID`) the
-physical `Resource`.
+**Single owner, not dual attribution.** node-exporter is a *producer*, not an
+owning layer: it runs in the node's OS but reports two kinds of thing. OS/node
+measurements (CPU, memory, logical filesystems, network, load) belong to the
+**`ClusterResource`**. Hardware measurements it happens to read through the OS
+(`node_hwmon_temp_celsius`, EDAC ECC errors, RAPL power) are properties of the
+**physical `Resource`** — the same physical thing as the Redfish `baremetal_*`
+series, just a second source — so they are owned by `Resource`, not the node. The
+mapping-policy ([5.8.5](#585-building-the-catalog-at-scale)) assigns each metric
+to its single owning layer; there is no dual attachment.
 
 **Resolver.** The resolver queries the inventory upstreams (resource-server and
 cluster-server) via the shared
 `internal/service/common/clients/{clusterserver,resourceserver}` clients — the
 same way §4.2 obtains its clients, since the alarms `internal/infrastructure`
 wrapper is alarms-internal and not importable from another service. It resolves
-entities and walks the `ClusterResource.ResourceID` hosting edge. Given a job's `resourceScopeCriteria`, it (1) selects the target
+entities and walks the `ClusterResource.ResourceID` hosting edge (used to resolve
+a Resource-owned node-exporter metric to its physical `Resource`, not for dual
+attribution). Given a job's `resourceScopeCriteria`, it (1) selects the target
 ResourceType(s), (2) resolves matching entities, (3) maps each to its Thanos
-identity labels, and (4) emits records with the `resourceId` / `resourceTypeId`
-of the scoped layer. An empty/match-nothing scope yields an empty result, not an
-error.
+identity labels, and (4) emits records identifying the **single owning object** by
+**`objectClass` + `objectId` + `objectTypeId`** (the spec's `resourceId` /
+`resourceTypeId` are retained in the schema but left unset — see
+[5.7](#57-measurement-data-and-report-payload-from-o-cloud-im-ref-36)). An
+empty/match-nothing scope yields an empty result, not an error.
 
 **Scope contract.** `resourceScopeCriteria` is a set of key/value filters over
 inventory attributes (clause 3.7.6.2). Supported keys: **`resourceTypeId`**
@@ -626,16 +664,23 @@ The interface spec (clause 3.7) defers the measurement-value schemas to the
 O-Cloud Information Model. The relevant types and their mapping to Thanos:
 
 - **`PerformanceMeasurementRecord`** (IM 4.2.0.4.12) — a single collected
-  sample: `performanceMeasurementJobId`, `resourceId`,
+  sample: `performanceMeasurementJobId`, the measured-object identity,
   `performanceMeasurementDefinitionId`, `timeStamp`, `measurementValue` (Any),
   and **`isSuspect`** (boolean; "anomalous behaviour detected on the resource
-  during the last collection interval"). We **project each Thanos
-  sample** into this shape at query time: `timeStamp` ← sample time,
-  `measurementValue` ← sample value, `resourceId` ← reverse-mapped from series
-  labels, `performanceMeasurementDefinitionId` ← dictionary lookup.
-  `isSuspect` is set `true` when Thanos marks the point stale/partial, and
-  (per interface NOTE on resume) `true` on the first sample after a job resumes.
-  For per-sub-resource measures the record carries the sub-resource labels in
+  during the last collection interval"). **Measured-object identity:** we identify
+  the owning object with **`objectClass` + `objectId` + `objectTypeId`** (the
+  namespace-agnostic model the alarms service already uses,
+  [DD-PERF-001](#dd-perf-001-measured-object-identity-via-objectclass));
+  the spec's `resourceId` / `resourceTypeId` are retained in the schema but left
+  unset, because they can only name inventory `Resource`s and most measures own a
+  cluster-server `ClusterResource`/`NodeCluster` ([5.3](#53-resource-scope-resolution-and-layered-attribution)).
+  We **project each Thanos sample** into this shape at query time: `timeStamp` ←
+  sample time, `measurementValue` ← sample value, `objectClass`/`objectId`/
+  `objectTypeId` ← reverse-mapped from series labels, and
+  `performanceMeasurementDefinitionId` ← dictionary lookup. `isSuspect` is set
+  `true` when Thanos marks the point stale/partial, and (per interface NOTE on
+  resume) `true` on the first sample after a job resumes. For per-sub-resource
+  measures the record carries the sub-resource labels in
   `extensions.measurementDimensions` (see the report payload below).
 - **`CollectedMeasurement`** (IM 4.2.0.4.15) — per-`resourceTypeId` catalog
   entry: `performanceMeasurementDefinitionId`, `timeAdded[]`, `timeDeleted[]`,
@@ -657,8 +702,9 @@ PerformanceMeasurementReport
   performanceSubscriptionId, consumerPerformanceSubscriptionId
   jobReports[]  ── JobReport (one per subscribed job)
      performanceJobId, consumerJobId
-     measuredResources[]  ── ResourceReport (one per resource)
-        resourceId
+     measuredResources[]  ── ResourceReport (one per measured object)
+        objectClass, objectId, objectTypeId    # owning object — used
+        resourceId, resourceTypeId             # spec fields — retained, left unset
         measurementValues[]  ── MeasurementValue
            performanceMeasureName | performanceMeasurementId,
            measurementCollectionTime, value, isSuspect,
@@ -705,8 +751,8 @@ value/record types and defers them to the O-Cloud IM.
 compliant *wire format*. Delivering raw Prometheus (exposition text or raw
 PromQL JSON) over O2 fails on media type (clause 3.1 mandates JSON), on
 structure (must match the IM `PerformanceMeasurementReport`), and on identity
-(O-RAN requires `resourceId` / `performanceMeasurementDefinitionId` UUIDs, which
-Prometheus has no concept of). **Translation into the O-RAN JSON schema is
+(O-RAN requires `objectId` / `objectTypeId` / `performanceMeasurementDefinitionId`
+UUIDs, which Prometheus has no concept of). **Translation into the O-RAN JSON schema is
 therefore mandatory** — it is what makes the implementation compliant, not an
 optimization. The SMO never sees Prometheus format; a Prom-native endpoint may
 only exist as a non-standard extra, outside O2 conformance.
@@ -751,11 +797,11 @@ fixes a distinguishing label (e.g. `process_resident_memory_bytes`
 #### 5.8.3 Catalog entry schema
 
 The catalog is a populated `PerformanceMeasureDictionary` **per ResourceType**.
-Each metric is assigned to its **owning layer** ([5.3](#53-resource-scope-resolution-and-layered-attribution)):
-most metrics produce **one** definition in their owning type's dictionary;
-overlap (hardware-device) metrics additionally get an entry under the physical
-`Resource` type via the hosting edge; cluster/pool aggregates are **separate**
-definitions with their own PromQL (not reuse of the base series). Each entry is a
+Each metric is assigned to its **single owning layer** ([5.3](#53-resource-scope-resolution-and-layered-attribution)):
+one definition in that owning type's dictionary (OS/node → `ClusterResource`,
+hardware → `Resource`, aggregates → `NodeCluster`); there is no dual attachment.
+Cluster/pool aggregates are **separate** definitions with their own PromQL (not
+reuse of the base series). Each entry is a
 real `PerformanceMeasureDefinition` **plus** the two facts Prometheus carries
 that O-RAN has no field for — the PromQL recipe and the resource-identity labels:
 
@@ -766,7 +812,7 @@ performanceMeasureId: 1001                    # synthesized, stable
 measurementName: cpuUtilization
 collectionMethod: GAUGE                       # drives the transform
 measurementUnit: percent
-measureObjectClass: KubernetesNode            # owning layer (ClusterResource)
+measureObjectClass: oran.o2ims.cluster.ClusterResource   # single owning objectClass (FQN)
 description: CPU utilization from the forwarded instance:node_cpu_utilisation:rate1m recording rule (a 1-minute rate, sampled at each forward)
 # --- the Prometheus bridge (our additions, not O-RAN fields) ---
 promql: '100 * instance:node_cpu_utilisation:rate1m{${scope}${sourceScope}}'
@@ -774,16 +820,17 @@ resourceIdentityLabels: [cluster, instance]   # instance = node FQDN = ClusterRe
 sourceMetrics: [instance:node_cpu_utilisation:rate1m]
 measurementDimensionLabels: []                # concrete per-metric keep-list — the field that drives projection and extensions.measurementDimensions; [] here (one series per node), e.g. [job] for process_resident_memory_bytes, [device] for disk, [mountpoint] for filesystem
 # counterWindow applies only to counter-derived recipes (rate(...[${counterWindow}])); omitted here — the source is a recording rule
-alsoAttachesTo:                               # overlap bucket only (1:1 hosting)
-  resourceType: PhysicalServer                # via ClusterResource.ResourceID
+# emitted identity: objectClass = measureObjectClass; objectId/objectTypeId resolved from resourceIdentityLabels (spec resourceId/resourceTypeId left unset, DD-PERF-001)
 ```
 
-Node-only metrics omit `alsoAttachesTo`. Server-only (hardware) metrics have
-`measureObjectClass: PhysicalServer`, `resourceIdentityLabels` on the BMH/node
-name, and resolve directly on the BMH-keyed `Resource` (arriving via
-`cluster=local-cluster`, [5.3.1](#531-single-source-via-acm-thanos)). All
-recipes group by **`instance`, not `node`** — node-exporter carries no `node`
-label in ACM (spike-confirmed).
+Each metric has a **single** `measureObjectClass` (no `alsoAttachesTo`). Server
+hardware metrics carry `measureObjectClass: oran.o2ims.resource.Resource`:
+`baremetal_*` resolve directly on the BMH-keyed `Resource` (via
+`cluster=local-cluster`, [5.3.1](#531-single-source-via-acm-thanos)), while
+hardware metrics read by node-exporter resolve to the physical `Resource` through
+the `(cluster,instance)` → `ClusterResource` → hosting-edge path. All recipes
+group by **`instance`, not `node`** — node-exporter carries no `node` label in ACM
+(spike-confirmed).
 
 The query **`step`** is the job's `collectionInterval`; **`counterWindow`** is a
 *separate* `rate()`/`increase()` window for counter-backed recipes, set long
@@ -843,12 +890,12 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   reflects the verified read view; later ingestion may revise historical data.
 
 - **Reverse (project):** each returned series → read its `resourceIdentityLabels`
-  → resolve to the entity at the **scoped layer** (ClusterResource directly, or
+  → resolve to the entity at the **owning layer** (ClusterResource directly, or
   the physical `Resource` through the hosting edge) → emit a
-  `PerformanceMeasurementRecord` with that layer's `resourceId` /
-  `resourceTypeId`, `performanceMeasurementDefinitionId` from the entry, value
-  after transform, `timeStamp` from the sample, `isSuspect` from
-  staleness/resolution.
+  `PerformanceMeasurementRecord` identifying that object by `objectClass` /
+  `objectId` / `objectTypeId` (DD-PERF-001; spec `resourceId` / `resourceTypeId`
+  left unset), `performanceMeasurementDefinitionId` from the entry, value after
+  transform, `timeStamp` from the sample, `isSuspect` from staleness/resolution.
 
 #### 5.8.5 Building the catalog at scale
 
@@ -1139,6 +1186,13 @@ These land in **P4** (subscriptions), alongside the NOTIFICATION reporter.
   data model includes them; delivery is deferred. Design options (FILE via
   XML/pull, STREAM via Kafka) are detailed in
   [§10.5](#105-delivery-mechanisms).
+- **Measured-object identity via `objectClass`** (deviation, not deferral) — the
+  measured object is identified by `objectClass`/`objectId`/`objectTypeId`; the
+  spec's `resourceId`/`resourceTypeId` are retained but left unset, because they
+  can only name inventory `Resource`s while most measures own a cluster-server
+  `ClusterResource`/`NodeCluster`. Deliberate deviation from the spec's `resources`
+  binding, matching the alarms model — see
+  [DD-PERF-001](#dd-perf-001-measured-object-identity-via-objectclass).
 
 ### 9.4 Thin / partially covered
 

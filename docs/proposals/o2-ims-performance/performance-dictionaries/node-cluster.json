@@ -2,7 +2,7 @@
   "format": "oran-o2ims-performance-dictionary-draft/v1",
   "status": "DRAFT_REQUIRES_VALIDATION",
   "performanceDictionaryId": "18a690d0-9d2e-5de6-947b-0f436098edf0",
-  "measureObjectClass": "NodeCluster",
+  "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
   "inventoryResourceTypeId": null,
   "standardsValidation": {
     "wg10DictionarySchema": "NOT_VALIDATED",
@@ -38,7 +38,7 @@
       "measurementName": "ALERTS",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "ALERTS: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -47,7 +47,7 @@
       "measurementName": "acm_managed_cluster_labels",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_managed_cluster_labels: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -56,7 +56,7 @@
       "measurementName": "acm_rs:cluster:cpu_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:cluster:cpu_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -65,7 +65,7 @@
       "measurementName": "acm_rs:cluster:cpu_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:cluster:cpu_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -74,7 +74,7 @@
       "measurementName": "acm_rs:cluster:cpu_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:cluster:cpu_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -83,7 +83,7 @@
       "measurementName": "acm_rs:cluster:memory_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:cluster:memory_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -92,7 +92,7 @@
       "measurementName": "acm_rs:cluster:memory_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:cluster:memory_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -101,7 +101,7 @@
       "measurementName": "acm_rs:cluster:memory_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:cluster:memory_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -110,7 +110,7 @@
       "measurementName": "acm_rs:namespace:cpu_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:cpu_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -119,7 +119,7 @@
       "measurementName": "acm_rs:namespace:cpu_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:cpu_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -128,7 +128,7 @@
       "measurementName": "acm_rs:namespace:cpu_request_hard",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:cpu_request_hard: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -137,7 +137,7 @@
       "measurementName": "acm_rs:namespace:cpu_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:cpu_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -146,7 +146,7 @@
       "measurementName": "acm_rs:namespace:memory_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:memory_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -155,7 +155,7 @@
       "measurementName": "acm_rs:namespace:memory_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:memory_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -164,7 +164,7 @@
       "measurementName": "acm_rs:namespace:memory_request_hard",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:memory_request_hard: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -173,7 +173,7 @@
       "measurementName": "acm_rs:namespace:memory_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs:namespace:memory_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -182,7 +182,7 @@
       "measurementName": "acm_rs_vm:cluster:cpu_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:cluster:cpu_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -191,7 +191,7 @@
       "measurementName": "acm_rs_vm:cluster:cpu_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:cluster:cpu_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -200,7 +200,7 @@
       "measurementName": "acm_rs_vm:cluster:cpu_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:cluster:cpu_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -209,7 +209,7 @@
       "measurementName": "acm_rs_vm:cluster:memory_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:cluster:memory_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -218,7 +218,7 @@
       "measurementName": "acm_rs_vm:cluster:memory_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:cluster:memory_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -227,7 +227,7 @@
       "measurementName": "acm_rs_vm:cluster:memory_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:cluster:memory_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -236,7 +236,7 @@
       "measurementName": "acm_rs_vm:namespace:cpu_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:namespace:cpu_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -245,7 +245,7 @@
       "measurementName": "acm_rs_vm:namespace:cpu_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:namespace:cpu_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -254,7 +254,7 @@
       "measurementName": "acm_rs_vm:namespace:cpu_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:namespace:cpu_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -263,7 +263,7 @@
       "measurementName": "acm_rs_vm:namespace:memory_recommendation",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:namespace:memory_recommendation: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -272,7 +272,7 @@
       "measurementName": "acm_rs_vm:namespace:memory_request",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:namespace:memory_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -281,7 +281,7 @@
       "measurementName": "acm_rs_vm:namespace:memory_usage",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "acm_rs_vm:namespace:memory_usage: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -290,7 +290,7 @@
       "measurementName": "active_streams_lease:grpc_server_handled_total:sum",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "active_streams_lease:grpc_server_handled_total:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -299,7 +299,7 @@
       "measurementName": "active_streams_watch:grpc_server_handled_total:sum",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "active_streams_watch:grpc_server_handled_total:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -308,7 +308,7 @@
       "measurementName": "apiserver_request_duration_seconds:histogram_quantile_99",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_request_duration_seconds:histogram_quantile_99: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -317,7 +317,7 @@
       "measurementName": "apiserver_request_duration_seconds:histogram_quantile_99:instance",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_request_duration_seconds:histogram_quantile_99:instance: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -326,7 +326,7 @@
       "measurementName": "authenticated_user_requests",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "authenticated_user_requests: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -335,7 +335,7 @@
       "measurementName": "authentication_attempts",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "authentication_attempts: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -344,7 +344,7 @@
       "measurementName": "cluster:policy_governance_info:propagated_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster:policy_governance_info:propagated_count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -353,7 +353,7 @@
       "measurementName": "cluster:policy_governance_info:propagated_noncompliant_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster:policy_governance_info:propagated_noncompliant_count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -362,7 +362,7 @@
       "measurementName": "cluster:usage:resources:sum",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster:usage:resources:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -371,7 +371,7 @@
       "measurementName": "clusterContainerCpuSharesRatio",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Precomputed cluster container CPU shares ratio; confirm its denominator from the deployed rule."
     },
     {
@@ -380,7 +380,7 @@
       "measurementName": "clusterContainerCpuUsageRatio",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Precomputed cluster container CPU usage ratio; confirm its denominator from the deployed rule."
     },
     {
@@ -389,7 +389,7 @@
       "measurementName": "clusterCpuCapacityCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster CPU capacity in cores from the existing recording rule."
     },
     {
@@ -398,7 +398,7 @@
       "measurementName": "clusterCpuUsageCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster CPU usage in cores from the existing recording rule."
     },
     {
@@ -407,7 +407,7 @@
       "measurementName": "clusterCpuUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster CPU utilization ratio from the existing recording rule."
     },
     {
@@ -416,7 +416,7 @@
       "measurementName": "clusterMemoryAvailableBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster total available node memory from the existing recording rule."
     },
     {
@@ -425,7 +425,7 @@
       "measurementName": "clusterMemoryCapacityBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster memory capacity in bytes from the existing recording rule."
     },
     {
@@ -434,7 +434,7 @@
       "measurementName": "clusterMemoryUsageBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster memory usage in bytes from the existing recording rule."
     },
     {
@@ -443,7 +443,7 @@
       "measurementName": "clusterMemoryUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster memory utilization ratio from the existing recording rule."
     },
     {
@@ -452,7 +452,7 @@
       "measurementName": "clusterRequestedCpuCores",
       "collectionMethod": "GAUGE",
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster sum of CPU requests selected by the existing collection-time recording rule."
     },
     {
@@ -461,7 +461,7 @@
       "measurementName": "clusterRequestedMemoryBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Cluster sum of memory requests selected by the existing collection-time recording rule."
     },
     {
@@ -470,7 +470,7 @@
       "measurementName": "cluster_health_components_map",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_health_components_map: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -479,7 +479,7 @@
       "measurementName": "cluster_infrastructure_provider",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_infrastructure_provider: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -488,7 +488,7 @@
       "measurementName": "cluster_operator_conditions",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_operator_conditions: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -497,7 +497,7 @@
       "measurementName": "cluster_operator_up",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_operator_up: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -506,7 +506,7 @@
       "measurementName": "cluster_policy_governance_info",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_policy_governance_info: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -515,7 +515,7 @@
       "measurementName": "cluster_version",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_version: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -524,7 +524,7 @@
       "measurementName": "cluster_version_payload",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cluster_version_payload: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -533,7 +533,7 @@
       "measurementName": "cnv:vmi_status_running:count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "cnv:vmi_status_running:count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -542,7 +542,7 @@
       "measurementName": "console_url",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "console_url: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -551,7 +551,7 @@
       "measurementName": "container_cpu_cfs_periods_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_cpu_cfs_periods_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -560,7 +560,7 @@
       "measurementName": "container_cpu_cfs_throttled_periods_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_cpu_cfs_throttled_periods_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -569,7 +569,7 @@
       "measurementName": "container_memory_cache",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_memory_cache: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -578,7 +578,7 @@
       "measurementName": "container_memory_rss",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_memory_rss: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -587,7 +587,7 @@
       "measurementName": "container_memory_rss:sum",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_memory_rss:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -596,7 +596,7 @@
       "measurementName": "container_memory_swap",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_memory_swap: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -605,7 +605,7 @@
       "measurementName": "container_memory_working_set_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_memory_working_set_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -614,7 +614,7 @@
       "measurementName": "container_spec_cpu_quota",
       "collectionMethod": null,
       "measurementUnit": "microseconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "container_spec_cpu_quota: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -623,7 +623,7 @@
       "measurementName": "coredns_dns_request_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "coredns_dns_request_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -632,7 +632,7 @@
       "measurementName": "coredns_dns_requests_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "coredns_dns_requests_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -641,7 +641,7 @@
       "measurementName": "coredns_forward_responses_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "coredns_forward_responses_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -650,7 +650,7 @@
       "measurementName": "csv_abnormal",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "csv_abnormal: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -659,7 +659,7 @@
       "measurementName": "csv_succeeded",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "csv_succeeded: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -668,7 +668,7 @@
       "measurementName": "descheduler:averageworkersutilization:cpu:avg1m",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "descheduler:averageworkersutilization:cpu:avg1m: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -677,7 +677,7 @@
       "measurementName": "etcd_debugging_mvcc_db_total_size_in_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_debugging_mvcc_db_total_size_in_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -686,7 +686,7 @@
       "measurementName": "etcd_debugging_snap_save_total_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_debugging_snap_save_total_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -695,7 +695,7 @@
       "measurementName": "etcd_disk_backend_commit_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_backend_commit_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -704,7 +704,7 @@
       "measurementName": "etcd_disk_backend_commit_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_backend_commit_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -713,7 +713,7 @@
       "measurementName": "etcd_disk_wal_fsync_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_wal_fsync_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -722,7 +722,7 @@
       "measurementName": "etcd_disk_wal_fsync_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_wal_fsync_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -731,7 +731,7 @@
       "measurementName": "etcd_network_client_grpc_received_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_client_grpc_received_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -740,7 +740,7 @@
       "measurementName": "etcd_network_client_grpc_sent_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_client_grpc_sent_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -749,7 +749,7 @@
       "measurementName": "etcd_network_peer_received_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_peer_received_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -758,7 +758,7 @@
       "measurementName": "etcd_network_peer_sent_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_peer_sent_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -767,7 +767,7 @@
       "measurementName": "etcd_object_counts",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_object_counts: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -776,7 +776,7 @@
       "measurementName": "etcd_server_client_requests_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_client_requests_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -785,7 +785,7 @@
       "measurementName": "etcd_server_has_leader",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_has_leader: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -794,7 +794,7 @@
       "measurementName": "etcd_server_health_failures",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_health_failures: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -803,7 +803,7 @@
       "measurementName": "etcd_server_leader_changes_seen_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_leader_changes_seen_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -812,7 +812,7 @@
       "measurementName": "etcd_server_proposals_applied_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_applied_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -821,7 +821,7 @@
       "measurementName": "etcd_server_proposals_committed_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_committed_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -830,7 +830,7 @@
       "measurementName": "etcd_server_proposals_failed_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_failed_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -839,7 +839,7 @@
       "measurementName": "etcd_server_proposals_pending",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_pending: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -848,7 +848,7 @@
       "measurementName": "etcd_server_quota_backend_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_quota_backend_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -857,7 +857,7 @@
       "measurementName": "go_goroutines",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "go_goroutines: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -866,7 +866,7 @@
       "measurementName": "grpc_server_started_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "grpc_server_started_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -875,7 +875,7 @@
       "measurementName": "haproxy_backend_connection_errors_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_connection_errors_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -884,7 +884,7 @@
       "measurementName": "haproxy_backend_connections_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_connections_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -893,7 +893,7 @@
       "measurementName": "haproxy_backend_current_queue",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_current_queue: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -902,7 +902,7 @@
       "measurementName": "haproxy_backend_http_average_response_latency_milliseconds",
       "collectionMethod": null,
       "measurementUnit": "milliseconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_http_average_response_latency_milliseconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -911,7 +911,7 @@
       "measurementName": "haproxy_backend_max_sessions",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_max_sessions: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -920,7 +920,7 @@
       "measurementName": "haproxy_backend_response_errors_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_response_errors_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -929,7 +929,7 @@
       "measurementName": "haproxy_backend_up",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "haproxy_backend_up: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -938,7 +938,7 @@
       "measurementName": "http_requests_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "http_requests_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -947,7 +947,7 @@
       "measurementName": "kube_daemonset_status_desired_number_scheduled",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_daemonset_status_desired_number_scheduled: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -956,7 +956,7 @@
       "measurementName": "kube_daemonset_status_number_unavailable",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_daemonset_status_number_unavailable: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -965,7 +965,7 @@
       "measurementName": "kube_persistentvolume_status_phase",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_persistentvolume_status_phase: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -974,7 +974,7 @@
       "measurementName": "kube_pod_container_resource_limits",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_limits: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -983,7 +983,7 @@
       "measurementName": "kube_pod_container_resource_limits:sum",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_limits:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -992,7 +992,7 @@
       "measurementName": "kube_pod_container_resource_limits_cpu_cores",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_limits_cpu_cores: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1001,7 +1001,7 @@
       "measurementName": "kube_pod_container_resource_limits_memory_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_limits_memory_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1010,7 +1010,7 @@
       "measurementName": "kube_pod_container_resource_requests",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_requests: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1019,7 +1019,7 @@
       "measurementName": "kube_pod_container_resource_requests:sum",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_requests:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1028,7 +1028,7 @@
       "measurementName": "kube_pod_container_resource_requests_cpu_cores",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_requests_cpu_cores: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1037,7 +1037,7 @@
       "measurementName": "kube_pod_container_resource_requests_memory_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_container_resource_requests_memory_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1046,7 +1046,7 @@
       "measurementName": "kube_pod_info",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_info: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1055,7 +1055,7 @@
       "measurementName": "kube_pod_labels",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_labels: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1064,7 +1064,7 @@
       "measurementName": "kube_pod_owner",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_owner: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1073,7 +1073,7 @@
       "measurementName": "kube_pod_resource_request",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_pod_resource_request: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1082,7 +1082,7 @@
       "measurementName": "kube_resourcequota",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kube_resourcequota: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1091,7 +1091,7 @@
       "measurementName": "kubevirt_hco_system_health_status",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_hco_system_health_status: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1100,7 +1100,7 @@
       "measurementName": "kubevirt_hyperconverged_operator_health_status",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_hyperconverged_operator_health_status: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1109,7 +1109,7 @@
       "measurementName": "kubevirt_vm_cpu_usage_seconds_total",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_cpu_usage_seconds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1118,7 +1118,7 @@
       "measurementName": "kubevirt_vm_create_date_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_create_date_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1127,7 +1127,7 @@
       "measurementName": "kubevirt_vm_disk_allocated_size_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_disk_allocated_size_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1136,7 +1136,7 @@
       "measurementName": "kubevirt_vm_error_status_last_transition_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_error_status_last_transition_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1145,7 +1145,7 @@
       "measurementName": "kubevirt_vm_info",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_info: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1154,7 +1154,7 @@
       "measurementName": "kubevirt_vm_migrating_status_last_transition_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_migrating_status_last_transition_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1163,7 +1163,7 @@
       "measurementName": "kubevirt_vm_non_running_status_last_transition_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_non_running_status_last_transition_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1172,7 +1172,7 @@
       "measurementName": "kubevirt_vm_resource_requests",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_resource_requests: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1181,7 +1181,7 @@
       "measurementName": "kubevirt_vm_running_status_last_transition_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_running_status_last_transition_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1190,7 +1190,7 @@
       "measurementName": "kubevirt_vm_starting_status_last_transition_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vm_starting_status_last_transition_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1199,7 +1199,7 @@
       "measurementName": "kubevirt_vmi_cpu_usage_seconds_total",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_cpu_usage_seconds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1208,7 +1208,7 @@
       "measurementName": "kubevirt_vmi_filesystem_capacity_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_filesystem_capacity_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1217,7 +1217,7 @@
       "measurementName": "kubevirt_vmi_filesystem_used_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_filesystem_used_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1226,7 +1226,7 @@
       "measurementName": "kubevirt_vmi_info",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_info: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1235,7 +1235,7 @@
       "measurementName": "kubevirt_vmi_launcher_memory_overhead_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_launcher_memory_overhead_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1244,7 +1244,7 @@
       "measurementName": "kubevirt_vmi_memory_available_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_memory_available_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1253,7 +1253,7 @@
       "measurementName": "kubevirt_vmi_memory_cached_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_memory_cached_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1262,7 +1262,7 @@
       "measurementName": "kubevirt_vmi_memory_swap_in_traffic_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_memory_swap_in_traffic_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1271,7 +1271,7 @@
       "measurementName": "kubevirt_vmi_memory_swap_out_traffic_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_memory_swap_out_traffic_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1280,7 +1280,7 @@
       "measurementName": "kubevirt_vmi_memory_unused_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_memory_unused_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1289,7 +1289,7 @@
       "measurementName": "kubevirt_vmi_memory_used_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_memory_used_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1298,7 +1298,7 @@
       "measurementName": "kubevirt_vmi_migration_end_time_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_migration_end_time_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1307,7 +1307,7 @@
       "measurementName": "kubevirt_vmi_migration_succeeded",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_migration_succeeded: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1316,7 +1316,7 @@
       "measurementName": "kubevirt_vmi_network_receive_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_network_receive_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1325,7 +1325,7 @@
       "measurementName": "kubevirt_vmi_network_receive_packets_dropped_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_network_receive_packets_dropped_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1334,7 +1334,7 @@
       "measurementName": "kubevirt_vmi_network_receive_packets_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_network_receive_packets_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1343,7 +1343,7 @@
       "measurementName": "kubevirt_vmi_network_transmit_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_network_transmit_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1352,7 +1352,7 @@
       "measurementName": "kubevirt_vmi_network_transmit_packets_dropped_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_network_transmit_packets_dropped_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1361,7 +1361,7 @@
       "measurementName": "kubevirt_vmi_network_transmit_packets_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_network_transmit_packets_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1370,7 +1370,7 @@
       "measurementName": "kubevirt_vmi_phase_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_phase_count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1379,7 +1379,7 @@
       "measurementName": "kubevirt_vmi_status_addresses",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_status_addresses: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1388,7 +1388,7 @@
       "measurementName": "kubevirt_vmi_storage_iops_read_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_storage_iops_read_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1397,7 +1397,7 @@
       "measurementName": "kubevirt_vmi_storage_iops_write_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_storage_iops_write_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1406,7 +1406,7 @@
       "measurementName": "kubevirt_vmi_storage_read_traffic_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_storage_read_traffic_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1415,7 +1415,7 @@
       "measurementName": "kubevirt_vmi_storage_write_traffic_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_storage_write_traffic_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1424,7 +1424,7 @@
       "measurementName": "kubevirt_vmi_vcpu_delay_seconds_total",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_vcpu_delay_seconds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1433,7 +1433,7 @@
       "measurementName": "kubevirt_vmi_vcpu_wait_seconds_total",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmi_vcpu_wait_seconds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1442,7 +1442,7 @@
       "measurementName": "kubevirt_vmsnapshot_succeeded_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "kubevirt_vmsnapshot_succeeded_timestamp_seconds: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1451,7 +1451,7 @@
       "measurementName": "mce_hs_addon_available_hosted_clusters_gauge",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_available_hosted_clusters_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1460,7 +1460,7 @@
       "measurementName": "mce_hs_addon_available_hosted_control_planes_gauge",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_available_hosted_control_planes_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1469,7 +1469,7 @@
       "measurementName": "mce_hs_addon_average_qps_based_hcp_capacity_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_average_qps_based_hcp_capacity_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1478,7 +1478,7 @@
       "measurementName": "mce_hs_addon_deleted_hosted_clusters_gauge",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_deleted_hosted_clusters_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1487,7 +1487,7 @@
       "measurementName": "mce_hs_addon_high_qps_based_hcp_capacity_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_high_qps_based_hcp_capacity_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1496,7 +1496,7 @@
       "measurementName": "mce_hs_addon_hosted_control_planes_status_gauge",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_hosted_control_planes_status_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1505,7 +1505,7 @@
       "measurementName": "mce_hs_addon_hypershift_operator_degraded_bool",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_hypershift_operator_degraded_bool: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1514,7 +1514,7 @@
       "measurementName": "mce_hs_addon_low_qps_based_hcp_capacity_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_low_qps_based_hcp_capacity_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1523,7 +1523,7 @@
       "measurementName": "mce_hs_addon_medium_qps_based_hcp_capacity_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_medium_qps_based_hcp_capacity_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1532,7 +1532,7 @@
       "measurementName": "mce_hs_addon_qps_based_hcp_capacity_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_qps_based_hcp_capacity_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1541,7 +1541,7 @@
       "measurementName": "mce_hs_addon_qps_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_qps_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1550,7 +1550,7 @@
       "measurementName": "mce_hs_addon_request_based_hcp_capacity_current_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_request_based_hcp_capacity_current_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1559,7 +1559,7 @@
       "measurementName": "mce_hs_addon_request_based_hcp_capacity_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_request_based_hcp_capacity_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1568,7 +1568,7 @@
       "measurementName": "mce_hs_addon_total_hosted_control_planes_gauge",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_total_hosted_control_planes_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1577,7 +1577,7 @@
       "measurementName": "mce_hs_addon_worker_node_resource_capacities_gauge",
       "collectionMethod": null,
       "measurementUnit": null,
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "mce_hs_addon_worker_node_resource_capacities_gauge: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1586,7 +1586,7 @@
       "measurementName": "namespace:container_memory_usage_bytes:sum",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "namespace:container_memory_usage_bytes:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1595,7 +1595,7 @@
       "measurementName": "namespace_cpu:kube_pod_container_resource_requests:sum",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "namespace_cpu:kube_pod_container_resource_requests:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1604,7 +1604,7 @@
       "measurementName": "namespace_memory:kube_pod_container_resource_requests:sum",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "namespace_memory:kube_pod_container_resource_requests:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1613,7 +1613,7 @@
       "measurementName": "namespace_workload_pod:kube_pod_owner:relabel",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "namespace_workload_pod:kube_pod_owner:relabel: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1622,7 +1622,7 @@
       "measurementName": "namespace_workload_pod:kube_pod_owner:relabel:avg",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "namespace_workload_pod:kube_pod_owner:relabel:avg: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1631,7 +1631,7 @@
       "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Namespace CPU usage rate in cores from a mixed-calculation recording rule: at each evaluation, prefer the namespace sum of instantaneous CPU rates where present, otherwise use the namespace sum of five-minute rates. The calculation can switch between evaluations and differ between namespaces. This aggregate is distinct from both fixed-calculation measurements; preserve namespace as a dimension."
     },
     {
@@ -1640,7 +1640,7 @@
       "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_irate",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "Instantaneous CPU usage rate in cores using the latest two source samples; preserve per-series dimensions. This is a distinct measurement from the five-minute average rate."
     },
     {
@@ -1649,7 +1649,7 @@
       "measurementName": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m",
       "collectionMethod": null,
       "measurementUnit": "cores",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1658,7 +1658,7 @@
       "measurementName": "policy:policy_governance_info:propagated_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "policy:policy_governance_info:propagated_count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1667,7 +1667,7 @@
       "measurementName": "policy:policy_governance_info:propagated_noncompliant_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "policy:policy_governance_info:propagated_noncompliant_count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1676,7 +1676,7 @@
       "measurementName": "policyreport_info",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "policyreport_info: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1685,7 +1685,7 @@
       "measurementName": "process_cpu_seconds_total",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "process_cpu_seconds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1694,7 +1694,7 @@
       "measurementName": "process_resident_memory_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "process_resident_memory_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1703,7 +1703,7 @@
       "measurementName": "prometheus_operator_reconcile_errors_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "prometheus_operator_reconcile_errors_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1712,7 +1712,7 @@
       "measurementName": "prometheus_operator_reconcile_operations_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "prometheus_operator_reconcile_operations_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1721,7 +1721,7 @@
       "measurementName": "rpc_rate:grpc_server_handled_total:sum_rate",
       "collectionMethod": null,
       "measurementUnit": "requests/s",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "rpc_rate:grpc_server_handled_total:sum_rate: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1730,7 +1730,7 @@
       "measurementName": "sli:apiserver_request_duration_seconds:trend:1m",
       "collectionMethod": null,
       "measurementUnit": "ratio",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "sli:apiserver_request_duration_seconds:trend:1m: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1739,7 +1739,7 @@
       "measurementName": "sum:apiserver_request_total:1h",
       "collectionMethod": null,
       "measurementUnit": "requests/s",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "sum:apiserver_request_total:1h: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1748,7 +1748,7 @@
       "measurementName": "sum:apiserver_request_total:5m",
       "collectionMethod": null,
       "measurementUnit": "requests/s",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "sum:apiserver_request_total:5m: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1757,7 +1757,7 @@
       "measurementName": "up",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "up: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1766,7 +1766,7 @@
       "measurementName": "uwl.ALERTS",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "ALERTS: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1775,7 +1775,7 @@
       "measurementName": "uwl.active_streams_lease:grpc_server_handled_total:sum",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "active_streams_lease:grpc_server_handled_total:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1784,7 +1784,7 @@
       "measurementName": "uwl.active_streams_watch:grpc_server_handled_total:sum",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "active_streams_watch:grpc_server_handled_total:sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1793,7 +1793,7 @@
       "measurementName": "uwl.apiserver_current_inflight_requests",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_current_inflight_requests: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1802,7 +1802,7 @@
       "measurementName": "uwl.apiserver_request_count",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_request_count: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1811,7 +1811,7 @@
       "measurementName": "uwl.apiserver_request_duration_seconds:histogram_quantile_99",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_request_duration_seconds:histogram_quantile_99: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1820,7 +1820,7 @@
       "measurementName": "uwl.apiserver_request_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_request_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1829,7 +1829,7 @@
       "measurementName": "uwl.apiserver_request_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_request_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1838,7 +1838,7 @@
       "measurementName": "uwl.apiserver_storage_objects",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "apiserver_storage_objects: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1847,7 +1847,7 @@
       "measurementName": "uwl.etcd_debugging_mvcc_db_total_size_in_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_debugging_mvcc_db_total_size_in_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1856,7 +1856,7 @@
       "measurementName": "uwl.etcd_debugging_snap_save_total_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_debugging_snap_save_total_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1865,7 +1865,7 @@
       "measurementName": "uwl.etcd_disk_backend_commit_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_backend_commit_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1874,7 +1874,7 @@
       "measurementName": "uwl.etcd_disk_backend_commit_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_backend_commit_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1883,7 +1883,7 @@
       "measurementName": "uwl.etcd_disk_wal_fsync_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_wal_fsync_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1892,7 +1892,7 @@
       "measurementName": "uwl.etcd_disk_wal_fsync_duration_seconds_sum",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_disk_wal_fsync_duration_seconds_sum: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1901,7 +1901,7 @@
       "measurementName": "uwl.etcd_network_client_grpc_received_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_client_grpc_received_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1910,7 +1910,7 @@
       "measurementName": "uwl.etcd_network_client_grpc_sent_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_client_grpc_sent_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1919,7 +1919,7 @@
       "measurementName": "uwl.etcd_network_peer_received_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_peer_received_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1928,7 +1928,7 @@
       "measurementName": "uwl.etcd_network_peer_sent_bytes_total",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_network_peer_sent_bytes_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1937,7 +1937,7 @@
       "measurementName": "uwl.etcd_object_counts",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_object_counts: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1946,7 +1946,7 @@
       "measurementName": "uwl.etcd_server_client_requests_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_client_requests_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1955,7 +1955,7 @@
       "measurementName": "uwl.etcd_server_has_leader",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_has_leader: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1964,7 +1964,7 @@
       "measurementName": "uwl.etcd_server_health_failures",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_health_failures: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1973,7 +1973,7 @@
       "measurementName": "uwl.etcd_server_leader_changes_seen_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_leader_changes_seen_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1982,7 +1982,7 @@
       "measurementName": "uwl.etcd_server_proposals_applied_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_applied_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -1991,7 +1991,7 @@
       "measurementName": "uwl.etcd_server_proposals_committed_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_committed_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2000,7 +2000,7 @@
       "measurementName": "uwl.etcd_server_proposals_failed_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_failed_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2009,7 +2009,7 @@
       "measurementName": "uwl.etcd_server_proposals_pending",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_proposals_pending: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2018,7 +2018,7 @@
       "measurementName": "uwl.etcd_server_quota_backend_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "etcd_server_quota_backend_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2027,7 +2027,7 @@
       "measurementName": "uwl.go_goroutines",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "go_goroutines: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2036,7 +2036,7 @@
       "measurementName": "uwl.grpc_server_handled_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "grpc_server_handled_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2045,7 +2045,7 @@
       "measurementName": "uwl.grpc_server_started_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "grpc_server_started_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2054,7 +2054,7 @@
       "measurementName": "uwl.process_cpu_seconds_total",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "process_cpu_seconds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2063,7 +2063,7 @@
       "measurementName": "uwl.process_resident_memory_bytes",
       "collectionMethod": null,
       "measurementUnit": "bytes",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "process_resident_memory_bytes: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2072,7 +2072,7 @@
       "measurementName": "uwl.rpc_rate:grpc_server_handled_total:sum_rate",
       "collectionMethod": null,
       "measurementUnit": "requests/s",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "rpc_rate:grpc_server_handled_total:sum_rate: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2081,7 +2081,7 @@
       "measurementName": "uwl.sum:apiserver_request_total:1h",
       "collectionMethod": null,
       "measurementUnit": "requests/s",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "sum:apiserver_request_total:1h: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2090,7 +2090,7 @@
       "measurementName": "uwl.sum:apiserver_request_total:5m",
       "collectionMethod": null,
       "measurementUnit": "requests/s",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "sum:apiserver_request_total:5m: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2099,7 +2099,7 @@
       "measurementName": "uwl.up",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "up: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2108,7 +2108,7 @@
       "measurementName": "uwl.workqueue_adds_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "workqueue_adds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2117,7 +2117,7 @@
       "measurementName": "uwl.workqueue_depth",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "workqueue_depth: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2126,7 +2126,7 @@
       "measurementName": "uwl.workqueue_queue_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "workqueue_queue_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2135,7 +2135,7 @@
       "measurementName": "workqueue_adds_total",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "workqueue_adds_total: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2144,7 +2144,7 @@
       "measurementName": "workqueue_depth",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "workqueue_depth: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     },
     {
@@ -2153,7 +2153,7 @@
       "measurementName": "workqueue_queue_duration_seconds_bucket",
       "collectionMethod": null,
       "measurementUnit": "count",
-      "measureObjectClass": "NodeCluster",
+      "measureObjectClass": "oran.o2ims.cluster.NodeCluster",
       "description": "workqueue_queue_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     }
   ],

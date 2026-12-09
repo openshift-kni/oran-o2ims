@@ -2,7 +2,7 @@
   "format": "oran-o2ims-performance-dictionary-draft/v1",
   "status": "DRAFT_REQUIRES_VALIDATION",
   "performanceDictionaryId": "dd72c74c-0efa-5e98-9ab9-f66abe5b507e",
-  "measureObjectClass": "PhysicalServer",
+  "measureObjectClass": "oran.o2ims.resource.Resource",
   "inventoryResourceTypeId": null,
   "standardsValidation": {
     "wg10DictionarySchema": "NOT_VALIDATED",
@@ -38,7 +38,7 @@
       "measurementName": "baremetal_drive_status",
       "collectionMethod": null,
       "measurementUnit": "status",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "Drive health/status code reported by the Ironic exporter for a physical server; retain per-drive and sensor labels."
     },
     {
@@ -47,7 +47,7 @@
       "measurementName": "baremetal_fan_status",
       "collectionMethod": null,
       "measurementUnit": "status",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "Fan health/status code reported by the Ironic exporter for a physical server; retain per-fan and sensor labels."
     },
     {
@@ -56,7 +56,7 @@
       "measurementName": "baremetal_last_payload_timestamp_seconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "Unix timestamp in seconds of the latest exported payload for a physical server; this value describes telemetry freshness, not power or utilization."
     },
     {
@@ -65,7 +65,7 @@
       "measurementName": "baremetal_power_status",
       "collectionMethod": null,
       "measurementUnit": "status",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "Power health/status code reported by the Ironic exporter for a physical server; this is not a measurement of power draw in watts."
     },
     {
@@ -74,7 +74,7 @@
       "measurementName": "baremetal_temp_cpu_celsius",
       "collectionMethod": null,
       "measurementUnit": "celsius",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "CPU temperature reported by the Ironic exporter for a physical server; retain the individual sensor labels."
     },
     {
@@ -83,7 +83,7 @@
       "measurementName": "baremetal_temp_systemboard_celsius",
       "collectionMethod": null,
       "measurementUnit": "celsius",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "System-board temperature reported by the Ironic exporter for a physical server; retain the individual sensor labels."
     },
     {
@@ -92,7 +92,7 @@
       "measurementName": "baremetal_temperature_status",
       "collectionMethod": null,
       "measurementUnit": "status",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "Temperature health/status code reported by the Ironic exporter for a physical server; retain individual sensor labels."
     },
     {
@@ -101,7 +101,7 @@
       "measurementName": "cpuTimeSeconds",
       "collectionMethod": null,
       "measurementUnit": "seconds",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Cumulative node CPU time, separated by CPU and mode; the counter is returned without rate conversion."
     },
     {
@@ -110,7 +110,7 @@
       "measurementName": "cpuUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "percent",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Node CPU utilization from the existing utilization recording rule, scaled from ratio to percent."
     },
     {
@@ -119,7 +119,7 @@
       "measurementName": "diskIoUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Per-device I/O busy-time rate from the existing recording rule; the raw disk counter is not required at Thanos."
     },
     {
@@ -128,7 +128,7 @@
       "measurementName": "diskIoWeightedTimeRate",
       "collectionMethod": "GAUGE",
       "measurementUnit": "seconds/s",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Per-device weighted I/O time rate from the existing recording rule; this value can exceed one."
     },
     {
@@ -137,7 +137,7 @@
       "measurementName": "load1PerCpu",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. One-minute load average normalized by CPU count, from the existing recording rule."
     },
     {
@@ -146,7 +146,7 @@
       "measurementName": "memoryAvailableBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Memory available for new applications, as reported by the node OS."
     },
     {
@@ -155,7 +155,7 @@
       "measurementName": "memoryTotalBytes",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Total memory visible to the node OS."
     },
     {
@@ -164,7 +164,7 @@
       "measurementName": "memoryUtilization",
       "collectionMethod": "GAUGE",
       "measurementUnit": "ratio",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Node memory utilization ratio from the existing recording rule."
     },
     {
@@ -173,7 +173,7 @@
       "measurementName": "networkReceiveDrops",
       "collectionMethod": "GAUGE",
       "measurementUnit": "packets/s",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Network receive packet-drop rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -182,7 +182,7 @@
       "measurementName": "networkReceiveThroughput",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes/s",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Network receive byte rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -191,7 +191,7 @@
       "measurementName": "networkTransmitDrops",
       "collectionMethod": "GAUGE",
       "measurementUnit": "packets/s",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Network transmit packet-drop rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -200,7 +200,7 @@
       "measurementName": "networkTransmitThroughput",
       "collectionMethod": "GAUGE",
       "measurementUnit": "bytes/s",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Network transmit byte rate excluding loopback, already calculated by the source recording rule."
     },
     {
@@ -209,7 +209,7 @@
       "measurementName": "numCpu",
       "collectionMethod": "GAUGE",
       "measurementUnit": "count",
-      "measureObjectClass": "PhysicalServer",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
       "description": "One-to-one bare-metal host OS view. Number of CPUs represented by the node recording rule."
     }
   ],

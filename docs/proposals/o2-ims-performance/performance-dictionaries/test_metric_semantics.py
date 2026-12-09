@@ -31,7 +31,7 @@ class CpuRateIdentityTests(unittest.TestCase):
             mapping["measurementName"]: mapping
             for mapping in mappings["mappings"]
             if mapping["sourceChannel"] == "metrics_list.yaml"
-            and mapping["measureObjectClass"] == "NodeCluster"
+            and mapping["measureObjectClass"] == "oran.o2ims.cluster.NodeCluster"
         }
         coverage = json.loads((ROOT / "coverage.json").read_text())
         cls.coverage = {
