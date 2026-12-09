@@ -897,6 +897,25 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   left unset), `performanceMeasurementDefinitionId` from the entry, value after
   transform, `timeStamp` from the sample, `isSuspect` from staleness/resolution.
 
+- **Collection time.** `measurementCollectionTime` is the **actual source sample
+  timestamp**, never the evaluation/step time. On the raw-read path it is the
+  selected event's time; on the ordinary `query_range` path it is obtained from a
+  companion `timestamp(<series>)` query on the same grid (e.g. a node CPU query
+  evaluated at `18:30:00` whose newest forwarded sample is `18:27:44.792` reports
+  `18:27:44.792`, not `18:30:00`). If a value is recoverable but its source
+  timestamp cannot be established, emit **DATA UNAVAILABLE** rather than stamping
+  the value with the step time.
+
+- **Multi-input recipes.** A recipe that combines several series (e.g.
+  `filesystemUtilization = 100*(1 - node_filesystem_avail_bytes /
+  node_filesystem_size_bytes)`) accepts a tuple only when every required input
+  resolves within lookback **and** the inputs' sample times agree within a bounded
+  **skew ≤ one effective collection interval**. `measurementCollectionTime` is then
+  the **oldest contributing input's** timestamp (the result is only as current as
+  its stalest input). The series/mount is reported **DATA UNAVAILABLE** when any
+  required input is missing or stale in lookback, or the inter-input skew exceeds
+  the bound.
+
 #### 5.8.5 Building the catalog at scale
 
 We do **not** hand-author a recipe per metric. The catalog is mostly generated;
