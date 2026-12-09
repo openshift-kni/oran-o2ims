@@ -335,7 +335,7 @@ github.com/oapi-codegen/oapi-codegen/v2/internal/overlay
 github.com/oapi-codegen/oapi-codegen/v2/internal/overlay/legacyjsonpath
 github.com/oapi-codegen/oapi-codegen/v2/pkg/codegen
 github.com/oapi-codegen/oapi-codegen/v2/pkg/util
-# github.com/oapi-codegen/runtime v1.9.1
+# github.com/oapi-codegen/runtime v1.10.0
 ## explicit; go 1.26.0
 github.com/oapi-codegen/runtime
 github.com/oapi-codegen/runtime/internal/jsoncodec
