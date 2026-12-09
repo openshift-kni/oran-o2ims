@@ -51,6 +51,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
@@ -62,6 +63,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -94,6 +96,31 @@ func makePod(namespace, serverName string) *corev1.Pod {
 				{
 					Type:   corev1.PodReady,
 					Status: corev1.ConditionTrue,
+				},
+			},
+		},
+	}
+}
+
+func makeDeployment(name string, available corev1.ConditionStatus) *appsv1.Deployment {
+	reason := "MinimumReplicasAvailable"
+	message := "Deployment has minimum availability."
+	if available != corev1.ConditionTrue {
+		reason = "MinimumReplicasUnavailable"
+		message = "Deployment does not have minimum availability."
+	}
+	return &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: ctlrutils.InventoryNamespace,
+		},
+		Status: appsv1.DeploymentStatus{
+			Conditions: []appsv1.DeploymentCondition{
+				{
+					Type:    appsv1.DeploymentAvailable,
+					Status:  available,
+					Reason:  reason,
+					Message: message,
 				},
 			},
 		},
@@ -142,6 +169,7 @@ var _ = Describe("Inventory Controller", func() {
 				makePod(ns.Name, ctlrutils.InventoryAlarmServerName),
 				makePod(ns.Name, ctlrutils.InventoryArtifactsServerName),
 				makePod(ns.Name, ctlrutils.InventoryProvisioningServerName),
+				makePod(ns.Name, ctlrutils.HardwareManagerServerName),
 			}
 
 			cv := &openshiftv1.ClusterVersion{
@@ -608,5 +636,540 @@ var _ = Describe("Inventory Controller", func() {
 					"TLS_PROFILE_GROUPS should reflect the updated groups on Go service pods")
 			},
 		),
+		Entry(
+			"Inventory status is refreshed while a server is not ready",
+			[]client.Object{
+				&inventoryv1alpha1.Inventory{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "oran-o2ims-sample-1",
+						Namespace:         ctlrutils.InventoryNamespace,
+						CreationTimestamp: metav1.Now(),
+					},
+					Spec: inventoryv1alpha1.InventorySpec{},
+				},
+			},
+			reconcile.Request{
+				NamespacedName: types.NamespacedName{
+					Namespace: ctlrutils.InventoryNamespace,
+					Name:      "oran-o2ims-sample-1",
+				},
+			},
+			func(result ctrl.Result, reconciler *Reconciler) {
+				Expect(result).To(Equal(ctrl.Result{RequeueAfter: 5 * time.Minute}))
+
+				pod := &corev1.Pod{}
+				err := reconciler.Client.Get(context.TODO(), types.NamespacedName{
+					Name:      ctlrutils.HardwareManagerServerName,
+					Namespace: ctlrutils.InventoryNamespace,
+				}, pod)
+				Expect(err).ToNot(HaveOccurred())
+				for i := range pod.Status.Conditions {
+					if pod.Status.Conditions[i].Type == corev1.PodReady {
+						pod.Status.Conditions[i].Status = corev1.ConditionFalse
+					}
+				}
+				Expect(reconciler.Client.Status().Update(context.TODO(), pod)).To(Succeed())
+
+				updatedPod := &corev1.Pod{}
+				Expect(reconciler.Client.Get(context.TODO(), types.NamespacedName{
+					Name:      ctlrutils.HardwareManagerServerName,
+					Namespace: ctlrutils.InventoryNamespace,
+				}, updatedPod)).To(Succeed())
+				podReady := corev1.ConditionTrue
+				for _, condition := range updatedPod.Status.Conditions {
+					if condition.Type == corev1.PodReady {
+						podReady = condition.Status
+					}
+				}
+				Expect(podReady).To(Equal(corev1.ConditionFalse))
+
+				req := reconcile.Request{
+					NamespacedName: types.NamespacedName{
+						Namespace: ctlrutils.InventoryNamespace,
+						Name:      "oran-o2ims-sample-1",
+					},
+				}
+				result, err = reconciler.Reconcile(context.TODO(), req)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(result).To(Equal(ctrl.Result{RequeueAfter: 30 * time.Second}))
+
+				inv := &inventoryv1alpha1.Inventory{}
+				err = reconciler.Client.Get(context.TODO(), types.NamespacedName{
+					Name:      "oran-o2ims-sample-1",
+					Namespace: ctlrutils.InventoryNamespace,
+				}, inv)
+				Expect(err).ToNot(HaveOccurred())
+				ready := meta.FindStatusCondition(
+					inv.Status.Conditions,
+					string(ctlrutils.InventoryConditionTypes.Ready))
+				Expect(ready).ToNot(BeNil(),
+					"InventoryReady must be reported even while a server is unready")
+				Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+			},
+		),
 	)
+})
+
+var _ = Describe("Inventory readiness status", func() {
+	const invName = "oran-o2ims-sample-1"
+
+	newTask := func(objs ...client.Object) *reconcilerTask {
+		inv := &inventoryv1alpha1.Inventory{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      invName,
+				Namespace: ctlrutils.InventoryNamespace,
+			},
+		}
+		all := append([]client.Object{inv}, objs...)
+		return &reconcilerTask{
+			client: fakeclient.GetFakeClientFromObjects(all...),
+			logger: logger,
+			object: inv,
+		}
+	}
+
+	allAvailable := func(available func(string) corev1.ConditionStatus) []client.Object {
+		objs := []client.Object{}
+		for _, name := range inventoryServerNames {
+			objs = append(objs, makeDeployment(name, available(name)))
+		}
+		return objs
+	}
+
+	allReady := func() []client.Object {
+		return allAvailable(func(string) corev1.ConditionStatus {
+			return corev1.ConditionTrue
+		})
+	}
+
+	// seedReady starts a task from a fully ready Inventory so that tests can
+	// verify stale observations are replaced or cleared by the next scan.
+	seedReady := func(task *reconcilerTask) {
+		for _, name := range inventoryServerNames {
+			meta.SetStatusCondition(&task.object.Status.Conditions, metav1.Condition{
+				Type:    string(ctlrutils.MapAvailableDeploymentNameConditionType[name]),
+				Status:  metav1.ConditionTrue,
+				Reason:  "MinimumReplicasAvailable",
+				Message: "Deployment has minimum availability.",
+			})
+		}
+		meta.SetStatusCondition(&task.object.Status.Conditions, metav1.Condition{
+			Type:    string(ctlrutils.InventoryConditionTypes.Ready),
+			Status:  metav1.ConditionTrue,
+			Reason:  string(ctlrutils.InventoryConditionReasons.DeploymentsReady),
+			Message: "All O-Cloud Manager Deployments are available",
+		})
+	}
+
+	serverEntries := []any{
+		Entry("resource server", ctlrutils.InventoryResourceServerName),
+		Entry("cluster server", ctlrutils.InventoryClusterServerName),
+		Entry("alarms server", ctlrutils.InventoryAlarmServerName),
+		Entry("artifacts server", ctlrutils.InventoryArtifactsServerName),
+		Entry("provisioning server", ctlrutils.InventoryProvisioningServerName),
+		Entry("database", ctlrutils.InventoryDatabaseServerName),
+		Entry("hardware manager", ctlrutils.HardwareManagerServerName),
+	}
+
+	describeServersTable := func(description string, body func(string)) {
+		args := append([]any{body}, serverEntries...)
+		DescribeTable(description, args...)
+	}
+
+	It("reports ready when every server deployment is available", func() {
+		task := newTask(allReady()...)
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+		hw := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.HardwareManagerServerAvailable))
+		Expect(hw).ToNot(BeNil())
+		Expect(hw.Status).To(Equal(metav1.ConditionTrue))
+
+		ready := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.Ready))
+		Expect(ready).ToNot(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionTrue))
+		Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsReady)))
+	})
+
+	It("reports not ready when the hardware manager is unavailable", func() {
+		task := newTask(allAvailable(func(name string) corev1.ConditionStatus {
+			if name == ctlrutils.HardwareManagerServerName {
+				return corev1.ConditionFalse
+			}
+			return corev1.ConditionTrue
+		})...)
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+		hw := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.HardwareManagerServerAvailable))
+		Expect(hw).ToNot(BeNil())
+		Expect(hw.Status).To(Equal(metav1.ConditionFalse))
+
+		ready := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.Ready))
+		Expect(ready).ToNot(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+		Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsNotReady)))
+	})
+
+	describeServersTable("clears a retained Available condition when the Deployment lookup fails",
+		func(serverName string) {
+			objs := []client.Object{}
+			for _, name := range inventoryServerNames {
+				if name == serverName {
+					continue
+				}
+				objs = append(objs, makeDeployment(name, corev1.ConditionTrue))
+			}
+			task := newTask(objs...)
+			seedReady(task)
+
+			Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+			Expect(meta.FindStatusCondition(
+				task.object.Status.Conditions,
+				string(ctlrutils.MapAvailableDeploymentNameConditionType[serverName]))).To(BeNil(),
+				"a Deployment lookup failure must not retain an earlier Available condition")
+
+			// The shared Error condition must survive the remaining successful
+			// lookups, regardless of where this server appears in the scan.
+			errCondition := meta.FindStatusCondition(
+				task.object.Status.Conditions,
+				string(ctlrutils.InventoryConditionTypes.Error))
+			Expect(errCondition).ToNot(BeNil())
+			Expect(errCondition.Status).To(Equal(metav1.ConditionTrue))
+			Expect(errCondition.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentNotFound)))
+
+			ready := meta.FindStatusCondition(
+				task.object.Status.Conditions,
+				string(ctlrutils.InventoryConditionTypes.Ready))
+			Expect(ready).ToNot(BeNil())
+			Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+			Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsNotReady)))
+		})
+
+	describeServersTable("clears a retained Available condition when the Deployment has not reported one",
+		func(serverName string) {
+			objs := []client.Object{}
+			for _, name := range inventoryServerNames {
+				if name == serverName {
+					objs = append(objs, &appsv1.Deployment{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      name,
+							Namespace: ctlrutils.InventoryNamespace,
+						},
+					})
+					continue
+				}
+				objs = append(objs, makeDeployment(name, corev1.ConditionTrue))
+			}
+			task := newTask(objs...)
+			seedReady(task)
+
+			Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+			Expect(meta.FindStatusCondition(
+				task.object.Status.Conditions,
+				string(ctlrutils.MapAvailableDeploymentNameConditionType[serverName]))).To(BeNil(),
+				"a Deployment without an Available condition must not retain an earlier Available condition")
+
+			ready := meta.FindStatusCondition(
+				task.object.Status.Conditions,
+				string(ctlrutils.InventoryConditionTypes.Ready))
+			Expect(ready).ToNot(BeNil())
+			Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+			Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsNotReady)))
+		})
+
+	It("returns no requeue when every server pod is ready", func() {
+		pods := []client.Object{}
+		for _, name := range inventoryServerNames {
+			pods = append(pods, makePod(ctlrutils.InventoryNamespace, name))
+		}
+		task := newTask(pods...)
+
+		result, err := task.checkForPodReadyStatus(context.TODO())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(result).To(Equal(ctrl.Result{}))
+	})
+
+	describeServersTable("returns a short requeue when a server pod is not ready",
+		func(serverName string) {
+			pods := []client.Object{}
+			for _, name := range inventoryServerNames {
+				pod := makePod(ctlrutils.InventoryNamespace, name)
+				if name == serverName {
+					pod.Status.Conditions[0].Status = corev1.ConditionFalse
+				}
+				pods = append(pods, pod)
+			}
+			task := newTask(pods...)
+
+			result, err := task.checkForPodReadyStatus(context.TODO())
+			Expect(err).ToNot(HaveOccurred())
+			Expect(result).To(Equal(ctrl.Result{RequeueAfter: 30 * time.Second}))
+		})
+
+	It("ignores unready pods that are not inventory servers", func() {
+		pods := []client.Object{}
+		for _, name := range inventoryServerNames {
+			pods = append(pods, makePod(ctlrutils.InventoryNamespace, name))
+		}
+
+		noAppLabel := &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "no-app-label",
+				Namespace: ctlrutils.InventoryNamespace,
+			},
+			Status: corev1.PodStatus{Conditions: []corev1.PodCondition{
+				{Type: corev1.PodReady, Status: corev1.ConditionFalse},
+			}},
+		}
+		otherApp := makePod(ctlrutils.InventoryNamespace, "some-other-server")
+		otherApp.Status.Conditions[0].Status = corev1.ConditionFalse
+		pods = append(pods, noAppLabel, otherApp)
+
+		task := newTask(pods...)
+
+		result, err := task.checkForPodReadyStatus(context.TODO())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(result).To(Equal(ctrl.Result{}))
+	})
+
+	It("treats a server pod without a PodReady condition as ready", func() {
+		pods := []client.Object{}
+		for _, name := range inventoryServerNames {
+			pod := makePod(ctlrutils.InventoryNamespace, name)
+			pod.Status.Conditions = nil
+			pods = append(pods, pod)
+		}
+		task := newTask(pods...)
+
+		result, err := task.checkForPodReadyStatus(context.TODO())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(result).To(Equal(ctrl.Result{}))
+	})
+
+	describeServersTable("reports not ready when a single server is unavailable",
+		func(serverName string) {
+			task := newTask(allAvailable(func(name string) corev1.ConditionStatus {
+				if name == serverName {
+					return corev1.ConditionFalse
+				}
+				return corev1.ConditionTrue
+			})...)
+
+			Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+			ready := meta.FindStatusCondition(
+				task.object.Status.Conditions,
+				string(ctlrutils.InventoryConditionTypes.Ready))
+			Expect(ready).ToNot(BeNil())
+			Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+			Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsNotReady)))
+		})
+
+	It("transitions from not ready to ready", func() {
+		task := newTask(allAvailable(func(name string) corev1.ConditionStatus {
+			if name == ctlrutils.HardwareManagerServerName {
+				return corev1.ConditionFalse
+			}
+			return corev1.ConditionTrue
+		})...)
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+		ready := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.Ready))
+		Expect(ready).ToNot(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+
+		deployment := &appsv1.Deployment{}
+		Expect(task.client.Get(context.TODO(), types.NamespacedName{
+			Name:      ctlrutils.HardwareManagerServerName,
+			Namespace: ctlrutils.InventoryNamespace,
+		}, deployment)).To(Succeed())
+		for i := range deployment.Status.Conditions {
+			if deployment.Status.Conditions[i].Type == appsv1.DeploymentAvailable {
+				deployment.Status.Conditions[i].Status = corev1.ConditionTrue
+			}
+		}
+		Expect(task.client.Status().Update(context.TODO(), deployment)).To(Succeed())
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+		ready = meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.Ready))
+		Expect(ready).ToNot(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionTrue))
+		Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsReady)))
+	})
+
+	It("does not duplicate conditions when called repeatedly", func() {
+		task := newTask(allReady()...)
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+		counts := map[string]int{}
+		for _, condition := range task.object.Status.Conditions {
+			counts[condition.Type]++
+		}
+		Expect(counts[string(ctlrutils.InventoryConditionTypes.Ready)]).To(Equal(1))
+		for _, name := range inventoryServerNames {
+			Expect(counts[string(ctlrutils.MapAvailableDeploymentNameConditionType[name])]).To(Equal(1))
+		}
+	})
+
+	It("never writes a condition with an empty type", func() {
+		task := newTask(allReady()...)
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+		for _, condition := range task.object.Status.Conditions {
+			Expect(condition.Type).ToNot(BeEmpty())
+			Expect(condition.Reason).ToNot(BeEmpty())
+		}
+	})
+
+	It("leaves unrelated conditions untouched", func() {
+		task := newTask(allReady()...)
+		meta.SetStatusCondition(&task.object.Status.Conditions, metav1.Condition{
+			Type:    string(ctlrutils.InventoryConditionTypes.SmoRegistrationCompleted),
+			Status:  metav1.ConditionTrue,
+			Reason:  string(ctlrutils.InventoryConditionReasons.SmoRegistrationSuccessful),
+			Message: "registered",
+		})
+
+		Expect(task.updateInventoryDeploymentStatus(context.TODO())).To(Succeed())
+
+		smo := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.SmoRegistrationCompleted))
+		Expect(smo).ToNot(BeNil())
+		Expect(smo.Status).To(Equal(metav1.ConditionTrue))
+	})
+
+	It("has a condition mapping for every inventory server", func() {
+		seen := map[string]bool{}
+		for _, name := range inventoryServerNames {
+			Expect(seen[name]).To(BeFalse(), "duplicate server in inventoryServerNames: %s", name)
+			seen[name] = true
+			Expect(ctlrutils.MapAvailableDeploymentNameConditionType[name]).ToNot(BeEmpty())
+			Expect(ctlrutils.MapErrorDeploymentNameConditionType[name]).ToNot(BeEmpty())
+		}
+	})
+
+	It("records a hardware manager error condition for argument failures", func() {
+		task := newTask()
+
+		Expect(task.updateInventoryUsedConfigStatus(
+			context.TODO(),
+			ctlrutils.HardwareManagerServerName,
+			nil,
+			ctlrutils.InventoryConditionReasons.ServerArgumentsError,
+			errors.New("invalid arguments"),
+		)).To(Succeed())
+
+		errCondition := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.HardwareManagerServerError))
+		Expect(errCondition).ToNot(BeNil())
+		Expect(errCondition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(errCondition.Reason).ToNot(BeEmpty())
+	})
+
+	It("persists readiness when reconciliation exits early", func() {
+		Expect(os.Setenv(constants.PostgresImageName, "postgres:test")).To(Succeed())
+		DeferCleanup(func() { _ = os.Unsetenv(constants.PostgresImageName) })
+
+		ingressHost := "apps.example.com"
+		cloudID := "test-cloud-id"
+
+		inv := &inventoryv1alpha1.Inventory{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      invName,
+				Namespace: ctlrutils.InventoryNamespace,
+			},
+			Spec: inventoryv1alpha1.InventorySpec{
+				CloudID: &cloudID,
+				IngressConfig: &inventoryv1alpha1.IngressConfig{
+					IngressHost: &ingressHost,
+				},
+				// An unreachable URL makes SMO registration fail after every
+				// Deployment has been set up, which is the early return that
+				// previously skipped the readiness refresh.
+				SmoConfig: &inventoryv1alpha1.SmoConfig{
+					URL:                  "http://127.0.0.1:1",
+					RegistrationEndpoint: "/registration",
+				},
+			},
+		}
+
+		objs := []client.Object{
+			inv,
+			&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ctlrutils.InventoryNamespace}},
+			&corev1.Service{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "search-search-api",
+					Namespace: "open-cluster-management",
+					Labels:    map[string]string{ctlrutils.SearchApiLabelKey: ctlrutils.SearchApiLabelValue},
+				},
+				Spec: corev1.ServiceSpec{
+					Type: corev1.ServiceTypeClusterIP,
+					Ports: []corev1.ServicePort{
+						{Port: 4010, Name: "search-api"},
+					},
+				},
+			},
+			&openshiftv1.ClusterVersion{ObjectMeta: metav1.ObjectMeta{Name: "version"}},
+		}
+		for _, name := range inventoryServerNames {
+			objs = append(objs, makePod(ctlrutils.InventoryNamespace, name))
+		}
+
+		task := &reconcilerTask{
+			client: fakeclient.GetFakeClientFromObjects(objs...),
+			logger: logger,
+			object: inv,
+		}
+		seedReady(task)
+
+		_, err := task.run(context.TODO())
+		Expect(err).To(HaveOccurred())
+
+		// The exit happened after every server Deployment was set up, so the
+		// deferred refresh had a complete Deployment set to inspect.
+		for _, name := range inventoryServerNames {
+			deployment := &appsv1.Deployment{}
+			Expect(task.client.Get(context.TODO(), types.NamespacedName{
+				Name:      name,
+				Namespace: ctlrutils.InventoryNamespace,
+			}, deployment)).To(Succeed())
+		}
+
+		ready := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.Ready))
+		Expect(ready).ToNot(BeNil())
+		Expect(ready.Status).To(Equal(metav1.ConditionFalse),
+			"the readiness refresh must run even when reconciliation exits early")
+		Expect(ready.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.DeploymentsNotReady)))
+
+		// The persisted SMO failure must use a reason the CRD accepts, or the
+		// whole status update (including InventoryReady) is rejected.
+		smo := meta.FindStatusCondition(
+			task.object.Status.Conditions,
+			string(ctlrutils.InventoryConditionTypes.SmoRegistrationCompleted))
+		Expect(smo).ToNot(BeNil())
+		Expect(smo.Status).To(Equal(metav1.ConditionFalse))
+		Expect(smo.Reason).To(Equal(string(ctlrutils.InventoryConditionReasons.SmoRegistrationFailed)))
+		Expect(smo.Message).To(ContainSubstring("http://127.0.0.1:1"))
+	})
 })
