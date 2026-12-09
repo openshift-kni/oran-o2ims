@@ -1,8 +1,9 @@
-apiVersion: clcm.openshift.io/v1alpha1 
+---
+apiVersion: clcm.openshift.io/v1alpha1
 kind: HardwareProfile
 metadata:
   name: dell-r740-bios-basic
-  namespace: oran-o2ims 
+  namespace: oran-o2ims
 spec:
   bios:
     attributes:

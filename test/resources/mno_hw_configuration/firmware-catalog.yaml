@@ -1,3 +1,4 @@
+---
 apiVersion: clcm.openshift.io/v1alpha1
 kind: FirmwareCatalog
 metadata:

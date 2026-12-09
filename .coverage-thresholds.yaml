@@ -4,6 +4,7 @@
 # Increase thresholds as coverage improves over time.
 
 # Overall minimum coverage across all packages
+---
 overall: 51
 
 # Per-package minimum thresholds

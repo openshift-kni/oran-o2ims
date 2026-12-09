@@ -1,10 +1,11 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+---
 inheritance: true
 reviews:
   auto_review:
     auto_pause_after_reviewed_commits: 0
   path_filters:
-  - "!vendor/**"
+    - "!vendor/**"
   path_instructions:
     - path: '**'
       instructions: >-
@@ -13,4 +14,4 @@ reviews:
         suggest changes to pre-existing code that is not part of the diff.
   pre_merge_checks:
     docstrings:
-      mode: off
+      mode: "off"
