@@ -20,19 +20,21 @@ var InventoryConditionTypes = struct {
 	Available                InventoryConditionType
 	SmoRegistrationCompleted InventoryConditionType
 
-	AlarmServerError        InventoryConditionType
-	ArtifactsServerError    InventoryConditionType
-	ClusterServerError      InventoryConditionType
-	DatabaseServerError     InventoryConditionType
-	ResourceServerError     InventoryConditionType
-	ProvisioningServerError InventoryConditionType
+	AlarmServerError           InventoryConditionType
+	ArtifactsServerError       InventoryConditionType
+	ClusterServerError         InventoryConditionType
+	DatabaseServerError        InventoryConditionType
+	ResourceServerError        InventoryConditionType
+	ProvisioningServerError    InventoryConditionType
+	HardwareManagerServerError InventoryConditionType
 
-	AlarmServerAvailable        InventoryConditionType
-	ArtifactsServerAvailable    InventoryConditionType
-	ClusterServerAvailable      InventoryConditionType
-	DatabaseServerAvailable     InventoryConditionType
-	ResourceServerAvailable     InventoryConditionType
-	ProvisioningServerAvailable InventoryConditionType
+	AlarmServerAvailable           InventoryConditionType
+	ArtifactsServerAvailable       InventoryConditionType
+	ClusterServerAvailable         InventoryConditionType
+	DatabaseServerAvailable        InventoryConditionType
+	ResourceServerAvailable        InventoryConditionType
+	ProvisioningServerAvailable    InventoryConditionType
+	HardwareManagerServerAvailable InventoryConditionType
 }{
 	Ready:                    "InventoryReady",
 	NotReady:                 "InventoryConditionType",
@@ -40,25 +42,28 @@ var InventoryConditionTypes = struct {
 	Available:                "Available",
 	SmoRegistrationCompleted: "SmoRegistrationCompleted",
 
-	AlarmServerError:        "AlarmServerError",
-	ArtifactsServerError:    "ArtifactsServerError",
-	ClusterServerError:      "ClusterServerError",
-	DatabaseServerError:     "DatabaseServerError",
-	ResourceServerError:     "ResourceServerError",
-	ProvisioningServerError: "ProvisioningServerError",
+	AlarmServerError:           "AlarmServerError",
+	ArtifactsServerError:       "ArtifactsServerError",
+	ClusterServerError:         "ClusterServerError",
+	DatabaseServerError:        "DatabaseServerError",
+	ResourceServerError:        "ResourceServerError",
+	ProvisioningServerError:    "ProvisioningServerError",
+	HardwareManagerServerError: "HardwareManagerServerError",
 
-	AlarmServerAvailable:        "AlarmServerAvailable",
-	ArtifactsServerAvailable:    "ArtifactsServerAvailable",
-	ClusterServerAvailable:      "ClusterServerAvailable",
-	DatabaseServerAvailable:     "DatabaseServerAvailable",
-	ResourceServerAvailable:     "ResourceServerAvailable",
-	ProvisioningServerAvailable: "ProvisioningServerAvailable",
+	AlarmServerAvailable:           "AlarmServerAvailable",
+	ArtifactsServerAvailable:       "ArtifactsServerAvailable",
+	ClusterServerAvailable:         "ClusterServerAvailable",
+	DatabaseServerAvailable:        "DatabaseServerAvailable",
+	ResourceServerAvailable:        "ResourceServerAvailable",
+	ProvisioningServerAvailable:    "ProvisioningServerAvailable",
+	HardwareManagerServerAvailable: "HardwareManagerServerAvailable",
 }
 
 type InventoryConditionReason string
 
 var InventoryConditionReasons = struct {
 	DeploymentsReady                  InventoryConditionReason
+	DeploymentsNotReady               InventoryConditionReason
 	ErrorGettingDeploymentInformation InventoryConditionReason
 	DatabaseDeploymentFailed          InventoryConditionReason
 	DeploymentNotFound                InventoryConditionReason
@@ -70,6 +75,7 @@ var InventoryConditionReasons = struct {
 }{
 	DatabaseDeploymentFailed:          "DatabaseDeploymentFailed",
 	DeploymentsReady:                  "AllDeploymentsReady",
+	DeploymentsNotReady:               "DeploymentsNotReady",
 	ErrorGettingDeploymentInformation: "ErrorGettingDeploymentInformation",
 	DeploymentNotFound:                "DeploymentNotFound",
 	ServerArgumentsError:              "ServerArgumentsError",
@@ -86,6 +92,7 @@ var MapAvailableDeploymentNameConditionType = map[string]InventoryConditionType{
 	InventoryDatabaseServerName:     InventoryConditionTypes.DatabaseServerAvailable,
 	InventoryResourceServerName:     InventoryConditionTypes.ResourceServerAvailable,
 	InventoryProvisioningServerName: InventoryConditionTypes.ProvisioningServerAvailable,
+	HardwareManagerServerName:       InventoryConditionTypes.HardwareManagerServerAvailable,
 }
 
 var MapErrorDeploymentNameConditionType = map[string]InventoryConditionType{
@@ -95,6 +102,7 @@ var MapErrorDeploymentNameConditionType = map[string]InventoryConditionType{
 	InventoryDatabaseServerName:     InventoryConditionTypes.DatabaseServerError,
 	InventoryResourceServerName:     InventoryConditionTypes.ResourceServerError,
 	InventoryProvisioningServerName: InventoryConditionTypes.ProvisioningServerError,
+	HardwareManagerServerName:       InventoryConditionTypes.HardwareManagerServerError,
 }
 
 // AvailableNotification represents the data sent to the SMO once the O2IMS is ready to accept API calls.   This is

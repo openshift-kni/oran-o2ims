@@ -111,6 +111,19 @@ const registerOnRestartAnnotation = "ocloud.openshift.io/register-on-restart"
 
 var registerOnRestart = false
 
+// inventoryServerNames is the set of servers whose Deployments and pods make up
+// the O-Cloud Manager infrastructure. Readiness and status reporting must cover
+// all of them.
+var inventoryServerNames = []string{
+	ctlrutils.InventoryResourceServerName,
+	ctlrutils.InventoryClusterServerName,
+	ctlrutils.InventoryAlarmServerName,
+	ctlrutils.InventoryArtifactsServerName,
+	ctlrutils.InventoryProvisioningServerName,
+	ctlrutils.InventoryDatabaseServerName,
+	ctlrutils.HardwareManagerServerName,
+}
+
 // setRegisterOnRestart initializes the `registerOnRestart` value from an annotation.
 func setRegisterOnRestart(ctx context.Context, logger *slog.Logger, object *inventoryv1alpha1.Inventory) {
 	if annotation, ok := object.Annotations[registerOnRestartAnnotation]; ok {
@@ -531,8 +544,8 @@ func (t *reconcilerTask) setupSmo(ctx context.Context) (err error) {
 				metav1.Condition{
 					Type:    string(ctlrutils.InventoryConditionTypes.SmoRegistrationCompleted),
 					Status:  metav1.ConditionFalse,
-					Reason:  err.Error(),
-					Message: fmt.Sprintf("Error registering with SMO at: %s", t.object.Spec.SmoConfig.URL),
+					Reason:  string(ctlrutils.InventoryConditionReasons.SmoRegistrationFailed),
+					Message: fmt.Sprintf("Error registering with SMO at %s: %v", t.object.Spec.SmoConfig.URL, err),
 				},
 			)
 
@@ -605,13 +618,6 @@ func (t *reconcilerTask) storeClusterID(ctx context.Context) error {
 // set to a short value so that we can try again quickly; otherwise either an error is returned without a reconciler
 // timer to indicate that an exponential backoff is required
 func (t *reconcilerTask) checkForPodReadyStatus(ctx context.Context) (ctrl.Result, error) {
-	servers := []string{ctlrutils.InventoryResourceServerName,
-		ctlrutils.InventoryClusterServerName,
-		ctlrutils.InventoryAlarmServerName,
-		ctlrutils.InventoryArtifactsServerName,
-		ctlrutils.InventoryProvisioningServerName,
-		ctlrutils.InventoryDatabaseServerName}
-
 	var list corev1.PodList
 	err := t.client.List(ctx, &list, client.InNamespace(t.object.Namespace))
 	if err != nil {
@@ -624,7 +630,7 @@ func (t *reconcilerTask) checkForPodReadyStatus(ctx context.Context) (ctrl.Resul
 			t.logger.WarnContext(ctx, "Pod without an 'app' label in our namespace", slog.String("name", pod.Name))
 			continue
 		}
-		if !slices.Contains(servers, name) {
+		if !slices.Contains(inventoryServerNames, name) {
 			continue
 		}
 		for _, condition := range pod.Status.Conditions {
@@ -642,6 +648,20 @@ func (t *reconcilerTask) checkForPodReadyStatus(ctx context.Context) (ctrl.Resul
 func (t *reconcilerTask) run(ctx context.Context) (nextReconcile ctrl.Result, err error) {
 	// Set the default reconcile time to 5 minutes.
 	nextReconcile = ctrl.Result{RequeueAfter: 5 * time.Minute}
+
+	// Persist Deployment-derived readiness on every exit path, including setup
+	// and SMO registration failures, so InventoryReady never reflects a
+	// previous scan.
+	defer func() {
+		if statusErr := t.updateInventoryDeploymentStatus(ctx); statusErr != nil {
+			t.logger.ErrorContext(
+				ctx,
+				"Failed to update status for Inventory",
+				slog.Any("error", statusErr),
+			)
+			nextReconcile = ctrl.Result{RequeueAfter: 30 * time.Second}
+		}
+	}()
 
 	// Phase 1: Infrastructure setup (ingress domain and cluster ID)
 	ctx = ctlrutils.LogPhaseStart(ctx, t.logger, "infrastructure_setup")
@@ -765,12 +785,14 @@ func (t *reconcilerTask) run(ctx context.Context) (nextReconcile ctrl.Result, er
 	}
 	ctlrutils.LogPhaseComplete(ctx, t.logger, "readiness_validation", time.Since(phaseStartTime))
 
-	t.logger.InfoContext(ctx, "All inventory infrastructure components are ready")
-
 	if !nextReconcile.IsZero() {
-		// The pods are not ready and we are going to retry
+		// The pods are not ready and we are going to retry. The deferred status
+		// update refreshes the Inventory so that it reflects which servers are
+		// not available instead of keeping stale or empty conditions.
 		return
 	}
+
+	t.logger.InfoContext(ctx, "All inventory infrastructure components are ready")
 
 	// Register with SMO (if necessary)
 	err = t.setupSmo(ctx)
@@ -780,15 +802,6 @@ func (t *reconcilerTask) run(ctx context.Context) (nextReconcile ctrl.Result, er
 
 	// Reset the next reconcile back to our default of 5 minutes
 	nextReconcile = ctrl.Result{RequeueAfter: 5 * time.Minute}
-
-	err = t.updateInventoryDeploymentStatus(ctx)
-	if err != nil {
-		t.logger.ErrorContext(
-			ctx,
-			"Failed to update status for Inventory",
-		)
-		nextReconcile = ctrl.Result{RequeueAfter: 30 * time.Second}
-	}
 	return
 }
 
@@ -1307,6 +1320,11 @@ func (t *reconcilerTask) updateInventoryStatusConditions(ctx context.Context, de
 	deployment := &appsv1.Deployment{}
 	err := t.client.Get(ctx, types.NamespacedName{Name: deploymentName, Namespace: t.object.Namespace}, deployment)
 
+	// The availability condition describes the current Deployment only. Drop any
+	// earlier observation so that a deleted or recreated Deployment cannot keep
+	// reporting available from a previous scan.
+	availableType := string(ctlrutils.MapAvailableDeploymentNameConditionType[deploymentName])
+
 	if err != nil {
 		reason := string(ctlrutils.InventoryConditionReasons.ErrorGettingDeploymentInformation)
 		if errors.IsNotFound(err) {
@@ -1321,38 +1339,57 @@ func (t *reconcilerTask) updateInventoryStatusConditions(ctx context.Context, de
 				Message: fmt.Sprintf("Error when querying for the %s server", deploymentName),
 			},
 		)
+		meta.RemoveStatusCondition(&t.object.Status.Conditions, availableType)
+		return
+	}
 
-		meta.SetStatusCondition(
-			&t.object.Status.Conditions,
-			metav1.Condition{
-				Type:    string(ctlrutils.InventoryConditionTypes.Ready),
-				Status:  metav1.ConditionFalse,
-				Reason:  string(ctlrutils.InventoryConditionReasons.DeploymentsReady),
-				Message: "The O-Cloud Manager Deployments are not yet ready",
-			},
-		)
-	} else {
-		meta.RemoveStatusCondition(
-			&t.object.Status.Conditions,
-			string(ctlrutils.InventoryConditionTypes.Error))
-		meta.RemoveStatusCondition(
-			&t.object.Status.Conditions,
-			string(ctlrutils.InventoryConditionTypes.Ready))
-		for _, condition := range deployment.Status.Conditions {
-			// Obtain the status directly from the Deployment resources.
-			if condition.Type == "Available" {
-				meta.SetStatusCondition(
-					&t.object.Status.Conditions,
-					metav1.Condition{
-						Type:    string(ctlrutils.MapAvailableDeploymentNameConditionType[deploymentName]),
-						Status:  metav1.ConditionStatus(condition.Status),
-						Reason:  condition.Reason,
-						Message: condition.Message,
-					},
-				)
-			}
+	found := false
+	for _, condition := range deployment.Status.Conditions {
+		// Obtain the status directly from the Deployment resources.
+		if condition.Type == appsv1.DeploymentAvailable {
+			found = true
+			meta.SetStatusCondition(
+				&t.object.Status.Conditions,
+				metav1.Condition{
+					Type:    availableType,
+					Status:  metav1.ConditionStatus(condition.Status),
+					Reason:  condition.Reason,
+					Message: condition.Message,
+				},
+			)
 		}
 	}
+
+	if !found {
+		meta.RemoveStatusCondition(&t.object.Status.Conditions, availableType)
+	}
+}
+
+// updateInventoryReadyCondition sets the aggregate Ready condition from the
+// per-deployment Available conditions. It is the only writer of that condition.
+func (t *reconcilerTask) updateInventoryReadyCondition() {
+	ready := true
+	for _, name := range inventoryServerNames {
+		conditionType := string(ctlrutils.MapAvailableDeploymentNameConditionType[name])
+		if !meta.IsStatusConditionTrue(t.object.Status.Conditions, conditionType) {
+			ready = false
+			break
+		}
+	}
+
+	condition := metav1.Condition{
+		Type:    string(ctlrutils.InventoryConditionTypes.Ready),
+		Status:  metav1.ConditionFalse,
+		Reason:  string(ctlrutils.InventoryConditionReasons.DeploymentsNotReady),
+		Message: "The O-Cloud Manager Deployments are not yet ready",
+	}
+	if ready {
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = string(ctlrutils.InventoryConditionReasons.DeploymentsReady)
+		condition.Message = "All O-Cloud Manager Deployments are available"
+	}
+
+	meta.SetStatusCondition(&t.object.Status.Conditions, condition)
 }
 
 func (t *reconcilerTask) updateInventoryUsedConfigStatus(
@@ -1411,12 +1448,18 @@ func (t *reconcilerTask) updateInventoryUsedConfigStatus(
 func (t *reconcilerTask) updateInventoryDeploymentStatus(ctx context.Context) error {
 
 	t.logger.DebugContext(ctx, "[updateInventoryDeploymentStatus]")
-	t.updateInventoryStatusConditions(ctx, ctlrutils.InventoryAlarmServerName)
-	t.updateInventoryStatusConditions(ctx, ctlrutils.InventoryResourceServerName)
-	t.updateInventoryStatusConditions(ctx, ctlrutils.InventoryClusterServerName)
-	t.updateInventoryStatusConditions(ctx, ctlrutils.InventoryArtifactsServerName)
-	t.updateInventoryStatusConditions(ctx, ctlrutils.InventoryDatabaseServerName)
-	t.updateInventoryStatusConditions(ctx, ctlrutils.InventoryProvisioningServerName)
+
+	// Clear the error from the previous scan once, before inspecting the
+	// Deployments, so that a later successful lookup does not erase an error
+	// recorded for an earlier server.
+	meta.RemoveStatusCondition(
+		&t.object.Status.Conditions,
+		string(ctlrutils.InventoryConditionTypes.Error))
+
+	for _, name := range inventoryServerNames {
+		t.updateInventoryStatusConditions(ctx, name)
+	}
+	t.updateInventoryReadyCondition()
 
 	if err := ctlrutils.UpdateK8sCRStatus(ctx, t.client, t.object); err != nil {
 		return fmt.Errorf("failed to update inventory deployment CR status: %w", err)

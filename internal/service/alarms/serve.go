@@ -286,7 +286,7 @@ func Serve(config *api.AlarmsServerConfig) error {
 	// Configure webhook and init DB with CaaS alerts using AM right before the server starts listening
 	// Also start alert sync scheduler
 	if err := startAlertmanager(ctx, &alarmServer, clientset); err != nil {
-		return fmt.Errorf("failed to start alartmanager: %w", err)
+		return fmt.Errorf("failed to start alertmanager: %w", err)
 
 	}
 	// Init server

@@ -14,6 +14,47 @@ oc adm must-gather --image=quay.io/openshift-kni/oran-o2ims-operator-must-gather
 See the [must-gather guide](user-guide/must-gather.md) for details on what is
 collected and additional usage options.
 
+## Alarms server crash-loops and Inventory is not Ready without ACM
+
+### Symptoms
+
+- `alarms-server` is in `CrashLoopBackOff`:
+
+  ```console
+  oc -n oran-o2ims get pods
+  ```
+
+- Its logs show the first ACM Alertmanager sync failing:
+
+  ```console
+  oc -n oran-o2ims logs deploy/alarms-server --tail=100
+  ```
+
+  ```text
+  failed to start alertmanager: failed to run initial alert sync: ...
+  ```
+
+- The `Inventory` reports `InventoryReady=False`, and the
+  `AlarmServerAvailable` condition is `False`:
+
+  ```console
+  oc -n oran-o2ims get inventory default -o yaml
+  ```
+
+### Cause
+
+The alarms server performs an initial alert sync against ACM Alertmanager
+before it starts listening. Without ACM Observability that sync fails and the
+process exits, so Kubernetes restarts it indefinitely. While the alarms
+Deployment is unavailable, the Inventory cannot become Ready.
+
+### Resolution
+
+Install and enable the Observability Operator and `MultiClusterObservability`
+on the hub, as required in the [prerequisites](user-guide/prereqs.md). The
+alarms server is a required component; until ACM Observability is reachable,
+the Inventory stays `InventoryReady=False` and alarms are unavailable.
+
 ## Diagnosing provisioning failures
 
 ### Identifying the failed phase
