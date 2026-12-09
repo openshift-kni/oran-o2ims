@@ -898,17 +898,16 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   transform, `timeStamp` from the sample, `isSuspect` from staleness/resolution.
 
 - **Collection time.** `measurementCollectionTime` is the **actual source sample
-  timestamp**, never the evaluation/step time. On the raw-read path it is the
-  selected event's time; on the ordinary `query_range` path it is obtained from a
-  companion `timestamp(<series>)` query **read from the same consistent snapshot as
-  the value**, so both name the **same sample** (e.g. a node CPU query evaluated at
-  `18:30:00` whose newest forwarded sample is `18:27:44.792` reports
-  `18:27:44.792`, not `18:30:00`). The value and its timestamp are separate reads,
-  so a sample ingested between them must not be allowed to mis-pair them: if a
-  consistent value+timestamp pairing cannot be guaranteed (the two reads identify
-  different samples), or the source timestamp cannot be established, emit **DATA
-  UNAVAILABLE** rather than stamping the value with the step time. This mirrors the
-  raw-read path's one verified consistent per-series read view.
+  timestamp**, never the evaluation/step time. It is obtained **atomically with the
+  value from the raw-read path** (`thanos.Store/Series` returns each
+  `(timestamp, value)` from one verified per-series read view — the same path used
+  for CPU provenance, with the same availability check). A measure that must report
+  an exact source-sample time uses that path (e.g. a node CPU sample at
+  `18:27:44.792` reports `18:27:44.792`, not the `18:30:00` step). The stateless
+  `query_range` path cannot bind a value and a separate `timestamp()` read into one
+  snapshot, so it is **not** used where exact collection-time fidelity is required;
+  where the exact source time cannot be established, emit **DATA UNAVAILABLE**
+  rather than stamping the value with the step time.
 
 - **Multi-input recipes.** A recipe that combines several series (e.g.
   `filesystemUtilization = 100*(1 - node_filesystem_avail_bytes /
