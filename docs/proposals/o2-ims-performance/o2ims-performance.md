@@ -916,13 +916,16 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
 
 - **Multi-input recipes.** A recipe that combines several series (e.g.
   `filesystemUtilization = 100*(1 - node_filesystem_avail_bytes /
-  node_filesystem_size_bytes)`) accepts a tuple only when every required input
-  resolves within lookback **and** the inputs' sample times agree within a bounded
-  **skew ≤ one effective collection interval**. `measurementCollectionTime` is then
-  the **oldest contributing input's** timestamp (the result is only as current as
-  its stalest input). The series/mount is reported **DATA UNAVAILABLE** when any
-  required input is missing or stale in lookback, or the inter-input skew exceeds
-  the bound.
+  node_filesystem_size_bytes)`) is an **ordinary** measure: it is evaluated as a
+  single `query_range` expression, where PromQL vector matching aligns the inputs
+  at each step (each input's latest sample within the shared lookback). If any
+  required input has no sample within lookback the expression yields no result and
+  the series/mount is reported **DATA UNAVAILABLE**. Following the ordinary-measure
+  rule above, `measurementCollectionTime` is the **evaluation instant**; the
+  composite result does not expose per-input sample times, so no per-input skew or
+  oldest-sample timestamp is claimed. (A measure that genuinely needs per-input
+  sample-time reconciliation would be modelled as an exact-time measure with a
+  `sourceBinding` and read per input via the raw-read path — none are today.)
 
 #### 5.8.5 Building the catalog at scale
 
