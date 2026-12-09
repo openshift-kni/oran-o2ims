@@ -36,6 +36,12 @@ Refer to [Hub Cluster Requirements](./prereqs.md#hub-cluster-requirements) for h
 
 Ensure all resources(such as ClusterTemplates, ACM policies and others) have been created on the hub cluster through ArgoCD before start provisioning.
 
+The `ztp-<cluster-template-namespace>` namespace must exist before provisioning, even
+when the ClusterTemplate binds no ACM policies. The O-Cloud Manager writes the
+`<cluster-name>-pg` policy ConfigMap there. Without the namespace, `ClusterResourcesCreated`
+fails with `namespaces "ztp-<cluster-template-namespace>" not found`, and the
+ProvisioningRequest retries once the namespace is created.
+
 ## Day-0 Cluster Provisioning
 
 ### ProvisioningRequest CR

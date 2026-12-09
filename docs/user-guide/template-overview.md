@@ -523,6 +523,21 @@ Each node’s boot interface in the `interfaces` list must include a `boot-inter
 This allows the O-Cloud manager to resolve the boot NIC’s MAC address from the NIC-to-MAC
 mappings retrieved from the hardware manager.
 
+The ClusterInstance defaults or ProvisioningRequest must provide a `cluster-version`
+label under `extraLabels.ManagedCluster`. This label, together with any other
+ManagedCluster labels specified in ACM policy placement selectors, is used to select
+the clusters to which the policies are bound. The label values must match the
+selectors for the intended policies. If `cluster-version` is missing, provisioning
+fails during cluster resource creation.
+For example:
+
+```yaml
+extraLabels:
+  ManagedCluster:
+    cluster-version: "v4-Y-Z"
+    sno-ran-du-policy: "v1"
+```
+
 #### Node groups (`nodeGroups`)
 
 One entry per hardware / MCP group, keyed by `name`. That `name` must match

@@ -36,8 +36,7 @@ apiVersion: metal3.io/v1alpha1
 kind: BareMetalHost
 metadata:
   labels:
-    resources.clcm.openshift.io/siteId: local-west
-    resources.clcm.openshift.io/resourcePoolId: dell-r740-pool
+    resources.clcm.openshift.io/resourcePoolName: dell-r740-pool
     resourceselector.clcm.openshift.io/server-colour: green
     resourceselector.clcm.openshift.io/server-type: R740
     resourceselector.clcm.openshift.io/server-id: dell-r740-node2
