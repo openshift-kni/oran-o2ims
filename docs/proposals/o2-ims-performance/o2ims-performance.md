@@ -897,17 +897,22 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   left unset), `performanceMeasurementDefinitionId` from the entry, value after
   transform, `timeStamp` from the sample, `isSuspect` from staleness/resolution.
 
-- **Collection time.** `measurementCollectionTime` is the **actual source sample
-  timestamp**, never the evaluation/step time. It is obtained **atomically with the
-  value from the raw-read path** (`thanos.Store/Series` returns each
-  `(timestamp, value)` from one verified per-series read view — the same path used
-  for CPU provenance, with the same availability check). A measure that must report
-  an exact source-sample time uses that path (e.g. a node CPU sample at
-  `18:27:44.792` reports `18:27:44.792`, not the `18:30:00` step). The stateless
-  `query_range` path cannot bind a value and a separate `timestamp()` read into one
-  snapshot, so it is **not** used where exact collection-time fidelity is required;
-  where the exact source time cannot be established, emit **DATA UNAVAILABLE**
-  rather than stamping the value with the step time.
+- **Collection time.** `measurementCollectionTime` is set by a per-measure
+  **dispatch rule**, and the forward translation routes each measure to the
+  matching read path (the exact-time set is flagged in the catalog):
+  - **Exact-time measures** — the **CPU-provenance** set (entries carrying
+    `recordingRuleRequirement.sourceBinding`) — read value and sample time
+    **atomically from the raw-read path** (`thanos.Store/Series` returns each
+    `(timestamp, value)` from one verified per-series read view, with its existing
+    availability check). `measurementCollectionTime` is the **real sample time**
+    (a node CPU sample taken at `18:27:44.792` reports `18:27:44.792`). If that
+    atomic read is unavailable or unverified, emit **DATA UNAVAILABLE**.
+  - **Ordinary measures** — everything else, e.g. `filesystemAvailBytes` — use
+    `query_range` with `step = collectionInterval`. `measurementCollectionTime` is
+    the **evaluation instant** (the collection-period "as-of" time), explicitly
+    **not** the exact sub-interval sample time: the stateless `query_range` path
+    cannot atomically pair a value with a separate `timestamp()` read, so no exact
+    sample time is claimed for these measures.
 
 - **Multi-input recipes.** A recipe that combines several series (e.g.
   `filesystemUtilization = 100*(1 - node_filesystem_avail_bytes /
