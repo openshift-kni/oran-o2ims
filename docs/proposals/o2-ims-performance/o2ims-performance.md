@@ -900,11 +900,15 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
 - **Collection time.** `measurementCollectionTime` is the **actual source sample
   timestamp**, never the evaluation/step time. On the raw-read path it is the
   selected event's time; on the ordinary `query_range` path it is obtained from a
-  companion `timestamp(<series>)` query on the same grid (e.g. a node CPU query
-  evaluated at `18:30:00` whose newest forwarded sample is `18:27:44.792` reports
-  `18:27:44.792`, not `18:30:00`). If a value is recoverable but its source
-  timestamp cannot be established, emit **DATA UNAVAILABLE** rather than stamping
-  the value with the step time.
+  companion `timestamp(<series>)` query **read from the same consistent snapshot as
+  the value**, so both name the **same sample** (e.g. a node CPU query evaluated at
+  `18:30:00` whose newest forwarded sample is `18:27:44.792` reports
+  `18:27:44.792`, not `18:30:00`). The value and its timestamp are separate reads,
+  so a sample ingested between them must not be allowed to mis-pair them: if a
+  consistent value+timestamp pairing cannot be guaranteed (the two reads identify
+  different samples), or the source timestamp cannot be established, emit **DATA
+  UNAVAILABLE** rather than stamping the value with the step time. This mirrors the
+  raw-read path's one verified consistent per-series read view.
 
 - **Multi-input recipes.** A recipe that combines several series (e.g.
   `filesystemUtilization = 100*(1 - node_filesystem_avail_bytes /
