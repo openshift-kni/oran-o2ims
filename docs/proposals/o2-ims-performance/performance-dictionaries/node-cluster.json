@@ -2157,5 +2157,5 @@
       "description": "workqueue_queue_duration_seconds_bucket: forwarded source value associated with the owning NodeCluster; preserve all subject labels as dimensions without implicit aggregation."
     }
   ],
-  "contentSha256": "8b3eb9782b334f281ff8707c7847182a223a657a399723d8b15cbefb83f813d8"
+  "contentSha256": "470b81c80f6456c7b5c4a0a1d79432b3f462c77feb5edfcf7b85ac046e32e5a5"
 }

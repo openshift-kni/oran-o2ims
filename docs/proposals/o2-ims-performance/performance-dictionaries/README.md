@@ -28,9 +28,11 @@ the captured default ConfigMap data remains unchanged.
 |------------|------------:|-------|
 | [ClusterResource (Kubernetes node)](cluster-resource.json) | 52 | Node capacity, operations, OS measurements, devices, volumes and metadata |
 | [NodeCluster](node-cluster.json) | 236 | Cluster measurements and cluster-associated workload, virtualization, storage, control-plane, health, policy and recommendation series |
-| [PhysicalServer](physical-server.json) | 20 | Seven direct Ironic/BMC measurements and 13 host OS measurements conditional on a confirmed one-to-one bare-metal hosting relationship |
+| [PhysicalServer](physical-server.json) | 7 | Seven direct Ironic/BMC measurements |
 
-The 308 definitions account for all 291 `(data section, metric name)` candidates.
+The 295 definitions account for all 291 `(data section, metric name)` candidates
+(a candidate may be covered under more than one owner — e.g. a metric measured at
+both the cluster and node layers).
 There are 287 canonical source candidates and four compatibility aliases.
 Several definitions can share a source: capacity and allocatable gauges are
 split by resource/unit; raw counters and rates have separate meanings;
@@ -163,11 +165,14 @@ Node-local kubelet, machine-capacity, node-specific descheduler, accelerator and
 node-metadata series are assigned to KubernetesNode. Where the supplied data
 does not establish an identity label, the mapping specifies a node-label or
 exporter-target-to-inventory join and records the required validation. It does
-not equate an arbitrary exporter `instance` with a node hostname. The 13
-PhysicalServer definitions derived from node OS measurements retain the
-one-to-one hosting requirement. The seven direct Ironic/BMC definitions resolve
-to the physical inventory Resource without requiring a Kubernetes node or
-a one-to-one hosting relationship.
+not equate an arbitrary exporter `instance` with a node hostname. Node OS
+measurements are owned **solely by KubernetesNode (ClusterResource)** — they are
+no longer also published as PhysicalServer definitions (single owner per metric).
+The seven direct Ironic/BMC definitions resolve to the physical inventory Resource
+without requiring a Kubernetes node or a one-to-one hosting relationship. Genuine
+server-hardware sensors read by node-exporter (e.g. `node_hwmon_*`, EDAC, RAPL)
+would instead be owned by PhysicalServer and resolve through
+`ClusterResource.ResourceID`; none are in the current draft allowlist.
 
 For direct hardware measurements, resolve `node_name` through the named
 BareMetalHost, `node_uuid` through the Ironic node identifier held in
@@ -329,7 +334,6 @@ has been implemented by these templates.
 |------------|-------------|----------------------|
 | KubernetesNode | `cpuTimeSeconds` | `CC` |
 | KubernetesNode | `memoryPressureWaitingTimeSeconds` | `CC` |
-| PhysicalServer | `cpuTimeSeconds` | `CC` |
 | KubernetesNode | `nodeCondition` | `SI` |
 | KubernetesNode | `nodeUnschedulable` | `SI` |
 
@@ -360,11 +364,11 @@ Node-exporter mappings use `(cluster, instance)` according to the earlier
 [feasibility findings](../perf-spike-findings.md#risk-1--identity-join-make-or-break--green).
 Node-specific kube-state-metrics mappings use `(cluster, node)`, because its `instance` label
 identifies the exporter. Cluster mappings require `cluster`. Each join needs
-verification against the current series and inventory. Host OS PhysicalServer
-mappings walk `ClusterResource.ResourceID`; they must be omitted for virtualized,
-one-to-many, missing or ambiguous hosting relationships. They represent the
-host OS view. Direct hardware mappings instead resolve BMC/BareMetalHost
-identity as described above.
+verification against the current series and inventory. Direct hardware (BMC)
+mappings resolve BMC/BareMetalHost identity as described above. Server-hardware
+sensors read by node-exporter (owned by PhysicalServer) would walk
+`ClusterResource.ResourceID` and must be omitted for virtualized, one-to-many,
+missing or ambiguous hosting relationships; none are in the current draft.
 
 `${scope}` is a template placeholder for nonempty, inventory-derived, escaped
 label matchers appropriate to each mapping's identity labels. An empty resolved

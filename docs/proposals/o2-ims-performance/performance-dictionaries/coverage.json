@@ -26,9 +26,9 @@
     "dictionaries": {
       "KubernetesNode": 52,
       "NodeCluster": 236,
-      "PhysicalServer": 20
+      "PhysicalServer": 7
     },
-    "definitions": 308,
+    "definitions": 295,
     "distinctChannelMetricPairs": 291,
     "dispositions": {
       "DEFERRED": 0,
@@ -2565,16 +2565,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "cpuUtilization",
           "performanceMeasureDefinitionId": "e999b96b-0004-579c-bc73-ab03f92663ab"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "cpuUtilization",
-          "performanceMeasureDefinitionId": "373cef48-cf35-56fa-90d9-07c0fb393649"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2613,16 +2607,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "load1PerCpu",
           "performanceMeasureDefinitionId": "53739174-e7bb-5a29-a52f-9505bb41a504"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "load1PerCpu",
-          "performanceMeasureDefinitionId": "8ba7f5ba-c236-5fe7-b78e-c39a901e5f57"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2640,16 +2628,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "memoryUtilization",
           "performanceMeasureDefinitionId": "9632370c-2b88-52bc-9a5f-f51568de570d"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "memoryUtilization",
-          "performanceMeasureDefinitionId": "b4327d03-e649-5bd5-9fac-75fdee37be9e"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2667,16 +2649,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "networkReceiveThroughput",
           "performanceMeasureDefinitionId": "a25a2cfb-4528-59ea-8d7b-9e05a072a3e5"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "networkReceiveThroughput",
-          "performanceMeasureDefinitionId": "fd18a05f-f62b-52b9-a3a9-2bf1e7ccb9bc"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2694,16 +2670,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "networkReceiveDrops",
           "performanceMeasureDefinitionId": "70636e39-ee57-5298-bc3a-8b1f24b41688"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "networkReceiveDrops",
-          "performanceMeasureDefinitionId": "ee9432a3-d844-5c9d-a0f9-adce4ec82679"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2721,16 +2691,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "networkTransmitThroughput",
           "performanceMeasureDefinitionId": "3e98aac8-c9dc-5111-9514-80ee89e927de"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "networkTransmitThroughput",
-          "performanceMeasureDefinitionId": "a8038351-112c-508e-8ca0-a24ba73fe76e"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2748,16 +2712,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "networkTransmitDrops",
           "performanceMeasureDefinitionId": "be6bdaa5-2cd4-5b7f-9611-2ab9fcc21e8b"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "networkTransmitDrops",
-          "performanceMeasureDefinitionId": "57616466-4d37-55eb-a5bf-85767df65ac4"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2775,16 +2733,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "numCpu",
           "performanceMeasureDefinitionId": "0ebd0847-1fd7-5e2c-b60b-7ccfbb31e304"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "numCpu",
-          "performanceMeasureDefinitionId": "5f512122-5e68-5199-b9cd-5d4578f71a38"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2823,16 +2775,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "diskIoUtilization",
           "performanceMeasureDefinitionId": "2c509d85-1e8e-5fb6-851e-85249fefe413"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "diskIoUtilization",
-          "performanceMeasureDefinitionId": "99eed731-cd4d-5a10-9e2a-66b37f097ae8"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -2850,16 +2796,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "diskIoWeightedTimeRate",
           "performanceMeasureDefinitionId": "9bfcd766-2af1-5519-9d2d-10b6e54864bd"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "diskIoWeightedTimeRate",
-          "performanceMeasureDefinitionId": "1388e1c9-d83f-5a8a-a079-76332f229e34"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -5061,16 +5001,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "cpuTimeSeconds",
           "performanceMeasureDefinitionId": "5d52ea5b-188c-553c-ade3-93227a5e1004"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "cpuTimeSeconds",
-          "performanceMeasureDefinitionId": "eca545ab-9993-5bcb-a6dc-916d62d1214e"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -5161,16 +5095,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "memoryAvailableBytes",
           "performanceMeasureDefinitionId": "d92203b9-a3a5-5f80-ad49-4ea91794defe"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "memoryAvailableBytes",
-          "performanceMeasureDefinitionId": "d837f88a-8f0c-55d6-b127-8dc887568a5f"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
@@ -5188,16 +5116,10 @@
           "dictionary": "cluster-resource.json",
           "measurementName": "memoryTotalBytes",
           "performanceMeasureDefinitionId": "c8a7b0e0-4433-54a6-953f-fde0bfecff85"
-        },
-        {
-          "dictionary": "physical-server.json",
-          "measurementName": "memoryTotalBytes",
-          "performanceMeasureDefinitionId": "e4cb2cd5-26cf-5833-bf2f-e7b2a8fbe089"
         }
       ],
       "resourceClasses": [
-        "KubernetesNode",
-        "PhysicalServer"
+        "KubernetesNode"
       ],
       "resourceAttributionStatus": "ASSIGNED_BY_POLICY_REQUIRES_LIVE_BINDING"
     },
