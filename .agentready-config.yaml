@@ -7,7 +7,7 @@
 # Tier 2 (Critical) attributes default to 3% each
 # Tier 3 (Important) attributes default to 3% each
 # Tier 4 (Advanced) attributes default to 1% each
-#weights:
+# weights:
 #  # Tier 1 (Essential) - 50% total
 #  claude_md_file: 0.10              # CLAUDE.md configuration files
 #  readme_structure: 0.10            # README structure and content
@@ -42,6 +42,7 @@
 #  container_setup: 0.01             # Container/virtualization
 
 # Exclude specific attributes from assessment
+---
 excluded_attributes:
   - one_command_setup              # Not applicable to our product
   - standard_layout                # Expects Pythonic layout, so skip it
@@ -57,4 +58,3 @@ excluded_attributes:
   - structured_logging             # Not applicable to Go
   - test_coverage                  # Not applicable to Go
   - type_annotations               # Not applicable to Go
-

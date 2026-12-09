@@ -568,19 +568,27 @@ $(YAMLLINT): $(LOCALBIN)
 		DOWNLOAD_YAMLLINT_VERSION=$(YAMLLINT_VERSION)
 	@echo "Yamllint downloaded successfully."
 
+# YAML that is vendored, generated, or scaffolded and therefore not linted:
+# config/ (operator-sdk/controller-gen output), bundle/ and .tekton/ (generated),
+# docs/samples/ (illustrative), and internal/**/openapi.yaml (API inputs).
+YAMLLINT_EXCLUDES := \
+	':(exclude)vendor/**' \
+	':(exclude)bundle/**' \
+	':(exclude).tekton/**' \
+	':(exclude)config/**' \
+	':(exclude)docs/samples/**' \
+	':(exclude)bin/**' \
+	':(exclude)testbin/**' \
+	':(exclude)telco5g-konflux/**' \
+	':(exclude)internal/**/openapi.yaml' \
+	':(exclude).konflux/catalog/catalog-template.out.yaml'
+
 .PHONY: yamllint
 .PHONY: $(YAMLLINT)
-yamllint: yamllint-download ## Lint YAML files in the repository
-	@echo "Running yamllint on repository YAML files..."
-	find $(PROJECT_DIR) -name "*.yaml" -o -name "*.yml" \
-		-not -path '$(PROJECT_DIR)/vendor/*' \
-		-not -path '$(PROJECT_DIR)/*/vendor/*' \
-		-not -path '$(PROJECT_DIR)/git/*' \
-		-not -path '$(LOCALBIN)/*' \
-		-not -path '$(PROJECT_DIR)/testbin/*' \
-		-not -path '$(PROJECT_DIR)/telco5g-konflux/*' \
-		-print0 \
-		| xargs -0 --no-run-if-empty $(YAMLLINT) --strict -c .yamllint.yaml
+yamllint: yamllint-download ## Lint hand-written YAML files in the repository
+	@echo "Running yamllint on hand-written repository YAML files..."
+	cd $(PROJECT_DIR) && git ls-files -z -- '*.yaml' '*.yml' $(YAMLLINT_EXCLUDES) \
+		| xargs -0 $(YAMLLINT) --strict -c .yamllint.yaml
 	@echo "YAML linting completed successfully."
 
 .PHONY: test-kustomize
