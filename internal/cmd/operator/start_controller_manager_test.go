@@ -22,6 +22,8 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	hwmgmtv1alpha1 "github.com/openshift-kni/oran-o2ims/api/hardwaremanagement/v1alpha1"
 )
 
 func TestControllerManagerCacheScopesSeedResources(t *testing.T) {
@@ -33,6 +35,8 @@ func TestControllerManagerCacheScopesSeedResources(t *testing.T) {
 		{"Job", "jobs", batchv1.SchemeGroupVersion, &batchv1.JobList{}},
 		{"Pod", "pods", corev1.SchemeGroupVersion, &corev1.PodList{}},
 		{"PersistentVolumeClaim", "persistentvolumeclaims", corev1.SchemeGroupVersion, &corev1.PersistentVolumeClaimList{}},
+		{"AllocatedNode", "allocatednodes", hwmgmtv1alpha1.GroupVersion, &hwmgmtv1alpha1.AllocatedNodeList{}},
+		{"NodeAllocationRequest", "nodeallocationrequests", hwmgmtv1alpha1.GroupVersion, &hwmgmtv1alpha1.NodeAllocationRequestList{}},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			const namespace = "custom-operator-namespace"

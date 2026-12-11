@@ -54,6 +54,7 @@ type HardwareDataSource struct {
 	cloudID                    uuid.UUID
 	globalCloudID              uuid.UUID
 	hubClient                  client.WithWatch
+	namespace                  string
 	AsyncChangeEvents          chan<- *async.AsyncChangeEvent
 	gpuInventoryReader         redfishGPUInventoryReader
 	gpuInventoryResourceReader gpuInventoryResourceReader
@@ -101,8 +102,9 @@ const (
 )
 
 // NewHardwareDataSource creates a hardware inventory data source that watches
-// BMH, HardwareData, and AllocatedNode CRs for changes.
-func NewHardwareDataSource(hubClient client.WithWatch, cloudID, globalCloudID uuid.UUID) (DataSource, error) {
+// BMH, HardwareData, and AllocatedNode CRs for changes. AllocatedNodes are read
+// only from namespace, the operator namespace where the hardware manager creates them.
+func NewHardwareDataSource(hubClient client.WithWatch, namespace string, cloudID, globalCloudID uuid.UUID) (DataSource, error) {
 	if hubClient == nil {
 		return nil, fmt.Errorf("hubClient is required")
 	}
@@ -111,6 +113,7 @@ func NewHardwareDataSource(hubClient client.WithWatch, cloudID, globalCloudID uu
 		cloudID:                 cloudID,
 		globalCloudID:           globalCloudID,
 		hubClient:               hubClient,
+		namespace:               namespace,
 		gpuInventoryReader:      newRedfishGPUInventoryClient(hubClient),
 		gpuInventoryCache:       make(map[string]gpuInventoryCacheEntry),
 		gpuInventoryQueue:       workqueue.NewTyped[uuid.UUID](),
@@ -224,18 +227,19 @@ func (d *HardwareDataSource) watchHardwareData(ctx context.Context, stopCh <-cha
 	go store.Receive(ctx, d)
 }
 
-func (d *HardwareDataSource) watchAllocatedNodes(ctx context.Context, stopCh <-chan struct{}) {
-	lister := cache.ListWatch{
+// allocatedNodeListWatch lists and watches AllocatedNodes in the operator namespace only.
+func (d *HardwareDataSource) allocatedNodeListWatch() *cache.ListWatch {
+	return &cache.ListWatch{
 		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
 			var list hwmgmtv1alpha1.AllocatedNodeList
-			if err := d.hubClient.List(ctx, &list, &client.ListOptions{Raw: &options}); err != nil {
+			if err := d.hubClient.List(ctx, &list, &client.ListOptions{Namespace: d.namespace, Raw: &options}); err != nil {
 				return nil, fmt.Errorf("error listing AllocatedNodes: %w", err)
 			}
 			return &list, nil
 		},
 		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
 			var list hwmgmtv1alpha1.AllocatedNodeList
-			w, err := d.hubClient.Watch(ctx, &list, &client.ListOptions{Raw: &options})
+			w, err := d.hubClient.Watch(ctx, &list, &client.ListOptions{Namespace: d.namespace, Raw: &options})
 			if err != nil {
 				return nil, fmt.Errorf("error watching AllocatedNodes: %w", err)
 			}
@@ -243,9 +247,11 @@ func (d *HardwareDataSource) watchAllocatedNodes(ctx context.Context, stopCh <-c
 		},
 		DisableChunking: false,
 	}
+}
 
+func (d *HardwareDataSource) watchAllocatedNodes(ctx context.Context, stopCh <-chan struct{}) {
 	store := async.NewReflectorStore(&hwmgmtv1alpha1.AllocatedNode{})
-	reflector := cache.NewNamedReflector(allocatednodeReflectorName, &lister, &hwmgmtv1alpha1.AllocatedNode{}, store, time.Duration(0))
+	reflector := cache.NewNamedReflector(allocatednodeReflectorName, d.allocatedNodeListWatch(), &hwmgmtv1alpha1.AllocatedNode{}, store, time.Duration(0))
 	slog.InfoContext(ctx, "starting AllocatedNode reflector")
 	go reflector.Run(stopCh)
 	go store.Receive(ctx, d)
@@ -457,7 +463,9 @@ func (d *HardwareDataSource) sendDeleteEvent(ctx context.Context, resourceID uui
 }
 
 // findAllocatedNodeForBMH looks up the AllocatedNode for a BMH using the
-// allocation label on the BMH.
+// allocation label on the BMH. AllocatedNodes live in the operator namespace,
+// not the BMH namespace. The node must reference this BMH, so a stale or copied
+// label cannot attribute another host's node to it.
 func (d *HardwareDataSource) findAllocatedNodeForBMH(ctx context.Context, bmh *metal3v1alpha1.BareMetalHost) *hwmgmtv1alpha1.AllocatedNode {
 	if bmh.Labels == nil {
 		return nil
@@ -468,11 +476,18 @@ func (d *HardwareDataSource) findAllocatedNodeForBMH(ctx context.Context, bmh *m
 	}
 
 	var node hwmgmtv1alpha1.AllocatedNode
-	if err := d.hubClient.Get(ctx, types.NamespacedName{Name: nodeName, Namespace: bmh.Namespace}, &node); err != nil {
+	if err := d.hubClient.Get(ctx, types.NamespacedName{Name: nodeName, Namespace: d.namespace}, &node); err != nil {
 		if !errors.IsNotFound(err) {
 			slog.WarnContext(ctx, "failed to get AllocatedNode for BMH",
 				slog.String("node", nodeName), slog.Any("error", err))
 		}
+		return nil
+	}
+	if node.Spec.HwMgrNodeId != bmh.Name || node.Spec.HwMgrNodeNs != bmh.Namespace {
+		slog.WarnContext(ctx, "AllocatedNode named by BMH label references a different BMH, ignoring it",
+			slog.String("node", nodeName),
+			slog.String("nodeBmh", node.Spec.HwMgrNodeId),
+			slog.String("nodeBmhNamespace", node.Spec.HwMgrNodeNs))
 		return nil
 	}
 	return &node
