@@ -11,7 +11,7 @@ below traces back to a section of those two documents; file paths follow
 The plan is organized as a **minimum viable v1** followed by **post-v1
 enhancements**. v1 is a deployable, tested **basic onboarding flow** driven through
 the CRDs (`oc`/Kubernetes API): it accepts each server's current BMC address and
-provided credentials, inspects and validates the host, and publishes it to O2 IMS
+provided initial credentials, inspects and validates the host, and publishes it to O2 IMS
 inventory. Everything that depends on the **forthcoming Metal3 BMC-config APIs** —
 BMC address pinning (networking), credential provisioning, and LDAP — is deferred
 below the [v1 done](#v1-done) line, as are the REST facade, the firmware/BIOS
@@ -20,11 +20,13 @@ baseline, and production hardening.
 This sequencing is a deliberate, reviewer-requested change: the Metal3 BMC-config
 APIs (networking config / OCPSTRAT-3585, credentials provisioning / OCPSTRAT-3519,
 LDAP / OCPSTRAT-3552) are **not yet finalized or available**, so v1 commits only to
-what can be built and exercised today — the core flow on top of fast out-of-band
-inspection ([METAL-1784](https://redhat.atlassian.net/browse/METAL-1784), Dev
-Complete) — and the Metal3-dependent capabilities bolt on as later phases once each
-API lands. Building the working core first lets us validate it on a live cluster
-early, before the dependent features exist.
+what can be built and exercised today — the core flow on top of Metal3's existing
+**agent-based inspection** — and the Metal3-dependent capabilities bolt on as later
+phases once each API lands. Building the working core first lets us validate it on
+a live cluster early, before the dependent features exist. Agent-based inspection
+is an already-available Metal3/Ironic capability, it does require a DHCP-served
+provisioning network reaching every host, and inspection takes minutes per server
+(see the design proposal's [design decision](server-onboarding-service.md#context)).
 
 ## Scope and approach
 
@@ -32,7 +34,7 @@ The service adds two CRDs (`OnboardingRequest`, `OnboardingServer` in
 `onboarding.openshift.io`), two controllers, supporting BMH / (post-v1) Metal3
 BMC-config orchestration packages, a validating webhook, and (post-v1) a REST
 facade — plus deployment and RBAC wiring. There is no database. The controller
-performs **no BMC I/O of its own**: v1 relies only on BMO's fast out-of-band
+performs **no BMC I/O of its own**: v1 relies only on BMO's agent-based
 inspection, and every post-v1 BMC mutation is driven declaratively through the
 forthcoming Metal3/BMO APIs, so the service never needs a direct BMC/Redfish
 client.
@@ -87,12 +89,13 @@ roll up and what they exclude.
 **What v1 delivers.** A deployable onboarding service that takes an
 `OnboardingRequest` (via `oc`/Kubernetes API) and drives each declared server
 through a **basic onboarding flow**: it accepts the server's **current BMC address
-and provided per-server credentials**, creates and inspects the BMH
-(`inspectionMode: fast`), validates vendor/hardware, and publishes matched hosts
-into O2 IMS inventory — with finalizer-based cleanup and idempotent re-onboarding.
-The BMH references the provided credentials directly (no default→desired swap) and
-the BMC keeps its current address, so v1 needs **none of the forthcoming Metal3
-BMC-config APIs** — only fast out-of-band inspection (METAL-1784). The v1 state
+and initial credentials** (the pool's `defaultCredentialsVaultRef`, or a per-server
+`initialCredentialsVaultRef` override), creates and inspects the BMH
+(agent-based inspection, Metal3's default), validates vendor/hardware, and
+publishes matched hosts into O2 IMS inventory — with finalizer-based cleanup and
+idempotent re-onboarding. The BMH references the initial credentials directly (no
+swap to target credentials) and the BMC keeps its current address, so v1 needs **none of
+the forthcoming Metal3 BMC-config APIs**. The v1 state
 machine is the subset `Pending` → `CreatingExternalSecrets` → `Inspecting` →
 `Inventorying` → `Publishing` → `Completed`, plus terminal `VendorMismatch`,
 `AuthFailed`, `HwMismatch`, and `Failed`.
@@ -143,7 +146,14 @@ register the webhook so it can be validated on a live cluster.
 
 - `internal/webhooks/onboardingrequest_webhook.go`: server-list validation,
   spec immutability (entries not modified in place), single-address-family
-  enforcement, and the **de-onboard guard** — `spec.servers` is the desired set, so a
+  enforcement, **`hardwareAttributes` validation** (required, and must include a
+  `model` entry so a homogeneous pool cannot mix models from one vendor),
+  **`interfaceSelectors` validation** (unique valid label keys,
+  exactly one of `nicName`/`macPrefix` per entry, every
+  `servers[].interfaces[].label` matching a declared pool selector except
+  `boot-interface`, and **every server having a boot interface** — a pool-level
+  `boot-interface` selector or its own per-server MAC), **`preprovisioningNetworkData`
+  validation** (valid nmstate, DHCP only), and the **de-onboard guard** — `spec.servers` is the desired set, so a
   server **removal** (or a request delete) is rejected while that server is
   mid-onboarding or its BMH is **allocated/provisioned** (deprovision the host first).
   (The BMC-restore part of de-onboarding, and the request finalizer's quiesce/drain of
@@ -158,7 +168,8 @@ register the webhook so it can be validated on a live cluster.
   deployed.
 
 **Tests.** envtest webhook cases: immutability rejection, add/remove of
-`spec.servers` entries, single-family enforcement, de-onboard guard (removal/request
+`spec.servers` entries, single-family enforcement, missing/empty
+`hardwareAttributes` and missing `model` rejection, de-onboard guard (removal/request
 delete rejected while a server is mid-onboarding or its BMH is allocated/provisioned,
 allowed otherwise). **On-cluster:** deploy and confirm the webhook admits/rejects
 against a live
@@ -175,8 +186,16 @@ inspection results, and match hardware — usable and unit-tested in isolation.
 **Deliverables.**
 
 - `internal/onboarding/bmh/creator.go`: BMH CR + per-host Secret creation using the
-  **provided per-server credentials**, fast out-of-band (Redfish) inspection
-  (`spec.inspectionMode: fast`), and the inventory-hold marker; marker removal at
+  **initial credentials** (per-server `initialCredentialsVaultRef` if set, else
+  the pool's `defaultCredentialsVaultRef`), agent-based inspection, and the
+  inventory-hold marker; **interface
+  label resolution** (pool `interfaceSelectors` + per-server `interfaces`
+  overrides → `interfacelabel.clcm.openshift.io/<label>` labels and
+  `spec.bootMACAddress`, applied before publish — see
+  [Interface label resolution](server-onboarding-implementation.md#interface-label-resolution));
+  the optional pool-level pre-provisioning network Secret (built from
+  `spec.preprovisioningNetworkData` and referenced via
+  `preprovisioningNetworkDataName` on every BMH when set); marker removal at
   publish. Follow
   [BMH and per-host Secret naming](server-onboarding-implementation.md#bmh-and-per-host-secret-naming)
   — names are a **deterministic UUID** (UUIDv5 from a stable pool/request identity +
@@ -184,15 +203,16 @@ inspection results, and match hardware — usable and unit-tested in isolation.
   as printer columns / field selectors.
 - `internal/onboarding/bmh/inventory.go`: map inspection `HardwareData` to
   canonical attributes; vendor (case-insensitive substring) and hardware-attribute
-  matching with `operator` semantics. Attribute matching is skipped cleanly when
-  `spec.hardwareAttributes` is empty (vendor check still applies).
+  matching with `operator` semantics. `spec.hardwareAttributes` is required and
+  always includes `model` (the webhook enforces it), so attribute matching always
+  runs alongside the vendor check.
 - Modify `internal/hardwaremanager/controller/inventory.go` so
   `IncludeInInventory()` returns `false` for a BMH carrying the inventory-hold
   marker, and exclude held BMHs from the allocation selection path (see
   [Inventory-hold marker](server-onboarding-implementation.md#inventory-hold-marker-and-includeininventory)).
 
 **Tests.** unit: canonical-attribute mapping, integer/string comparisons, operator
-rules, empty-`hardwareAttributes` path, deterministic-UUID name derivation
+rules, `model` match/mismatch, deterministic-UUID name derivation
 (UUIDv5 from pool/request + `bmcAddress`), and `IncludeInInventory()` / allocation
 exclusion for a held BMH.
 
@@ -208,10 +228,11 @@ controller so the phase is live-cluster testable.
 **Deliverables.**
 
 - `internal/controllers/onboardingrequest_controller.go`: ensure the inventory
-  hierarchy — require an **existing** `Location` (report `LocationNotFound` when
-  absent; never create one, since the request carries none of the address/coordinate
-  data a `Location` needs) and create `OCloudSite`/`ResourcePool` when absent (with
-  default descriptions, validating an existing site's parent Location), per
+  hierarchy — require an **existing** `OCloudSite` (report `OCloudSiteNotFound` when
+  absent; never create or edit one — it is shared by every pool filed under it, so it
+  needs a single source of truth, and its `spec.globalLocationName` already fixes the
+  parent `Location`, which the request therefore does not name) and create the
+  `ResourcePool` when absent (with a default description), per
   [Resource provisioning on reconciliation](server-onboarding-service.md#1-api-design-crds);
   reconcile `spec.servers` as the **desired set** — create an `OnboardingServer` (and
   per-server ExternalSecrets) for each added entry, and **delete the OnboardingServer
@@ -244,7 +265,7 @@ controller for live-cluster validation.
   — `Pending` → `CreatingExternalSecrets` → `Inspecting` → `Inventorying` →
   `Publishing` → `Completed`; terminal `VendorMismatch`, `AuthFailed`,
   `HwMismatch`, `Failed`. **No `PinningBmcAddress` or `UpdatingCredentials`** — the
-  BMH uses the provided per-server credentials as-is and the BMC keeps its current
+  BMH uses its initial credentials as-is and the BMC keeps its current
   address. `ApplyingHardwareProfile`, `PinningBmcAddress`, `UpdatingCredentials`,
   `ConfiguringLdap`, and `DisablingLocalAccounts` are added in later phases; v1
   admission rejects `hardwareProfileName` and `authMode: ldap` until then.
@@ -295,9 +316,9 @@ touches.
 At this line the service is **usable in production for basic onboarding via the CRD
 interface**: servers can be declared with their current address and credentials,
 validated, and published to inventory, with cleanup and re-onboarding — on top of
-fast out-of-band inspection alone, with **no dependency on the unfinalized Metal3
-BMC-config APIs**. The remaining phases are additive and do not modify the v1
-contract.
+Metal3's existing agent-based inspection alone, with **no dependency on the
+unfinalized Metal3 BMC-config APIs**. The remaining phases are additive and do not
+modify the v1 contract.
 
 ## Post-v1 enhancements
 
@@ -334,21 +355,22 @@ Integration: pin a real BMC via BMO. **Gated on OCPSTRAT-3585.**
 
 ### Phase 7 — BMC credential provisioning
 
-**Goal.** Replace factory-default credentials with per-server desired credentials,
+**Goal.** Replace the initial credentials with per-server desired credentials,
 via the Metal3 **BMC credentials provisioning API**
 ([OCPSTRAT-3519](https://redhat.atlassian.net/browse/OCPSTRAT-3519)).
 
 **Deliverables.**
 
-- API: add `disableBmcCertificateVerification` (default `false`), and the
-  shared-default-credentials model the credential swap uses.
-- `bmcconfig.go`: declare the credential change (default → per-server desired),
+- API: add `disableBmcCertificateVerification` (default `false`) and
+  `servers[].desiredCredentialsVaultRef` (the target credentials the swap applies).
+- `bmcconfig.go`: declare the credential change (inspection → per-server desired),
   propagated by BMO to the BMC and the BMH Secret, and interpret the conditions.
 - `onboardingserver_controller.go`: insert the `UpdatingCredentials` state (after
   pinning, before `Publishing`); extend the mid-mutation guard and
-  `mutationProgress`/rollback to cover it, including **restoring the pool-default
-  credentials on de-onboard** (so a de-onboarded host accepts the defaults again on
-  re-onboarding — the controller's job, not the operator's); the BMH-creation webhook
+  `mutationProgress`/rollback to cover it, including **restoring the initial
+  credentials on de-onboard** (the server's override, else the pool default — so a
+  de-onboarded host accepts them again on re-onboarding, the controller's job, not
+  the operator's); the BMH-creation webhook
   guard pins `bmc.address` host to the declared `bmcAddress` and restricts
   `credentialsName`.
 
@@ -548,13 +570,14 @@ They **do not** compress the parts AI does not touch, which dominate the calenda
   targets in [§12](server-onboarding-implementation.md#12-open-questions--product-inputs)
   gate only the Phase 11 scale validation, not the mechanism.
 - **Dependency on forthcoming Metal3 APIs (sequencing).** v1 deliberately avoids
-  this risk: the basic flow (Phases 0–5) depends only on fast out-of-band inspection
-  (METAL-1784, Dev Complete), not on the unfinalized BMC-config APIs. The
-  BMC-config phases depend on forthcoming Metal3/BMO APIs — BMC networking config
-  (OCPSTRAT-3585, Phase 6), credentials provisioning (OCPSTRAT-3519, Phase 7), and
-  LDAP integration (OCPSTRAT-3552, Phase 10). Each can be built against the
-  interface but is blocked until its API lands; the exact shape is not frozen, and
-  the `bmcconfig.go` helpers are the single reconciliation point. See
+  this risk: the basic flow (Phases 0–5) depends only on Metal3's existing
+  agent-based inspection (not a forthcoming API), not on the
+  unfinalized BMC-config APIs. The BMC-config phases depend on forthcoming
+  Metal3/BMO APIs — BMC networking config (OCPSTRAT-3585, Phase 6), credentials
+  provisioning (OCPSTRAT-3519, Phase 7), and LDAP integration (OCPSTRAT-3552,
+  Phase 10). Each can be built against the interface but is blocked until its API
+  lands; the exact shape is not frozen, and the `bmcconfig.go` helpers are the
+  single reconciliation point. See
   [Dependency on forthcoming Metal3 APIs](server-onboarding-service.md#dependency-on-forthcoming-metal3-apis).
 - **External prerequisites.** ESO, `ClusterSecretStore`, the external vault, and
   hub→BMC routing **from the Metal3/BMO pods** (not the onboarding pod) must be in

@@ -14,14 +14,16 @@ without an ongoing DHCP dependency. Target BMC credentials are specified per
 server, allowing unique credentials for each BMC.
 
 **The onboarding controller never talks to a BMC directly.** Every BMC operation —
-inspection, the DHCP-to-static network pin, DNS, credential provisioning, and LDAP
+the DHCP-to-static network pin, DNS, credential provisioning, and LDAP
 configuration — is driven **declaratively through Metal3 / Bare Metal Operator
-(BMO) APIs**, and BMO performs the underlying Redfish work against the BMC. The
+(BMO) APIs**, and BMO performs the underlying Redfish work against the BMC.
+Hardware inspection is handled separately — it uses Metal3's existing agent-based
+inspection rather than a forthcoming API (see the design decision below). The
 controller sets the desired state on the BareMetalHost (and its companion Metal3
 resources / Secrets) and watches the BareMetalHost status conditions BMO reports;
 it holds no Redfish client, no BMC credentials in memory, and needs no network
-route to the BMC management subnet. This design assumes four forthcoming Metal3 BMC
-lifecycle APIs — fast out-of-band inspection, BMC networking config, BMC credentials
+route to the BMC management subnet. This design assumes three forthcoming Metal3 BMC
+lifecycle APIs — BMC networking config, BMC credentials
 provisioning, and LDAP integration — detailed under
 [Dependency on forthcoming Metal3 APIs](#dependency-on-forthcoming-metal3-apis).
 
@@ -29,15 +31,48 @@ These are forthcoming features; this proposal is written **against
 the capabilities they describe**, not a frozen API surface. The illustrative YAML
 below is subject to the final Metal3 API shapes.
 
-Hardware validation is performed by **creating the BareMetalHost and letting BMO run
-fast out-of-band (Redfish) inspection** (`spec.inspectionMode: fast`). The BMH is
-created with each server's **provided credentials** in v1, or with the pool's **shared
-default credentials** in the credential-provisioning phase (then swapped to per-server)
-— see [Credentials: v1 vs credential provisioning](#2-server-onboarding-state-machine).
+> **Design decision: agent-based inspection, not fast out-of-band inspection.**
+> This proposal was originally designed around Metal3's **fast out-of-band
+> (Redfish) inspection** (`spec.inspectionMode: fast`): BMO queries the BMC
+> directly, with no ramdisk boot and no provisioning network, producing
+> `HardwareData` in seconds. The O-Cloud ToR-switch feature depends on reliable
+> per-NIC LLDP data (which switch and port each NIC is cabled to), so a
+> hardware-lab investigation (CNF-30345) checked what fast inspection actually
+> reports. LLDP and NIC data coming back over Redfish turned out to depend on
+> several factors outside BMO's control, none of which Metal3 can fix:
+>
+> - **NIC firmware.** Whether the BMC sees a port's LLDP neighbor depends on
+>   the NIC's firmware LLDP agent, which varies by NIC vendor and is on or off by
+>   default. Enabling it can stop the OS from seeing LLDP on that port without
+>   making the BMC report it either.
+> - **BMC vendor behavior.** Dell iDRAC's LLDP is a cache that is learned while
+>   the host runs and goes `Stale` after power-off, not a live read. HPE iLO does
+>   not report complete NIC data while the host is off or not yet POST-discovered,
+>   and fast inspection never powers the host on.
+> - **Power state and card type.** Reporting also varies with host power state
+>   and with the NIC's form factor (for example OCP versus PCIe cards).
+>
+> Because this design matches servers against declared hardware attributes and
+> must identify each host's NICs before publishing it, incomplete or stale data
+> was not acceptable. The design therefore uses Metal3's standard **agent-based
+> inspection** instead: BMO boots an IPA ramdisk over the provisioning network,
+> and the in-band agent reads NIC, disk, and live LLDP data directly from the OS,
+> independent of the BMC and NIC-firmware behavior above. The trade-off is that
+> agent inspection takes 10 minutes rather than a minute and requires a
+> provisioning network with DHCP (see
+> [Network Dependencies](#3-network-dependencies) and
+> [Prerequisites](server-onboarding-implementation.md#9-prerequisites)).
+
+Hardware validation is performed by **creating the BareMetalHost and letting BMO
+run agent-based inspection**: BMO boots an IPA ramdisk via virtual media over the
+provisioning network, and the in-band agent reports the host's hardware. The BMH is
+created with each server's **initial credentials** — the pool's **shared default
+credentials**, or a **per-server override** for a BMC that does not use them — see
+[Credentials: initial vs target](#2-server-onboarding-state-machine).
 The inspection results are checked against the
-pool's expected vendor and, if any are declared, its hardware attributes
-(`spec.hardwareAttributes` is optional — when omitted only the vendor check
-applies): on a match the server continues onboarding (credential provisioning,
+pool's expected vendor and its hardware attributes (`spec.hardwareAttributes` is
+required and must at least name the server `model`, so one pool cannot mix models
+from the same vendor): on a match the server continues onboarding (credential provisioning,
 then the host is published to the O-RAN inventory); on a mismatch the controller
 deletes the BMH and marks that server's onboarding attempt failed. While a BMH is
 still being onboarded it carries an **inventory-hold marker** so it is not surfaced
@@ -84,7 +119,7 @@ to the O-RAN/O2 IMS inventory until the host is published (the `Publishing` stat
 │  │  │ (default     │─►│ (synced by   │  │ (onboarded-  │                    │  │
 │  │  │  shared +    │  │  ESO)        │  │  <bmcAddr>)  │                    │  │
 │  │  │  per-server  │  │              │  │ inspected    │                    │  │
-│  │  │  desired)    │  │              │  │ (fast/OOB),  │                    │  │
+│  │  │  desired)    │  │              │  │ (agent),     │                    │  │
 │  │  │              │  │              │  │ inventory-   │                    │  │
 │  │  │              │  │              │  │ hold marker  │                    │  │
 │  │  └──────────────┘  └──────────────┘  └──────────────┘                    │  │
@@ -96,7 +131,7 @@ to the O-RAN/O2 IMS inventory until the host is published (the `Publishing` stat
 │  │  Inventory Hierarchy CRs (namespaced, in oran-o2ims namespace)          │   │
 │  │                                                                           │   │
 │  │  Location CR ──► OCloudSite CR ──► ResourcePool CR                        │   │
-│  │  (must exist)    (created)         (created, name = BMH namespace)         │   │
+│  │  (must exist)    (must exist)      (created, name = BMH namespace)         │   │
 │  └───────────────────────────────────────────────────────────────────────────┘   │
 │                                                                                 │
 │  ┌──────────────────┐  ┌──────────────┐                                        │
@@ -156,21 +191,29 @@ Cluster-scoped. One per resource pool.
 ```go
 type OnboardingRequestSpec struct {
     // Inventory hierarchy
-    GlobalLocationName string `json:"globalLocationName"` // Parent Location CR (must exist)
-    OCloudSiteName     string `json:"oCloudSiteName"`     // OCloudSite (created if not found)
-    ResourcePoolName   string `json:"resourcePoolName"`   // ResourcePool (created if not found, also BMH namespace)
+    // OCloudSite is a shared resource that several pools (and requests) can
+    // reference, so it needs a single source of truth: it must already exist,
+    // and this request never creates or edits it. Its spec.globalLocationName
+    // fixes the parent Location, so the request carries no location field.
+    OCloudSiteName   string `json:"oCloudSiteName"`   // OCloudSite (must already exist)
+    ResourcePoolName string `json:"resourcePoolName"` // ResourcePool (created if not found, also BMH namespace)
 
-    // Descriptions applied to the OCloudSite / ResourcePool CRs when the
-    // controller creates them. OCloudSiteSpec.description and
-    // ResourcePoolSpec.description are required fields on those CRDs, so the
-    // controller must supply a value. If left empty, the controller defaults
-    // each to "Created by onboarding request <name>". Ignored when the
-    // OCloudSite / ResourcePool already exists.
-    OCloudSiteDescription   string `json:"oCloudSiteDescription,omitempty"`
+    // Description applied to the ResourcePool CR when the controller creates it.
+    // ResourcePoolSpec.description is a required field on that CRD, so the
+    // controller must supply a value. If left empty, the controller defaults it
+    // to "Created by onboarding request <name>". Ignored when the ResourcePool
+    // already exists.
     ResourcePoolDescription string `json:"resourcePoolDescription,omitempty"`
 
-    // Default credentials (factory defaults, shared across pool — same vendor ships same defaults)
-    DefaultCredentialsVaultSecret string `json:"defaultCredentialsVaultSecret"`
+    // DefaultCredentialsVaultRef references the external-vault entry holding the
+    // pool's default initial credentials — the credentials the BMCs have right now
+    // (factory defaults, shared across the pool: the same vendor ships the same
+    // defaults). BMO uses them to register and inspect every BMC in the pool, except
+    // servers that set their own servers[].initialCredentialsVaultRef. Required, as
+    // the fallback for any server without an override. The value is a vault entry
+    // reference, not a Kubernetes Secret name: the controller turns it into an
+    // ExternalSecret, and ESO syncs it into the Secret the BareMetalHost uses.
+    DefaultCredentialsVaultRef string `json:"defaultCredentialsVaultRef"`
 
     // Authentication mode
     AuthMode string `json:"authMode,omitempty"` // "local" (default) or "ldap"
@@ -184,7 +227,10 @@ type OnboardingRequestSpec struct {
     // matching" below for the comparison semantics — a case-insensitive substring
     // test, so "Dell" matches the inspected "Dell Inc.").
     BmcVendor          string              `json:"bmcVendor"`                    // e.g. "Dell", "HPE", "Lenovo"
-    HardwareAttributes []HardwareAttribute `json:"hardwareAttributes,omitempty"` // All must pass (AND); see matching approach below
+    // Required. Must include a "model" entry: a homogeneous pool means the same
+    // vendor and the same model, and vendor alone would let different models from
+    // one vendor into the pool.
+    HardwareAttributes []HardwareAttribute `json:"hardwareAttributes"` // All must pass (AND); see matching approach below
 
     // Firmware / BIOS baseline. Optional. Names an existing HardwareProfile CR
     // (clcm.openshift.io/v1alpha1, resolved in the O-Cloud manager namespace)
@@ -222,21 +268,41 @@ type OnboardingRequestSpec struct {
     // "Security Considerations".
     DisableBmcCertificateVerification bool `json:"disableBmcCertificateVerification,omitempty"`
 
-    // BootInterfaceSelector is the pool-level default for identifying each host's
-    // provisioning/boot NIC among the NICs fast inspection reports, so the controller
-    // can set the boot-interface label / spec.bootMACAddress before Publishing (a host
-    // with no boot interface cannot later be provisioned). It selects by NIC name or
-    // MAC prefix (OUI). Resolution per server: a per-server servers[].bootMACAddress
-    // wins; else this selector; else, if exactly one NIC was discovered, it is used;
-    // else (ambiguous multi-NIC, no match) the server fails with a clear message.
-    // Optional. See "BMH creation".
-    BootInterfaceSelector *BootInterfaceSelector `json:"bootInterfaceSelector,omitempty"`
+    // InterfaceSelectors are the pool-level rules for identifying and labeling each
+    // host's significant NICs among those inspection reports, so the controller can
+    // apply the interfacelabel.clcm.openshift.io/<label> labels to the BMH before
+    // Publishing. These labels are what the downstream provisioning flow consumes:
+    // the hardware manager copies them into AllocatedNode.Status.Interfaces[].Label,
+    // and ClusterInstance templates resolve nodeNetwork interfaces by label rather
+    // than by hardware-specific name/MAC. A host published without the labels its
+    // pool's templates reference cannot be provisioned, so onboarding must label
+    // every interface the pool needs — not only the boot interface.
+    //
+    // Each selector matches by OS NIC name or MAC prefix (OUI) and must resolve to
+    // exactly one inspected NIC. Resolution per server, per label: a matching
+    // per-server servers[].interfaces entry wins; else this pool-level selector;
+    // else the server fails with a clear message rather than publishing an unusable
+    // host. Pool-level because the pool is homogeneous — the same OS NIC name
+    // identifies the same physical port on every server.
+    //
+    // The "boot-interface" label is special: it also sets spec.bootMACAddress on the
+    // BMH, and provisioning's setBootMACAddressFromLabel() fallback errors without
+    // it. A pool-level boot-interface selector is NOT required, but every server
+    // must still end up with a boot interface: when the pool declares no
+    // boot-interface selector, every servers[] entry must carry a boot-interface
+    // entry in its own interfaces list (by MAC address). The webhook enforces this
+    // at admission. Other labels (e.g. "data-interface") are optional and pass
+    // through to templates untouched. See "BMH creation".
+    InterfaceSelectors []InterfaceSelector `json:"interfaceSelectors,omitempty"`
 
     // OnboardingTimeout bounds how long a single server may take to reach Completed.
     // Transient errors are retried with backoff (no fixed retry-count budget); if a
     // server has not completed within this duration (from status.onboardingStartedAt)
     // it goes terminal Failed with reason OnboardingTimeout. Pool-level, applied per
-    // server. Optional; defaults to a sensible value (e.g. 30m) when unset.
+    // server. Optional; defaults to a sensible value (e.g. 60m) when unset —
+    // agent-based inspection alone typically takes 8-12 minutes but has been
+    // observed to take over an hour in some environments, so the default must
+    // leave headroom beyond inspection time for the rest of the state machine.
     OnboardingTimeout *metav1.Duration `json:"onboardingTimeout,omitempty"`
 
     // HardeningTimeout bounds the post-Publishing DisablingLocalAccounts step, which
@@ -247,12 +313,20 @@ type OnboardingRequestSpec struct {
     // HardeningTimeout, and proceeds to Completed. Optional; defaults e.g. 30m.
     HardeningTimeout *metav1.Duration `json:"hardeningTimeout,omitempty"`
 
-    // No provisioning-network fields. Hardware validation uses fast out-of-band
-    // (Redfish) inspection (spec.inspectionMode: fast), which queries the BMC
-    // directly and never boots the host over a provisioning network, so no DHCP/
-    // PXE/nmstate configuration is required to onboard a server. (A provisioning
-    // network is still needed later, by the normal provisioning flow, when the
-    // published host is actually deployed — but that is outside onboarding.)
+    // PreprovisioningNetworkData is the optional pool-level network configuration
+    // for the agent-inspection ramdisk, as nmstate YAML (the same content the BMH's
+    // preprovisioningNetworkDataName Secret carries under its "nmstate" key).
+    // Agent-based inspection boots an IPA ramdisk over the provisioning network, so
+    // a DHCP-served provisioning/data network reaching each host is a prerequisite
+    // (see Network Dependencies and Prerequisites). When this field is unset, no
+    // network data is supplied and the ramdisk DHCPs on whichever NIC has link. When
+    // set, the controller materializes it as one Secret in the pool namespace and
+    // sets spec.preprovisioningNetworkDataName on every BMH it creates — for example
+    // to pin DHCP to a specific OS interface name on multi-NIC hosts. One value
+    // serves the whole pool because the pool is homogeneous; it must therefore
+    // not contain per-server values, and matching by interface name (not MAC) is what
+    // keeps it pool-wide. v1 supports DHCP-based configurations only.
+    PreprovisioningNetworkData string `json:"preprovisioningNetworkData,omitempty"`
 
     // Servers to onboard — each entry declares a BMC endpoint reachable at its
     // current DHCP-assigned address
@@ -267,30 +341,64 @@ type ServerSpec struct {
     // address. Can be IPv4 (e.g. "10.10.10.101") or IPv6 (e.g. "fd00:bmc::101").
     BmcAddress string `json:"bmcAddress"`
 
-    // DesiredCredentialsVaultSecret is the vault secret name containing the target
-    // BMC credentials for this specific server. Each server gets unique credentials.
-    // Required when authMode is "local". Not used when authMode is "ldap".
-    DesiredCredentialsVaultSecret string `json:"desiredCredentialsVaultSecret,omitempty"`
+    // InitialCredentialsVaultRef optionally overrides the pool-level
+    // defaultCredentialsVaultRef for this one server: it references the external-vault entry
+    // holding the credentials BMO uses to register this BMC and run inspection —
+    // that is, the credentials the BMC has right now. Use it for a BMC that does not
+    // carry the pool's factory defaults (a previously configured server, or a vendor
+    // exception in an otherwise homogeneous pool). When unset, the pool default is
+    // used. The credentials are used as-is: they are not changed by onboarding in v1.
+    // Delivered in v1.
+    InitialCredentialsVaultRef string `json:"initialCredentialsVaultRef,omitempty"`
 
-    // BootMACAddress optionally pins this server's provisioning/boot NIC MAC. It is a
-    // per-server override that takes precedence over the pool-level
-    // bootInterfaceSelector when resolving the boot interface before Publishing (see
-    // BMH creation). Use it for a host whose boot NIC the pool selector cannot
-    // identify. Optional.
-    BootMACAddress string `json:"bootMACAddress,omitempty"`
+    // DesiredCredentialsVaultRef references the external-vault entry holding the target
+    // BMC credentials for this specific server. Each server gets unique credentials.
+    // Required when authMode is "local". Not used when authMode is "ldap". Applied by
+    // the UpdatingCredentials state, so delivered with the credential-provisioning
+    // phase, not v1.
+    DesiredCredentialsVaultRef string `json:"desiredCredentialsVaultRef,omitempty"`
+
+    // Interfaces optionally overrides the pool-level interfaceSelectors for this one
+    // server, by exact MAC address. Use it for a host whose NICs the pool selectors
+    // cannot identify — e.g. one machine in an otherwise homogeneous pool that
+    // enumerates its ports differently. Each entry overrides the pool selector for
+    // the same label; labels not listed here still resolve from the pool selectors.
+    // Optional.
+    Interfaces []ServerInterface `json:"interfaces,omitempty"`
 }
 
-// BootInterfaceSelector identifies the boot NIC among inspected NICs. Exactly one of
-// the fields is set.
-type BootInterfaceSelector struct {
+// InterfaceSelector identifies one labeled NIC among the inspected NICs, pool-wide.
+// Exactly one of NICName / MACPrefix is set.
+type InterfaceSelector struct {
+    // Label is the interface label applied to the BMH as
+    // interfacelabel.clcm.openshift.io/<label>, and surfaced to provisioning via
+    // AllocatedNode.Status.Interfaces[].Label for ClusterInstance templates to
+    // reference. "boot-interface" is the well-known label the provisioning flow
+    // requires (it also sets spec.bootMACAddress); any other value (e.g.
+    // "data-interface") is pool-defined and must match what the pool's
+    // ClusterInstance templates reference. Must be unique within the list and a
+    // valid Kubernetes label-key suffix.
+    Label string `json:"label"`
     // NICName matches the inspected NIC by name (e.g. "eno1").
     NICName string `json:"nicName,omitempty"`
     // MACPrefix matches the inspected NIC whose MAC starts with this prefix/OUI
     // (e.g. "aa:bb:cc"). The selector must resolve to exactly one NIC: if the
-    // prefix matches more than one inspected NIC (or none), boot-interface
-    // resolution fails rather than guessing — use a more specific prefix, NICName,
-    // or the per-server bootMACAddress override to disambiguate.
+    // prefix matches more than one inspected NIC (or none), resolution for that
+    // label fails rather than guessing — use a more specific prefix, NICName, or a
+    // per-server servers[].interfaces override to disambiguate.
     MACPrefix string `json:"macPrefix,omitempty"`
+}
+
+// ServerInterface pins one labeled NIC for a single server, overriding the
+// pool-level selector for that label.
+type ServerInterface struct {
+    // Label is the interface label this entry resolves; it must match one of the
+    // pool's interfaceSelectors labels, except "boot-interface", which a server may
+    // always set (and must, when the pool has no boot-interface selector).
+    Label string `json:"label"`
+    // MACAddress is the exact MAC of the NIC to label on this server. It must match
+    // an inspected NIC, or the server fails rather than publishing an unusable host.
+    MACAddress string `json:"macAddress"`
 }
 
 type HardwareAttribute struct {
@@ -319,8 +427,8 @@ type HardwareAttribute struct {
 type LdapConfig struct {
     // ServiceAddresses is a list of LDAP server URIs (e.g. "ldaps://ldap.example.com:636")
     ServiceAddresses []string `json:"serviceAddresses"`
-    // BindDnVaultSecret is the vault secret name containing the LDAP bind DN and password
-    BindDnVaultSecret string `json:"bindDnVaultSecret"`
+    // BindDnVaultRef references the external-vault entry holding the LDAP bind DN and password
+    BindDnVaultRef string `json:"bindDnVaultRef"`
     // BaseDn is the base distinguished name for LDAP searches
     BaseDn string `json:"baseDn"`
     // UsernameAttribute is the LDAP attribute used for username matching (e.g. "uid")
@@ -329,10 +437,10 @@ type LdapConfig struct {
     GroupsAttribute string `json:"groupsAttribute,omitempty"`
     // RemoteRoleMapping maps LDAP groups to BMC roles
     RemoteRoleMapping []RemoteRoleMapping `json:"remoteRoleMapping"`
-    // LdapCredentialsVaultSecret is the vault secret name containing the LDAP user
+    // LdapCredentialsVaultRef references the external-vault entry holding the LDAP user
     // credentials used for BMH access (username/password for an LDAP account with
     // BMC admin role). This is used for the BMH credential Secret.
-    LdapCredentialsVaultSecret string `json:"ldapCredentialsVaultSecret"`
+    LdapCredentialsVaultRef string `json:"ldapCredentialsVaultRef"`
     // DisableLocalAccounts disables all local BMC accounts as a final hardening
     // step, applied in the DisablingLocalAccounts state that runs after Publishing (once the
     // BMH is published and LDAP is confirmed working end-to-end), immediately
@@ -355,8 +463,7 @@ type OnboardingRequestStatus struct {
     // servers are ready"):
     //
     //   Validated — did the request pass validation?
-    //     False, reason InvalidSpec | LocationNotFound | OCloudSiteConflict |
-    //       ResourcePoolConflict
+    //     False, reason InvalidSpec | OCloudSiteNotFound | ResourcePoolConflict
     //     True,  reason Completed
     //     InvalidSpec is retained even though the webhook validates the same fields:
     //     the controller must still handle bad input safely (e.g. a bmcAddress that
@@ -437,9 +544,9 @@ its validation, controller behavior, and tests), not in the v1 CRD:
 
 | Field(s) | Delivered in | Gated on |
 |---|---|---|
-| `globalLocationName`, `oCloudSiteName`, `resourcePoolName`, the description fields, `defaultCredentialsVaultSecret`, `bmcVendor`, `hardwareAttributes`, `bmcAddressTemplate`, `bootInterfaceSelector`, `onboardingTimeout`, `servers[]` | **v1** | METAL-1784 |
+| `oCloudSiteName`, `resourcePoolName`, `resourcePoolDescription`, `defaultCredentialsVaultRef`, `bmcVendor`, `hardwareAttributes`, `bmcAddressTemplate`, `interfaceSelectors`, `preprovisioningNetworkData`, `onboardingTimeout`, `servers[]` | **v1** | — |
 | `bmcSubnet`, `bmcGateway` | BMC address-pinning phase | OCPSTRAT-3585 |
-| `disableBmcCertificateVerification` | BMC credential-provisioning phase | OCPSTRAT-3519 |
+| `disableBmcCertificateVerification`, `servers[].desiredCredentialsVaultRef` | BMC credential-provisioning phase | OCPSTRAT-3519 |
 | `authMode`, `ldapConfig`, `hardeningTimeout` | LDAP mode phase | OCPSTRAT-3552 |
 | `hardwareProfileName` | Firmware/BIOS baseline phase | — (reuses the existing hardware-manager profile path) |
 
@@ -483,8 +590,14 @@ in the [Walkthrough](server-onboarding-implementation.md#10-walkthrough).
   one (by `creationTimestamp`, then name) is set `Validated=False,
   Reason=ResourcePoolConflict` and does not create any resources
 - `authMode`, if set, must be `"local"` or `"ldap"` (defaults to `"local"` when empty)
-- When `authMode` is `"local"` (default), `desiredCredentialsVaultSecret` is required on every server entry
-- When `authMode` is `"ldap"`, `ldapConfig` is required (including `serviceAddresses`, `bindDnVaultSecret`, `baseDn`, `remoteRoleMapping`, and `ldapCredentialsVaultSecret`)
+- When `authMode` is `"local"` (default), `desiredCredentialsVaultRef` is required on every server entry (from the credential-provisioning phase on; v1 does not apply target credentials)
+- `servers[].initialCredentialsVaultRef`, if set, is a reference to an external-vault entry, like
+  `defaultCredentialsVaultRef`. It is optional on every server; `defaultCredentialsVaultRef`
+  stays required as the pool-wide fallback
+- When `authMode` is `"ldap"`, `ldapConfig` is required (including `serviceAddresses`, `bindDnVaultRef`, `baseDn`, `remoteRoleMapping`, and `ldapCredentialsVaultRef`)
+- `hardwareAttributes` is required and must contain a `model` entry. A homogeneous
+  pool means the same vendor **and** model; with only the vendor, different models
+  from one vendor could end up in the same pool
 - Each `hardwareAttributes[].name` must be from the canonical catalog (`model`,
   `cpuArch`, `cpuModel`, `cpuCount`, `memoryGiB`, `nicCount`, `diskCount` — see
   [Hardware attribute matching](#1-api-design-crds)). Per-server identifiers
@@ -492,6 +605,25 @@ in the [Walkthrough](server-onboarding-implementation.md#10-walkthrough).
   unique value would fail every server but one
 - `hardwareAttributes[].operator`, if set, must be `Equal`, `GreaterThanOrEqual`, or `LessThanOrEqual`; `GreaterThanOrEqual`/`LessThanOrEqual` are rejected for string attributes (`model`, `cpuArch`, `cpuModel`)
 - Each `hardwareAttributes[].value` must parse as a decimal integer for integer attributes (`cpuCount`, `memoryGiB`, `nicCount`, `diskCount`)
+- Each `interfaceSelectors[].label` must be unique within the list and a valid
+  Kubernetes label-key suffix (it becomes
+  `interfacelabel.clcm.openshift.io/<label>` on the BMH)
+- Each `interfaceSelectors` entry must set **exactly one** of `nicName` /
+  `macPrefix`; `macPrefix`, if set, must be a valid MAC prefix
+- **Every server must have a boot interface.** If `interfaceSelectors` has no
+  `boot-interface` entry, every `servers[]` entry must carry a `boot-interface`
+  entry in its own `interfaces` list (by MAC). The webhook rejects the request
+  otherwise, so a host provisioning cannot boot is caught at admission instead of
+  failing mid-onboarding — see
+  [BMH creation](server-onboarding-implementation.md#6-hardware-inventory-and-bmh-creation)
+- Each `servers[].interfaces[].label` must be unique within that server's list and
+  its `macAddress` must be a valid MAC. The label must match one of the
+  `interfaceSelectors[].label` values (an override with no corresponding pool
+  selector is a typo, not a new label), **except** `boot-interface`, which a server
+  may always set itself
+- `preprovisioningNetworkData`, if set, must parse as nmstate YAML and must not
+  configure static IP addresses (v1 supports DHCP configurations only — a static
+  address in a pool-wide value would assign every server the same IP)
 - `hardwareProfileName`, if set, should reference an existing `HardwareProfile` CR
   in the O-Cloud manager namespace. The webhook verifies existence on a best-effort
   basis (the same check the provisioning flow already performs for node-group
@@ -570,7 +702,8 @@ guarantee). The derived names are:
 
 - OnboardingServer: `<uuid>`
 - BMH: `onboarded-<uuid>` (same UUID)
-- per-server credential Secret / ExternalSecret: `<uuid>-desired-creds`
+- per-server target credential Secret / ExternalSecret: `<uuid>-desired-creds`
+- per-server initial-credentials override Secret / ExternalSecret (only when set): `<uuid>-initial-creds`
 
 All are fixed-length and well within 253 characters regardless of
 `onboardingRequestName` length, so no length budget or request-name bound is
@@ -593,7 +726,7 @@ the UUID.)
 
 **Homogeneous resource pool assumption:**
 
-All servers in a resource pool are homogeneous — same vendor, same hardware model, same factory-default credentials. This means:
+All servers in a resource pool are homogeneous — same vendor, same hardware model, same factory-default credentials (a server whose BMC differs can set its own `initialCredentialsVaultRef`). This means:
 
 - A single OnboardingRequest covers an entire resource pool
 - The `hardwareAttributes` and `bmcVendor` apply uniformly to every server
@@ -606,13 +739,22 @@ All servers in a resource pool are homogeneous — same vendor, same hardware mo
   applied identically to every server. This is a deliberate design decision: a
   resource pool is a homogeneous rack/site block wired to one BMC management
   network, so per-server network settings would be redundant and error-prone. The
-  only per-server network value is each server's own `bmcAddress`. (There is no
-  provisioning-network configuration at all — fast out-of-band inspection never
-  boots the host over a provisioning network; see
-  [Hardware attribute matching](#1-api-design-crds).) If a deployment ever needs
-  heterogeneous per-server networking, that would be a separate OnboardingRequest
-  per network domain (one request per pool already being the model), not per-server
-  fields.
+  only per-server network value is each server's own `bmcAddress`. The
+  provisioning/data network used by agent-based inspection's ramdisk is likewise
+  pool-level: it must offer DHCP (a prerequisite — see
+  [Network Dependencies](#3-network-dependencies) and
+  [Prerequisites](server-onboarding-implementation.md#9-prerequisites)). It is
+  configured by the optional pool-level `preprovisioningNetworkData` field: when
+  set, the controller creates one Secret from it and references it from every
+  BMH's `preprovisioningNetworkDataName` (typically to pin DHCP to a known OS
+  interface name on multi-NIC hosts); when unset, no network data is supplied and
+  BMO's ramdisk DHCPs on whichever NIC has link, as it does for the normal
+  provisioning flow's pre-provisioning network today. True static addressing of the
+  provisioning network (no DHCP at all) is out of scope for v1 — it would need
+  genuinely new per-server input (a provisioning IP per host).
+  If a deployment ever needs heterogeneous per-server networking, that would be a
+  separate OnboardingRequest per network domain (one request per pool already being
+  the model), not per-server fields.
 
 **Hardware attribute matching:**
 
@@ -620,26 +762,13 @@ Matching is performed against the **Metal3 inspection result** — the
 `HardwareData` CR (and BMH `status.hardwareDetails`) that BMO produces when the
 BMH is inspected during the `Inspecting` state (see
 [Hardware Inventory and BMH Creation](server-onboarding-implementation.md#6-hardware-inventory-and-bmh-creation)).
-Inspection runs in **fast out-of-band (Redfish) mode** (`spec.inspectionMode:
-fast`), so BMO populates `HardwareData` from the BMC rather than from a booted
-agent, but the CR shape and the match logic are identical — consuming the
-normalized `HardwareData` still gives a single source of truth for every attribute.
-Each catalog attribute maps to a `HardwareData` field; the controller compares it
-against the matching `hardwareAttributes` entry using the per-attribute `operator`.
-Field paths below use Go struct notation (`HardwareData.Spec.HardwareDetails.…`);
-the equivalent CR/YAML path is `spec.hardware.…` (the `HardwareDetails` field
-carries the JSON tag `hardware`).
-
-> **Caveat — fast inspection may report fewer details.** Out-of-band Redfish
-> inspection can return a smaller or less granular set of hardware facts than
-> agent-based inspection, and coverage varies by vendor/BMC firmware (e.g. storage
-> and NIC enumeration are less consistent over Redfish than from the in-band
-> agent). The catalog below is retained in full, but a pool's `hardwareAttributes`
-> should be limited to fields its BMCs actually populate under fast inspection.
-> **TODO:** verify per-vendor (Dell/HPE/Lenovo) which `HardwareData` fields fast
-> inspection reliably fills; an attribute the BMC does not report reads as
-> missing/zero and would fail the match. Vendor (`SystemVendor.Manufacturer`) and
-> model (`SystemVendor.ProductName`) are reported by all supported BMCs.
+Inspection runs **agent-based**: BMO boots an IPA ramdisk over the provisioning
+network, and the in-band agent populates `HardwareData` directly from the running
+OS. Each catalog attribute maps to a `HardwareData` field; the controller compares
+it against the matching `hardwareAttributes` entry using the per-attribute
+`operator`. Field paths below use Go struct notation
+(`HardwareData.Spec.HardwareDetails.…`); the equivalent CR/YAML path is
+`spec.hardware.…` (the `HardwareDetails` field carries the JSON tag `hardware`).
 
 Canonical attribute catalog (the only valid `name` values):
 
@@ -754,22 +883,23 @@ not in the pool namespace.
 **Resource provisioning on reconciliation:**
 
 When an OnboardingRequest is first reconciled, the controller ensures the
-inventory hierarchy exists. All three inventory CRs are created/looked up in the
-O-Cloud manager namespace (`oran-o2ims`):
+inventory hierarchy it needs exists. The `Location` and `OCloudSite` are
+prerequisites it only checks; the `ResourcePool` it creates. All of them live in
+the O-Cloud manager namespace (`oran-o2ims`):
 
-1. **Location CR** — must already exist in `oran-o2ims`. If not found, the OnboardingRequest is set to `Validated=False, Reason=LocationNotFound`.
-2. **OCloudSite CR** — created in `oran-o2ims` with `metadata.name` =
-   `oCloudSiteName`, `spec.globalLocationName`, and the required `spec.description`
-   (from `oCloudSiteDescription`, or a generated default) if not found. If it
-   **already exists** but its `spec.globalLocationName` differs from the request's,
-   the OnboardingRequest is set to `Validated=False, Reason=OCloudSiteConflict` and no
-   ResourcePool is created — otherwise the pool and its hosts would be filed under a
-   different Location than the request names.
-3. **ResourcePool CR** — created in `oran-o2ims` with `metadata.name` = `resourcePoolName`, `spec.oCloudSiteName`, and the required `spec.description` (from `resourcePoolDescription`, or a generated default) if not found.
-4. **Namespace** — created matching `resourcePoolName` if it does not exist, for BMH, Secret, and OnboardingServer resources. (Distinct from `oran-o2ims`.)
-5. **OnboardingServer CRs** — one created per entry in `spec.servers`, in the resource pool namespace, owned by the OnboardingRequest.
+1. **OCloudSite CR** — must already exist in `oran-o2ims` with `metadata.name` =
+   `oCloudSiteName`. The controller never creates or edits it: an OCloudSite is shared
+   by every pool filed under it, so requests that each created it could disagree on
+   its description or location, and the outcome would depend on which request
+   reconciled first. If it is not found, the OnboardingRequest is set to
+   `Validated=False, Reason=OCloudSiteNotFound` and no ResourcePool is created. The
+   OCloudSite's own `spec.globalLocationName` determines the parent Location, so the
+   request does not name a Location and the controller does not look one up.
+2. **ResourcePool CR** — created in `oran-o2ims` with `metadata.name` = `resourcePoolName`, `spec.oCloudSiteName`, and the required `spec.description` (from `resourcePoolDescription`, or a generated default) if not found.
+3. **Namespace** — created matching `resourcePoolName` if it does not exist, for BMH, Secret, and OnboardingServer resources. (Distinct from `oran-o2ims`.)
+4. **OnboardingServer CRs** — one created per entry in `spec.servers`, in the resource pool namespace, owned by the OnboardingRequest.
 
-If the ResourcePool already exists but references a different OCloudSite, the OnboardingRequest is set to `Validated=False, Reason=ResourcePoolConflict`. (The analogous parent check one level up — an existing OCloudSite pointing at a different Location — yields `OCloudSiteConflict`, per step 2.)
+If the ResourcePool already exists but references a different OCloudSite, the OnboardingRequest is set to `Validated=False, Reason=ResourcePoolConflict`.
 
 When new servers are appended to the spec, the controller creates OnboardingServer CRs for the new entries on the next reconciliation.
 
@@ -780,7 +910,7 @@ local-mode request with no firmware baseline. The two variants below show the
 other shapes: centralized BMC auth via LDAP, and an enforced firmware/BIOS
 baseline via `hardwareProfileName`.
 
-**LDAP mode** — no per-server `desiredCredentialsVaultSecret`; `ldapConfig` is
+**LDAP mode** — no per-server `desiredCredentialsVaultRef`; `ldapConfig` is
 required. With `disableLocalAccounts: true` the state machine runs
 `DisablingLocalAccounts` after `Publishing`, immediately before `Completed`:
 
@@ -790,10 +920,9 @@ kind: OnboardingRequest
 metadata:
   name: toronto-east-pool1
 spec:
-  globalLocationName: toronto-east
   oCloudSiteName: site-toronto-east
   resourcePoolName: pool-toronto-east-1
-  defaultCredentialsVaultSecret: bmc/dell-r750-defaults
+  defaultCredentialsVaultRef: bmc/dell-r750-defaults
   authMode: ldap
   bmcVendor: Dell
   bmcSubnet: "10.10.10.0/24"
@@ -801,14 +930,14 @@ spec:
   ldapConfig:
     serviceAddresses:
       - "ldaps://ldap.example.com:636"
-    bindDnVaultSecret: bmc/ldap-bind            # DN + password for LDAP bind
+    bindDnVaultRef: bmc/ldap-bind            # DN + password for LDAP bind
     baseDn: "ou=people,dc=example,dc=com"
     usernameAttribute: uid
     groupsAttribute: memberOf
     remoteRoleMapping:
       - remoteGroup: "cn=bmc-admins,ou=groups,dc=example,dc=com"
         localRole: Administrator
-    ldapCredentialsVaultSecret: bmc/ldap-bmc-user   # LDAP account for BMH access
+    ldapCredentialsVaultRef: bmc/ldap-bmc-user   # LDAP account for BMH access
     disableLocalAccounts: true
   hardwareAttributes:
     - name: model
@@ -829,10 +958,9 @@ kind: OnboardingRequest
 metadata:
   name: toronto-east-pool1
 spec:
-  globalLocationName: toronto-east
   oCloudSiteName: site-toronto-east
   resourcePoolName: pool-toronto-east-1
-  defaultCredentialsVaultSecret: bmc/dell-r750-defaults
+  defaultCredentialsVaultRef: bmc/dell-r750-defaults
   authMode: local
   bmcVendor: Dell
   bmcSubnet: "10.10.10.0/24"
@@ -843,11 +971,11 @@ spec:
       value: "PowerEdge R750"
   servers:
     - bmcAddress: "10.10.10.101"
-      desiredCredentialsVaultSecret: bmc/pool1-server-101
+      desiredCredentialsVaultRef: bmc/pool1-server-101
     - bmcAddress: "10.10.10.102"
-      desiredCredentialsVaultSecret: bmc/pool1-server-102
+      desiredCredentialsVaultRef: bmc/pool1-server-102
     - bmcAddress: "10.10.10.103"
-      desiredCredentialsVaultSecret: bmc/pool1-server-103
+      desiredCredentialsVaultRef: bmc/pool1-server-103
 ```
 
 `hardwareProfileName` references an existing `HardwareProfile`
@@ -883,7 +1011,7 @@ Namespace-scoped (in the resource pool namespace). One per server entry in the O
 type OnboardingServerSpec struct {
     OnboardingRequestName        string `json:"onboardingRequestName"` // Parent OnboardingRequest name
     BmcAddress                   string `json:"bmcAddress"`
-    DesiredCredentialsVaultSecret string `json:"desiredCredentialsVaultSecret,omitempty"` // Per-server (local mode)
+    DesiredCredentialsVaultRef string `json:"desiredCredentialsVaultRef,omitempty"` // Per-server (local mode)
 }
 
 type OnboardingServerStatus struct {
@@ -1012,7 +1140,8 @@ OnboardingServer is deleted directly:
    best-effort via the Metal3 APIs so the server returns to a cleanly
    **re-onboardable** state with **no manual BMC work**. Restore in an order that keeps
    the BMC reachable at its current `bmcAddress` until the end: **(a)** restore the
-   pool-default credentials, **(b)** (LDAP mode) disable LDAP / re-enable local auth,
+   BMC's initial (inspection) credentials — the server's override if set, else the
+   pool default — **(b)** (LDAP mode) disable LDAP / re-enable local auth,
    and only **(c)** last, revert the BMC networking pin to DHCP — the single step that
    can change the BMC's address (releasing its static assignment lets the BMC take a new
    DHCP lease). Doing the address-affecting revert last means any **partial** restore
@@ -1064,17 +1193,17 @@ TOCTOU window), so the finalizer is the authority:
    so nothing else removes them), then remove the request finalizer **last**, so the
    OnboardingRequest outlives its children regardless of GC ordering.
 
-**Inventory CRs are intentionally not deleted.** The `OCloudSite` and
-`ResourcePool` CRs the controller created (in the O-Cloud manager namespace) are
-**not** removed by the finalizer, and the `Location` CR — a prerequisite the
-controller never creates — is likewise left untouched. These represent durable
-O-Cloud inventory that outlives any single onboarding request: a ResourcePool may
-still be referenced by other O2 IMS resources, an OCloudSite may host multiple
-resource pools, and a Location may parent multiple sites. Deleting them on
+**Inventory CRs are intentionally not deleted.** The `ResourcePool`
+CR the controller created (in the O-Cloud manager namespace) is
+**not** removed by the finalizer, and the `Location` and `OCloudSite` CRs —
+prerequisites the controller never creates — are likewise left untouched. These
+represent durable O-Cloud inventory that outlives any single onboarding request: a
+ResourcePool may still be referenced by other O2 IMS resources, an OCloudSite may
+host multiple resource pools, and a Location may parent multiple sites. Deleting them on
 OnboardingRequest teardown could orphan or invalidate unrelated inventory.
 Removing these CRs is a separate, deliberate administrative action outside the
 onboarding service's lifecycle. (This is also why the service account is granted
-`create` but **not** `delete` on `ocloudsites`/`resourcepools` — see the RBAC
+`create` but **not** `delete` on `resourcepools` — see the RBAC
 table in [Security Considerations](#4-security-considerations).)
 
 ### REST API
@@ -1276,12 +1405,12 @@ CreatingExternalSecrets
     ▼
 Inspecting ──► AuthFailed (terminal)
     │          (BMO cannot register/authenticate with the BMH's credentials)
-    │  Create BMH: inspectionMode: fast, inventory-hold marker. Credentials: in
-    │  v1 the server's provided credentials; in the credential-provisioning phase
-    │  the shared default credentials (then swapped at UpdatingCredentials). See
-    │  "Credentials: v1 vs credential provisioning" below.
-    │  BMO runs out-of-band (Redfish) inspection — no ramdisk boot — and
-    │  produces HardwareData in seconds.
+    │  Create BMH with the inventory-hold marker. Credentials: the server's
+    │  initialCredentialsVaultRef if set, else the pool's defaultCredentialsVaultRef
+    │  (in the credential-provisioning phase, later swapped at UpdatingCredentials).
+    │  See "Credentials: initial vs target" below.
+    │  BMO boots an IPA ramdisk over the provisioning network and produces
+    │  HardwareData once the agent reports in (typically ~10 minutes).
     ▼
 Inventorying ──► VendorMismatch (terminal) ─┐
     │        └──► HwMismatch (terminal) ─────┤ delete the (held) BMH
@@ -1322,19 +1451,27 @@ ends at Completed.
 On VendorMismatch / HwMismatch the controller deletes the (still-held) BMH.
 ```
 
-**Credentials: v1 vs credential provisioning.** The diagram above shows the full
-(post-v1) flow, in which the BMH is created in `Inspecting` with the pool's **shared
-default credentials** and switched to per-server credentials at `UpdatingCredentials`
-(the credential-provisioning phase). **In v1 there is no `UpdatingCredentials` state**,
-so the BMH is created and inspected with **each server's own provided credentials**
-(`servers[].desiredCredentialsVaultSecret`, used as-is — the credentials the BMC
-already has), and no swap occurs. The shared `defaultCredentialsVaultSecret` and the
-default→per-server swap belong to the credential-provisioning phase; until it lands, a
-BMC whose current credentials the operator does not supply per server fails at
-`AuthFailed` in `Inspecting`. (A homogeneous pool whose BMCs still carry factory
-defaults can point every `desiredCredentialsVaultSecret` at the one shared default
-entry.) The `Inspecting`/BMH-creation description in the implementation companion
-reflects both cases.
+**Credentials: initial vs target.** Two kinds of credentials are involved, and
+they are distinct:
+
+- **Initial credentials** — what BMO uses to register and inspect the BMC, i.e.
+  the credentials the BMC has right now. They are the server's
+  `servers[].initialCredentialsVaultRef` when set, otherwise the pool's
+  `defaultCredentialsVaultRef`. The override exists for the BMC that does not carry
+  the pool's factory defaults (a previously configured server, or a vendor
+  exception in an otherwise homogeneous pool); without it such a server fails at
+  `AuthFailed` in `Inspecting`. Both are available in **v1**.
+- **Target credentials** — what the BMC should hold after onboarding
+  (`servers[].desiredCredentialsVaultRef`, local mode). They are applied by the
+  `UpdatingCredentials` state, so they belong to the **credential-provisioning
+  phase**, not v1.
+
+**In v1 there is no `UpdatingCredentials` state**, so the BMH is created and
+inspected with the initial credentials and keeps them: nothing is swapped and the
+BMC's credentials are unchanged. In the credential-provisioning phase the BMH starts
+on the same initial credentials and is switched to the target credentials at
+`UpdatingCredentials`. The `Inspecting`/BMH-creation description in the implementation
+companion reflects both cases.
 
 The detailed, per-state behavior — what the controller does in each state above,
 including `CreatingExternalSecrets`, `Inspecting`, `Inventorying`,
@@ -1364,15 +1501,15 @@ the pool, in either of two equivalent ways:
   deleted.
 
 The important change from a naive retry: **de-onboarding restores the BMC** (reverts
-the NIC pin, restores pool-default credentials, disables LDAP). So in the normal case
-there is **no "post-mutation failure needs a manual BMC reset" step** — even a
-`Failed` reached during/after `UpdatingCredentials` or `ConfiguringLdap` is recovered
-by the controller returning the BMC to the pool-default state before the retry, rather
+the NIC pin, restores the initial credentials, disables LDAP). So in the
+normal case there is **no "post-mutation failure needs a manual BMC reset" step** —
+even a `Failed` reached during/after `UpdatingCredentials` or `ConfiguringLdap` is
+recovered by the controller returning the BMC to its initial state before the retry, rather
 than the operator doing an out-of-band reset.
 
 **Exception — partial restore.** BMC restore is best-effort: if it cannot complete it
 ends `partial` and the BMC may **retain non-default credentials (or LDAP config)**. A
-retry then created with the provided/default credentials **may** fail at `AuthFailed`
+retry then created with the initial credentials **may** fail at `AuthFailed`
 (if credentials were not restored) — or, if credentials were restored but LDAP was not,
 authenticate and silently re-onboard with stale LDAP config still in place.
 The `OnboardingServer`'s `cleanupStatus` is **lost when that object is deleted** (direct
@@ -1404,7 +1541,7 @@ attempt to track a BMC whose address changes out from under it — that is outsi
 supported configuration and is an operator-recoverable condition, not a case the design
 tries to gate.
 
-Fix the root cause first — bad default-credentials/vault entry (`AuthFailed`), wrong
+Fix the root cause first — bad initial-credentials/vault entry (`AuthFailed`), wrong
 hardware model (`VendorMismatch` / `HwMismatch`), or vault/ESO connectivity
 (`Failed`). (A `Failed` in `ApplyingHardwareProfile` may have already flashed
 firmware/BIOS; that hardware state is a baseline the recreated run simply re-applies,
@@ -1423,7 +1560,7 @@ removal or request deletion triggers teardown.
 
 For the transient-delete case, naively re-running the state machine would be
 harmful: the BMC now holds the per-server desired (or LDAP) credentials, so a fresh
-`Inspecting` run — which creates the BMH with the pool default credentials — would
+`Inspecting` run — which creates the BMH with the initial credentials — would
 fail to register (→ `AuthFailed`) even though a perfectly healthy, published BMH
 already exists.
 
@@ -1486,9 +1623,11 @@ duplicate; it adopts the existing one and continues.
 
 This section consolidates all external network requirements. **The onboarding
 controller itself makes no connections to the BMC management subnet — it talks only
-to the Kubernetes API.** All BMC communication (inspection and every BMC-config
-operation) is performed by **Metal3/BMO** over Redfish HTTPS; the optional LDAP
-directory is contacted by the BMCs themselves.
+to the Kubernetes API.** All BMC communication (every BMC-config operation, plus
+the virtual-media mount that boots the inspection ramdisk) is performed by
+**Metal3/BMO** over Redfish HTTPS. Inspection itself runs in the booted ramdisk
+and reports back to Ironic over the provisioning network (path 2 below), not
+through the BMC. The optional LDAP directory is contacted by the BMCs themselves.
 
 ```text
 Hub Cluster                               Remote Site
@@ -1513,32 +1652,40 @@ Hub Cluster                               Remote Site
 
 | # | Path | Protocol | Direction | Purpose |
 |---|------|----------|-----------|---------|
-| 1 | **Metal3/BMO → BMCs** | HTTPS (TCP 443) | Outbound from hub | BMO/Ironic reaches each BMC's Redfish API for all BMC work: fast OOB inspection, the DHCP→static pin + DNS, credentials, and LDAP. Requires hub→BMC routing (from BMO pods). No provisioning net/DHCP/TFTP/PXE. |
-| 2 | **BMCs → LDAP server** | LDAPS (TCP 636) | From BMCs | (authMode=ldap only) After LDAP is configured on a BMC, the BMC authenticates users against the LDAP server. The LDAP server must be reachable from the BMC management subnet. This path does not involve the hub cluster. |
-| — | **Onboarding Pod → BMCs** | — | — | **None.** The onboarding controller never connects to a BMC; it drives BMC operations declaratively through Metal3 CRs and watches BareMetalHost status. |
+| 1 | **Metal3/BMO → BMCs** | HTTPS (TCP 443) | Outbound from hub | BMO/Ironic reaches each BMC's Redfish API for the DHCP→static pin + DNS, credentials, and LDAP, and to mount virtual media for agent-based inspection's ramdisk boot. Requires hub→BMC routing (from BMO pods). |
+| 2 | **Host ↔ provisioning/data network** | DHCP, HTTP(S)/virtual media, Ironic API | Both directions, host ↔ Ironic | Agent-based inspection boots an IPA ramdisk on the host; the ramdisk DHCPs an address on the provisioning network and calls back to Ironic to report `HardwareData`. **A DHCP server on this network is a prerequisite** (see [Prerequisites](server-onboarding-implementation.md#9-prerequisites)) — this is the one new network dependency introduced by moving from fast to agent-based inspection. |
+| 3 | **BMCs → LDAP server** | LDAPS (TCP 636) | From BMCs | (authMode=ldap only) After LDAP is configured on a BMC, the BMC authenticates users against the LDAP server. The LDAP server must be reachable from the BMC management subnet. This path does not involve the hub cluster. |
+| — | **Onboarding Pod → BMCs / provisioning network** | — | — | **None.** The onboarding controller never connects to a BMC or boots a host; it drives BMC and inspection operations declaratively through Metal3 CRs and watches BareMetalHost status. |
 
 ### Firewall and routing requirements
 
 | Requirement | Source | Destination | Ports | Notes |
 |---|---|---|---|---|
-| Redfish from hub | Metal3/BMO (hub) | BMC IPs on management subnet | TCP 443 | Hub must have routed connectivity to BMC subnet from the Metal3/BMO pods; TLS with self-signed certs. Carries all onboarding BMC traffic — inspection and net/creds/LDAP config. The onboarding pod needs no such route. |
+| Redfish from hub | Metal3/BMO (hub) | BMC IPs on management subnet | TCP 443 | Hub must have routed connectivity to BMC subnet from the Metal3/BMO pods; TLS with self-signed certs. Carries net/creds/LDAP config and virtual-media mounts. The onboarding pod needs no such route. |
+| DHCP on provisioning network | Host (PXE/ramdisk firmware) | DHCP server | UDP 67/68 | Required for agent-based inspection — the IPA ramdisk DHCPs an address to reach Ironic. See [Prerequisites](server-onboarding-implementation.md#9-prerequisites). |
+| Ironic API from provisioning network | Host (IPA ramdisk) | Ironic API (hub) | TCP 6385 (Ironic), 6180 (image server) | The booted agent reports inspection data back to Ironic. |
 | LDAP from BMCs | BMC IPs | LDAP server | TCP 636 (LDAPS) | Only for authMode=ldap; BMCs initiate connections after LDAP is configured |
 
 ### Isolation assumptions
 
 - The BMC management subnet is a **dedicated, isolated network** (typically a separate VLAN) — not shared with production traffic or cluster pod/service networks.
 - The hub cluster's routing to BMC subnets should be restricted to the Metal3/BMO pods — not open to the onboarding pod (which needs no such route) or to arbitrary cluster workloads.
+- The provisioning/data network used for agent-based inspection is the **same
+  provisioning network** Metal3/Ironic already uses for the normal
+  cluster-provisioning flow — onboarding introduces no new network, only a new
+  dependency (DHCP reachability) on it during inspection, before a server is
+  otherwise provisioned.
 
 ---
 
 ## 4. Security Considerations
 
-- **Credential storage**: Credentials are stored in an external vault, not directly in the cluster. The OnboardingRequest CR contains only vault secret names — never credential values. The External Secrets Operator (ESO) syncs vault secrets into K8s Secrets.
+- **Credential storage**: Credentials are stored in an external vault, not directly in the cluster. The OnboardingRequest CR contains only references to vault entries (the `*VaultRef` fields) — never credential values. The External Secrets Operator (ESO) syncs those vault entries into K8s Secrets.
 - **Per-server credential isolation**: In local mode, each server has unique target credentials stored as separate vault entries. Compromise of one server's credentials does not expose other servers in the pool.
 - **ExternalSecret CRs**: Created by the controller in the resource pool namespace.
   Each ExternalSecret references the `ClusterSecretStore` configured globally on the
   controller (`--secret-store-name` / `SECRET_STORE_NAME`, default
-  `onboarding-vault`) and the vault secret name from the OnboardingRequest or
+  `onboarding-vault`) and the vault entry referenced by the `*VaultRef` field in the OnboardingRequest or
   ServerSpec. ESO handles the sync lifecycle.
 - **The onboarding controller never handles BMC credentials in memory.** It
   references vault/Secret names only; BMO reads the ESO-synced Secret and performs
@@ -1619,16 +1766,15 @@ Hub Cluster                               Remote Site
   | `onboarding.openshift.io` | `onboardingrequests/finalizers` | update | Manage the request finalizer without granting spec write |
   | `onboarding.openshift.io` | `onboardingservers` | get, list, watch, create, update, patch, delete | Create one per server entry; drive reconcile; `delete` to explicitly tear children down and wait for their finalizers during request deletion (not relying on owner-reference GC) |
   | `onboarding.openshift.io` | `onboardingservers/status` | get, update, patch | Record state machine state |
-  | `ocloud.openshift.io` | `locations` | get, list | Prerequisite lookup (must exist) |
-  | `ocloud.openshift.io` | `ocloudsites` | get, list, create | Create if not found |
+  | `ocloud.openshift.io` | `ocloudsites` | get, list | Prerequisite lookup (must already exist; never created or edited) |
   | `ocloud.openshift.io` | `resourcepools` | get, list, create | Create if not found |
   | (core) | `namespaces` | get, list, create | Resource pool namespace |
   | `external-secrets.io` | `externalsecrets` | get, list, watch, create, delete | Create shared/per-server ExternalSecrets; delete on finalizer/cleanup |
-  | (core) | `secrets` | delete | **Namespace-scoped** (`Role` + per-pool `RoleBinding`). Deletes per-server and shared ESO-synced Secrets (both in the pool namespace) by name. Controller never reads Secret data (readiness from `ExternalSecret` `.status`; BMO reads it) — so no `get`/`list`/`watch` |
-  | `metal3.io` | `baremetalhosts` | get, list, watch, create, update, patch, delete | Create the BMH (`inspectionMode: fast`, hold marker); `patch` for BMC config and to clear the hold annotation (`Publishing`); watch conditions; delete a BMH on de-onboard when **not in use** (code-constrained) |
+  | (core) | `secrets` | create, patch, delete | **Namespace-scoped** (`Role` + per-pool `RoleBinding`). Deletes ESO-synced Secrets by name; applies the pool's preprovisioning-network Secret (nmstate, no credentials). Never reads Secret data, so no `get`/`list`/`watch` |
+  | `metal3.io` | `baremetalhosts` | get, list, watch, create, update, patch, delete | Create the BMH (agent-based inspection, hold marker); `patch` for BMC config and to clear the hold annotation (`Publishing`); watch conditions; delete a BMH on de-onboard when **not in use** (code-constrained) |
   | `metal3.io` | `allocatednodes`; `clcm.openshift.io` `nodeallocationrequests` | get, list, watch | Check whether a BMH is **allocated/provisioned** (in use by a cluster) before de-onboarding — the finalizer refuses to tear down an in-use host |
   | `metal3.io` | BMC networking / credentials / LDAP config resources (exact kinds TBD — may be BareMetalHost sub-resources or companion CRs) | get, list, watch, create, update, patch, delete | Declare and track the DHCP→static pin + DNS, credential provisioning, and LDAP config that BMO applies over Redfish. The precise resources/verbs depend on the final Metal3 API — see [Dependency on forthcoming Metal3 APIs](#dependency-on-forthcoming-metal3-apis) |
-  | `metal3.io` | `hardwaredata` | get, list, watch | Read the `HardwareData` CR produced by fast out-of-band (Redfish) inspection for vendor/hardware matching (`Inventorying`) |
+  | `metal3.io` | `hardwaredata` | get, list, watch | Read the `HardwareData` CR produced by agent-based inspection for vendor/hardware matching (`Inventorying`) |
   | `clcm.openshift.io` | `hardwareprofiles` | get, list | Read the referenced `HardwareProfile` for the firmware/BIOS baseline (`ApplyingHardwareProfile`); only when `hardwareProfileName` is set |
   | `metal3.io` | `hostfirmwaresettings`, `hostfirmwarecomponents`, `hostupdatepolicies` | get, list, watch, create, update, patch, delete | Render the profile into servicing CRs on the held BMH and watch convergence (`ApplyingHardwareProfile`) |
   | `metal3.io` | `firmwareschemas` | get, list, watch | Read the BMH's `FirmwareSchema` to validate BIOS settings in the reused `HostFirmwareSettings` translation (`ApplyingHardwareProfile`); the grant every controller on this path already holds |
@@ -1645,7 +1791,7 @@ Hub Cluster                               Remote Site
   BMC; an in-use host blocks de-onboarding until it is deprovisioned through the normal
   provisioning workflow (see [Deletion semantics](#deletion-semantics)). The `delete`
   grant is scoped to BMHs only; the service account has no `delete` on
-  `ocloudsites`/`resourcepools`.
+  `resourcepools`, and no write access to `locations` or `ocloudsites`.
 - No database dependency — all state in CRDs; the REST API server is a stateless,
   DB-free facade over them and runs under its own ClusterRole
   (`clusterrole_onboarding_server.yaml`), separate from the controller-manager's
@@ -1667,12 +1813,11 @@ Hub Cluster                               Remote Site
 
 ## Dependency on forthcoming Metal3 APIs
 
-The onboarding controller performs **no BMC I/O of its own**. Every BMC operation
-is delegated to Metal3/BMO through declarative, BareMetalHost-integrated APIs, and
-the controller observes outcomes via BareMetalHost status conditions/events. This
-design depends on four forthcoming Metal3 capabilities:
+The onboarding controller performs **no BMC I/O of its own**. Every BMC-config
+operation is delegated to Metal3/BMO through declarative, BareMetalHost-integrated
+APIs, and the controller observes outcomes via BareMetalHost status
+conditions/events. This design depends on three forthcoming Metal3 capabilities:
 
-- **Fast out-of-band inspection** — `spec.inspectionMode: fast` produces `HardwareData` over Redfish with no ramdisk boot or provisioning network (`Inspecting` → `Inventorying`).
 - **BMC networking config API** — DHCP→static BMC-IP pin (same address) and DNS (`PinningBmcAddress`).
 - **BMC credentials provisioning API** — Day-0 factory-default replacement, propagated to the BMC and the BareMetalHost Secret (`UpdatingCredentials`); also the local-account disable step.
 - **LDAP integration API** — configure LDAP auth on the BMC, with ESO credential sync (`ConfiguringLdap`, `DisablingLocalAccounts`).
@@ -1689,14 +1834,12 @@ design depends on four forthcoming Metal3 capabilities:
 - **Vendor Redfish coverage is partial.** The BMC-config APIs note that DHCP
   toggle and `StaticNameServers` are inconsistent across Dell/HPE and may require
   OEM extensions; DNS and the DHCP→static transition should be treated as
-  best-effort per vendor until BMO reports them supported. This is the same
-  per-vendor caveat called out for fast inspection under
-  [Hardware attribute matching](#1-api-design-crds).
-- **Sequencing.** Onboarding of local-credential pools needs fast inspection + BMC
-  networking + BMC credentials; LDAP pools additionally need LDAP integration. Until
-  a given API lands, the corresponding state is blocked — the service can be built
-  and merged against these interfaces, but end-to-end onboarding is gated on their
-  delivery.
+  best-effort per vendor until BMO reports them supported.
+- **Sequencing.** Onboarding of local-credential pools needs BMC networking + BMC
+  credentials (agent-based inspection is already available); LDAP pools
+  additionally need LDAP integration. Until a given API lands, the corresponding
+  state is blocked — the service can be built and merged against these
+  interfaces, but end-to-end onboarding of that state is gated on their delivery.
 - **No interim direct-Redfish fallback is specified.** This proposal deliberately
   assumes the Metal3 APIs rather than giving the onboarding controller its own
   BMC/Redfish client as a stopgap; adding one later would reintroduce the
