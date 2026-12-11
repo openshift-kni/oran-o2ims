@@ -205,9 +205,9 @@ inspection results, and match hardware — usable and unit-tested in isolation.
   canonical attributes; vendor (case-insensitive substring) and hardware-attribute
   matching with `operator` semantics. `spec.hardwareAttributes` is required and
   always includes `model` (the webhook enforces it), so attribute matching always
-  runs alongside the vendor check. Also the **duplicate-BMC check**: the inspected
-  manufacturer and serial number must not match any other BMH in the cluster
-  (`DuplicateBmc`), the backstop for one BMC declared by two addresses.
+  runs alongside the vendor check. Also the best-effort **duplicate-BMC check**: the
+  inspected manufacturer and serial number must not match another inspected BMH
+  (`DuplicateBmc`), a backstop for one BMC declared by two addresses (unsupported).
 - Modify `internal/hardwaremanager/controller/inventory.go` so
   `IncludeInInventory()` returns `false` for a BMH carrying the inventory-hold
   marker, and exclude held BMHs from the allocation selection path (see
@@ -274,7 +274,9 @@ controller for live-cluster validation.
 - **Per-BMC claim** in `Pending`: atomically create the claim named from the
   canonical `bmcAddress` before any other action, wait with `BmcClaimed` while another
   request holds it, and release it at the end of de-onboarding, fenced on owner,
-  holder, claim UID and `resourceVersion` (see
+  holder, claim UID and `resourceVersion`; then the **address check** — fail with
+  `BmcAddressInUse`, creating no BMH, when any other BMH in the cluster already uses
+  the canonical `bmcAddress` (see
   [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)).
   v1 needs it even without BMC mutation, so two requests cannot onboard the same BMC
   into different pools at once; the `NeedsReset` conversion arrives with the first
@@ -285,8 +287,9 @@ controller for live-cluster validation.
   delete the published BMH too once it is **not allocated/provisioned** (v1 has no
   BMC mutation, so there is no BMC restore yet — that arrives with the
   pinning/credential phases); the request finalizer sweeps remaining credentials on
-  teardown; `status.cleanupStatus`; retry-by-delete recreates the server as
-  `Pending`. (Managed explicitly, not via owner-reference
+  teardown, after settling every claim it owns (recreating and deleting the
+  OnboardingServer for a retained claim whose holder no longer exists);
+  `status.cleanupStatus`; retry-by-delete recreates the server as `Pending`. (Managed explicitly, not via owner-reference
   GC — see
   [Cleanup mechanism](server-onboarding-implementation.md#server-onboarding-state-machine--detailed-per-state-behavior).)
 - **Register the controller in `main.go`** with its RBAC.
@@ -295,7 +298,8 @@ controller for live-cluster validation.
 mismatch deletes the held BMH and goes terminal; marker removal at `Publishing`;
 finalizer cleanup retaining published hosts; a second request blocked on a claimed
 `bmcAddress` until the claim is released; a finalizer that never held the claim
-leaving it untouched; `DuplicateBmc` on a second BMH with the same inspected identity;
+leaving it untouched; `BmcAddressInUse` against an existing non-onboarding BMH, with
+no BMH created; `DuplicateBmc` on a second BMH with the same inspected identity;
 deleting-server regression test.
 **On-cluster:** drive a server to `Completed` on a live cluster.
 
@@ -313,6 +317,13 @@ validation and packaging, not first-time wiring.)
 - Deployment manifests finalized: onboarding Deployment with the controller-manager
   container (no REST-server container yet); `config/rbac/` aggregation and
   `make bundle`.
+- User documentation: add the OnboardingRequest workflow to
+  `docs/user-guide/server-onboarding.md`, including the **one address per BMC** rule —
+  a dual-stack BMC is declared once, by one address — what the controller detects
+  (`BmcAddressInUse` for an address another BMH already uses) and what it does not,
+  and the consequences of declaring one BMC by two addresses: two BMHs, both
+  inspections power-cycling the host (including one already running a workload), and
+  one request changing the BMC while the other inspects it.
 - Integration + manual verification per [§11.3–4](server-onboarding-implementation.md#11-verification):
   create an `OnboardingRequest`, watch servers progress via
   `oc get onboardingservers`, confirm a held BMH is not surfaced to O2 IMS
@@ -460,9 +471,15 @@ API** ([OCPSTRAT-3552](https://redhat.atlassian.net/browse/OCPSTRAT-3552)).
 - `onboardingserver_controller.go`: the `ConfiguringLdap` state (in place of
   `UpdatingCredentials` when `authMode=ldap`) and the `DisablingLocalAccounts`
   state that runs after `Publishing` when `disableLocalAccounts` is set, per
-  [§2](server-onboarding-service.md#2-server-onboarding-state-machine).
+  [§2](server-onboarding-service.md#2-server-onboarding-state-machine). Write the
+  `hardening-attempted` BMH annotation before requesting the disable; a de-onboard of
+  a BMH carrying it reverts nothing (undoing LDAP could leave the BMC with no
+  authentication) and converts the per-BMC claim to `NeedsReset`.
 
 **Tests.** envtest: `ConfiguringLdap` transition on `authMode=ldap`;
+`hardening-attempted` written before the disable is requested, and a de-onboard of a
+BMH carrying it (complete, failed or unknown outcome) reverting nothing and
+converting the claim to `NeedsReset`;
 `DisablingLocalAccounts` after `Publishing` (best-effort — a failure does not fail
 the server); `LdapConfig` webhook validation. Unit: `bmh/ldap.go` with a fake
 client (asserts the desired LDAP config is declared and BMH conditions are mapped).

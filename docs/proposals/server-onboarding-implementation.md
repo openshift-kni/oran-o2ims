@@ -34,6 +34,16 @@ stays in `Pending`, with `status.stateMessage` and a `Warning` event giving the 
 (`BmcClaimed` / `NeedsBmcReset`), and requeues. It creates no ExternalSecret and no BMH
 until it holds the claim. The claim is read with an uncached reader.
 
+With the claim held, the controller runs the **address check**: it compares the
+canonical `bmcAddress` with the host part of `spec.bmc.address` (canonicalized the same
+way) on every BareMetalHost in the cluster, excluding this server's own deterministic
+BMH. If another BMH uses the address, the server goes terminal `Failed` with reason
+`BmcAddressInUse`, naming that BMH, and creates no BMH — so onboarding never inspects,
+and therefore never power-cycles, a host that is already registered. A second address
+of the same BMC is not detectable here; see
+[One address per BMC](server-onboarding-service.md#retrying-a-failed-server) for why
+that is an unsupported configuration and what happens if it occurs.
+
 **`CreatingExternalSecrets` state:**
 
 `CreatingExternalSecrets` is the first action after `Pending`. The controller
@@ -137,15 +147,15 @@ includes `model`; see [Hardware attribute matching](server-onboarding-service.md
   corresponding inspected field using its `operator`; any failure yields
   `HwMismatch` (terminal). `status.stateMessage` names the attribute, operator,
   expected, and inspected value.
-- **Duplicate BMC** — the inspected system identity (`SystemVendor.Manufacturer` and
-  `SystemVendor.SerialNumber`) is compared against every other BMH in the cluster. A
-  match means the same machine is registered twice, for example a dual-stack BMC
-  declared by its IPv4 address in one request and its IPv6 address in another, which
-  the address-keyed per-BMC claim cannot detect. The server goes terminal `Failed`
-  with reason `DuplicateBmc`, naming the other BMH. When both BMHs are held by
-  onboarding, only the later-created one (by `creationTimestamp`, then name) fails;
-  the earlier one waits in `Inventorying` until the duplicate BMH is deleted, then
-  continues. The check runs before any BMC mutation.
+- **Duplicate BMC (best-effort)** — the inspected system identity
+  (`SystemVendor.Manufacturer` and `SystemVendor.SerialNumber`) is compared with every
+  other BMH that has inspection data. A match means the same machine is registered
+  under a second address (an unsupported configuration — see
+  [One address per BMC](server-onboarding-service.md#retrying-a-failed-server)). The
+  server running the check goes terminal `Failed` with reason `DuplicateBmc`, naming
+  the other BMH. This is a backstop only: by the time it runs, both BMHs have already
+  power-cycled the host for inspection, and a duplicate whose inspection has not
+  finished is not visible yet.
 
 On a mismatch or `DuplicateBmc` the controller **deletes the held BMH** (it is still on
 inventory-hold and has never been published, so deletion is safe and removes the
@@ -280,7 +290,11 @@ Consequences:
   described in the cleanup table.
 - The "point of no return" for the LDAP workflow is the `DisablingLocalAccounts` state. If
   `disableLocalAccounts` is false (the default), there is no irreversible step —
-  the local account is always a recovery path.
+  the local account is always a recovery path. Once a disable **may** have been
+  applied (the BMH carries `hardening-attempted`, whatever the outcome), de-onboarding
+  does not try to undo LDAP — that could leave the BMC with neither LDAP nor local
+  authentication — and instead leaves the BMC as is and converts the per-BMC claim to
+  `NeedsReset` for an operator reset (see the cleanup steps below).
 - `DisablingLocalAccounts` runs against an already-published, fully-functional host, so it is
   **best-effort**. Because the disable is irreversible, the controller **re-confirms
   authenticated LDAP access** (via the BMH conditions, as in `ConfiguringLdap` step 2)
@@ -292,9 +306,13 @@ Consequences:
   still transitions to `Completed` (local auth remains available as a fallback).
   A `LocalAccountsDisabled` condition on the OnboardingServer records whether the
   hardening actually completed, so an incomplete hardening is still observable.
-  The outcome is also persisted on the **retained BMH**: the
-  `onboarding.openshift.io/hardening-complete` annotation is set **only on a
-  successful disable**; a failed attempt instead sets
+  The attempt and its outcome are persisted on the **retained BMH**. Before
+  requesting the disable, the controller writes the
+  `onboarding.openshift.io/hardening-attempted` annotation — the same
+  write-before-issue rule as a `Requested` operation — so a disable that took effect
+  is never unrecorded, even if the controller crashes or loses BMO's response before
+  it records the outcome. The `onboarding.openshift.io/hardening-complete` annotation
+  is set **only on a successful disable**; a failed attempt instead sets
   `onboarding.openshift.io/hardening-failed` (with the reason). This is what lets a
   recreated OnboardingServer tell "hardened" from "hardening failed" and resume/retry
   rather than short-circuit to `Completed` (see
@@ -502,9 +520,15 @@ orphan its per-server resources. On finalization the controller:
      retained across a recreate, so this status is always the one that made the
      changes.
    - **Published BMH**: revert the **full set** implied by the OnboardingRequest spec
-     (network pin, credentials in local mode, LDAP in ldap mode, and local accounts
-     when the BMH carries `hardening-complete` with `disableLocalAccounts` set), since
-     `Publishing` runs only after every mutation state succeeded. Do not rely on
+     (network pin, credentials in local mode, LDAP in ldap mode), since `Publishing`
+     runs only after every mutation state succeeded. **Exception:** if the BMH carries
+     `onboarding.openshift.io/hardening-attempted` — the local-account disable was
+     requested and may have taken effect, whether it is marked `hardening-complete`,
+     `hardening-failed`, or neither — the controller reverts **nothing**. Disabling LDAP
+     could leave the BMC with no working authentication, and BMO has no local
+     credentials to restore local access first. It records `cleanupStatus: partial`
+     with reason `LocalAccountsDisabled`, leaves the networking pin in place (so the
+     BMC stays at the claimed address), and converts the claim to `NeedsReset`. Do not rely on
      `status.mutationProgress`: a Completed server deleted and recreated while still
      desired starts with an empty one (see
      [Deleting a Completed server](server-onboarding-service.md#deleting-a-completed-server-idempotent-re-onboarding)).
@@ -528,8 +552,9 @@ orphan its per-server resources. On finalization the controller:
      de-onboard, delete the claim when
      the credential and LDAP reverts settled — even if the networking revert then failed
      or timed out, since the BMC is already in its initial state. If either of those two
-     failed, convert the claim to `NeedsReset` instead (clear the owner, record the
-     failed step), so no request can re-onboard the BMC until the operator resets it and
+     failed, or the revert was skipped because local accounts may be disabled, convert
+     the claim to `NeedsReset` instead (clear the owner, record the failed step or
+     reason), so no request can re-onboard the BMC until the operator resets it and
      deletes the claim. A retry-cleanup keeps the claim for the recreate, converting it
      the same way after a credential or LDAP failure. See
      [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server).
@@ -576,8 +601,14 @@ finalizer remove the **shared** ExternalSecrets and then its own finalizer (see
 drain, request teardown de-onboards **every** server (`spec.servers` is being
 emptied), so each per-server finalizer runs the full **restore-BMC-then-delete-BMH**
 path — including for published hosts — while the shared credentials still exist (BMO
-needs them to restore the BMC to pool defaults). The one thing that can still block
-teardown is a BMH that is **allocated or provisioned**: the finalizer refuses to tear
+needs them to restore the BMC to pool defaults). Before removing the shared
+credentials, the request finalizer also **settles every per-BMC claim it owns**: it
+reads each `spec.servers` entry's claim by name, and for a claim whose holder
+OnboardingServer no longer exists (a Completed server deleted while still desired,
+then the request deleted before the replacement took over) it recreates and deletes
+that OnboardingServer so the normal per-server de-onboard adopts the retained BMH,
+restores the BMC, and releases or converts the claim. The one thing that can still
+block teardown is a BMH that is **allocated or provisioned**: the finalizer refuses to tear
 down a running host and waits (surfacing why) until it is deprovisioned back to the
 pool through the normal provisioning workflow.
 
@@ -1221,6 +1252,7 @@ reads and writes OnboardingRequest / OnboardingServer CRs through `HubClient`.
   inspection
 - `internal/constants/constants.go` — add onboarding constants (including the
   `onboarding.openshift.io/inventory-hold`,
+  `onboarding.openshift.io/hardening-attempted`,
   `onboarding.openshift.io/hardening-complete`,
   `onboarding.openshift.io/hardening-failed`,
   `onboarding.openshift.io/deonboarding` annotation keys, the per-BMC
@@ -1284,6 +1316,7 @@ The following must be in place before the onboarding service can be used. All ar
 | **External Secrets Operator (ESO)** | Syncs vault secrets into K8s Secrets. Must be deployed on the hub cluster. | Platform admin / cluster setup |
 | **ClusterSecretStore CR** | Named `onboarding-vault` by default (configurable via `--secret-store-name` on the controller). Must be configured to connect to the external vault. All ExternalSecrets created by the onboarding controller reference this store. | Platform admin / security team |
 | **External vault** | Stores BMC credentials. Must contain: factory-default credentials (shared per vendor), an entry for each server whose initial credentials differ from them, per-server desired credentials (local mode, later phase), and LDAP bind/user credentials (LDAP mode). | Security team |
+| **One address per BMC** | Each BMC is declared by exactly one address across the cluster: a dual-stack BMC is listed once, never by its IPv4 address in one request and its IPv6 address in another. Only reuse of the same address is detected. | Platform admin |
 | **BMC DHCP address** | Each BMC has a hub-reachable DHCP IP (`bmcAddress`), backed by a **durable per-MAC reservation or IPAM exclusion** for the static assignment (a non-durable lease could be reassigned post-pin). Set `bmcSubnet`/`bmcGateway` to skip the lease. | Server / network team |
 | **IP routing to BMC subnets** | **BMO/Ironic** must have outbound connectivity to the remote BMC management subnets for Redfish HTTPS — it performs all BMC traffic. The **onboarding Pod needs no such route** (it talks only to the Kubernetes API). | Network team |
 | **Provisioning/data network with DHCP** | Agent-based inspection boots an IPA ramdisk over the provisioning network; every host being onboarded must reach a DHCP server there (the same provisioning network Metal3/Ironic already uses for normal cluster provisioning — see [Network Dependencies](server-onboarding-service.md#3-network-dependencies)). No static-IP support in v1. | Server / network team |
@@ -1980,7 +2013,9 @@ each state in [section 2](server-onboarding-service.md#2-server-onboarding-state
    **de-onboarding** (entry removed / request deleted → restore BMC to pool defaults +
    delete BMH, incl. a published host; **blocked** while the BMH is allocated/
    provisioned; **retained** when the entry is still desired), `status.cleanupStatus`
-   set; retry-by-delete recreates the server as `Pending`; **per-BMC claim** — a second
+   set; retry-by-delete recreates the server as `Pending`; a `bmcAddress` already used
+   by another BMH (including a non-onboarding one) fails with `BmcAddressInUse` and no
+   BMH is created; **per-BMC claim** — a second
    request naming a claimed `bmcAddress` waits in `Pending` (`BmcClaimed`) while the
    first request onboards or de-onboards it and proceeds once the claim is released, a
    credential or LDAP restore failure converts the claim to `NeedsReset` and blocks a
@@ -1988,8 +2023,11 @@ each state in [section 2](server-onboarding-service.md#2-server-onboarding-state
    revert failure or timeout releases the claim, and a finalizer whose request never
    acquired the claim (or that retries after releasing it) leaves another request's
    claim untouched; a de-onboard of a Completed server that was deleted and recreated
-   still reverts the full set of changes; two BMHs with the same inspected identity
-   fail the later one with `DuplicateBmc` before any BMC mutation;
+   still reverts the full set of changes; a request deleted while a retained claim has
+   no holder recreates the server so the claim is released or converted, never
+   orphaned; de-onboarding a BMH carrying `hardening-attempted` (complete, failed or
+   unknown outcome) reverts nothing and converts the claim to `NeedsReset`; a server whose inspected identity matches
+   another BMH fails with `DuplicateBmc`;
    **security guardrails** — a BMH whose rendered `bmc.address` host is not the
    declared `bmcAddress`, references a non-pool Secret, or flips cert verification
    against pool policy is rejected; and a **compromised-service-account test** (the

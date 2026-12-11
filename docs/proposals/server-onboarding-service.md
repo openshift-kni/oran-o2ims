@@ -572,13 +572,16 @@ in the [Walkthrough](server-onboarding-implementation.md#10-walkthrough).
   `bmcSubnet` check would reject every update and, once a server has published, the
   deletion guard would block recreating the request. Dual-stack pools would be a
   separate OnboardingRequest per family.
-- **Each BMC must be declared by exactly one address across all OnboardingRequests.**
-  A dual-stack BMC is listed once, by one of its addresses, never by its IPv4 address
-  in one request and its IPv6 address in another. The per-BMC claim is keyed by the
-  address, the only identifier available before the controller contacts the BMC, so
-  it cannot see that two addresses are the same BMC. This is an operator
-  prerequisite, backed by a duplicate-hardware check in `Inventorying` before any BMC
-  mutation (see [Per-BMC claim](#retrying-a-failed-server))
+- **Each BMC must be declared by exactly one address across the cluster.** A
+  dual-stack BMC (or one with a dedicated and a shared management port) is listed
+  once, by one of its addresses — never by its IPv4 address in one request and its
+  IPv6 address in another, and never by an address other than the one an existing
+  BareMetalHost already uses for it. The controller can only enforce this for the
+  **same** address: before creating a BMH it rejects a `bmcAddress` that another BMH
+  already uses (`BmcAddressInUse`). It cannot detect a second address of the same BMC,
+  because the address is all it knows before contacting the BMC. Violating the rule is
+  an unsupported configuration with real consequences — see
+  [One address per BMC](#retrying-a-failed-server)
 - `bmcSubnet`, if set, must be a valid CIDR; `bmcGateway`, if set, must be a valid
   IP address; setting either requires the other, `bmcGateway` must fall inside
   `bmcSubnet`, and both must be of the same address family (IPv4/IPv6) as the
@@ -1202,7 +1205,16 @@ TOCTOU window), so the finalizer is the authority:
    server's BMH is still **in use**, this step **blocks and surfaces why** until the
    operator deprovisions those hosts — the one remaining case that needs operator
    action, and only because a running cluster depends on the host.
-3. **Delete the shared credentials, and sweep any remaining per-server
+3. **Settle every claim this request owns.** For each `spec.servers` entry the
+   finalizer reads the per-BMC claim by its deterministic name. A claim still owned by
+   this request whose **holder no longer exists** — for example, a Completed server
+   deleted while still desired (its BMH and claim retained) and the request deleted
+   before the replacement OnboardingServer took over — has no child finalizer to
+   release it. The finalizer recreates the OnboardingServer for that entry and
+   immediately deletes it, so the normal per-server de-onboard runs: it adopts the
+   retained BMH, restores the BMC, and releases or converts the claim. The request
+   finalizer does not proceed until no claim is still `Owned` by this request.
+4. **Delete the shared credentials, and sweep any remaining per-server
    ExternalSecrets/Secrets** in the pool namespace (the credential ExternalSecrets
    carry [no owner reference](server-onboarding-implementation.md#server-onboarding-state-machine--detailed-per-state-behavior),
    so nothing else removes them), then remove the request finalizer **last**, so the
@@ -1415,6 +1427,7 @@ REST-layer mTLS.
 Pending
     │  Acquire the per-BMC claim. Wait here while another request holds it
     │  (BmcClaimed) or a partial restore left it NeedsReset (NeedsBmcReset).
+    │  Another BMH already uses bmcAddress → Failed (BmcAddressInUse), no BMH.
     ▼
 CreatingExternalSecrets
     │
@@ -1432,8 +1445,8 @@ Inventorying ──► VendorMismatch (terminal) ─┐
     │        └──► HwMismatch (terminal) ─────┤ delete the (held) BMH
     │  Compare inspection HardwareData to    │
     │  desired vendor/profile.               ┘
-    │  Same manufacturer + serial as another BMH → Failed (DuplicateBmc),
-    │  held BMH deleted, before any BMC mutation.
+    │  Best-effort: same manufacturer + serial as another inspected BMH
+    │  → Failed (DuplicateBmc), held BMH deleted.
     ▼
 ApplyingHardwareProfile (only if spec.hardwareProfileName set; skipped otherwise)
     │  Render the referenced HardwareProfile into HostFirmwareSettings /
@@ -1586,18 +1599,51 @@ the `resourceVersion` it just read as preconditions. So:
 - a release or conversion racing any other write to the claim fails its precondition,
   re-reads, and re-evaluates.
 
-**The claim cannot see two addresses of one BMC.** Its key is the address, which is
-all the controller knows before it contacts the BMC, so a dual-stack BMC declared by
-its IPv4 address in one request and its IPv6 address in another would get two claims.
-Declaring a BMC by one address is therefore a validation rule and operator prerequisite
-(see [validation rules](#1-api-design-crds)). As a backstop, `Inventorying` checks the
-inspected system identity (manufacturer and serial number) against every other BMH in
-the cluster **before any BMC mutation**. If another BMH already has that identity, the
-server fails with reason `DuplicateBmc` and its held BMH is deleted; when both are
-held onboarding BMHs, the later-created one fails and the earlier one waits in
-`Inventorying` until the duplicate BMH is gone. This catches the duplicate before
-either request changes the BMC, but not the short window in which both inspect it;
-inspection does not change BMC configuration, so that window is a known limitation.
+One takeover is allowed outside `Pending`: an OnboardingServer whose request is being
+deleted may take over a claim owned by its request whose **holder no longer exists**
+(updating the holder with a `resourceVersion` precondition) so its finalizer can
+release or convert it. This is how request deletion recovers a claim retained across
+a server recreate that never completed (see
+[Deletion semantics](#deletion-semantics)).
+
+**One address per BMC.** The claim is keyed by the address, which is all the
+controller knows before it contacts the BMC. Two checks run before any BMC-facing
+action:
+
+- the **claim** stops two OnboardingRequests from onboarding the same address at once;
+- an **address check** in `Pending`, after the claim is acquired, compares the canonical
+  `bmcAddress` with the host of `spec.bmc.address` on every BareMetalHost in the cluster
+  (except this server's own BMH). A match means the BMC is already registered — by
+  another flow, by hand, or through GitOps — and the server goes terminal `Failed` with
+  reason `BmcAddressInUse`, naming the other BMH, **without creating a BMH**. This
+  protects a host that is already registered, possibly allocated and running a
+  workload, from being power-cycled by onboarding's inspection when an operator enters
+  its address by mistake.
+
+Neither check can recognize **two different addresses of the same BMC** — a dual-stack
+BMC listed by its IPv4 address in one request and its IPv6 address in another, or a BMC
+with two management IPs. Guarding that case before inspection would need an identity
+that spans both addresses (for example, an operator-supplied serial number, or an
+out-of-band identity read before inspection), which the design deliberately does not
+add for what is an operator configuration error. It is therefore an **unsupported
+configuration**, stated as a prerequisite (see [validation rules](#1-api-design-crds))
+and in the user documentation. If it happens anyway, the consequences are:
+
+- the same machine gets **two BMHs**, and **both run agent inspection** — each powers the
+  host on and boots the IPA ramdisk, interrupting anything running on it, including a
+  host that is already allocated to a cluster;
+- one request can reach `PinningBmcAddress`, `UpdatingCredentials` or
+  `ConfiguringLdap` and **change the BMC while the other is still inspecting it**, so
+  the second request can fail (for example at `AuthFailed`) or act on configuration it
+  did not expect;
+- the two BMHs compete for the host's power state until one is deleted.
+
+As a **best-effort** backstop only, `Inventorying` compares the inspected system
+identity (manufacturer and serial number) with every other BMH that has inspection data;
+the server whose check finds a match fails with `DuplicateBmc` and deletes its held BMH.
+This limits how far the duplicate gets but does **not** prevent the consequences above:
+it runs after inspection, and it cannot see a duplicate that has not finished inspecting
+yet.
 
 The operator resolves a `NeedsReset` claim by resetting the BMC out of band (reset
 credentials / disable LDAP) and **deleting the claim**; the next reconcile acquires a
@@ -1694,9 +1740,14 @@ mutation state has succeeded, so a **published** BMH implies the full set of cha
 the request's configuration calls for. De-onboarding a published BMH therefore
 reverts that full set, derived from the OnboardingRequest spec rather than the
 OnboardingServer status — the network pin (once the pinning phase is delivered), the
-credentials (`authMode: local`), and LDAP (`authMode: ldap`), plus re-enabling local
-accounts when the BMH carries the `hardening-complete` marker with
-`disableLocalAccounts` set. `status.mutationProgress` is only used for a BMH still on
+credentials (`authMode: local`), and LDAP (`authMode: ldap`). The one exception is a
+BMH whose local accounts may have been disabled: the controller writes an
+`onboarding.openshift.io/hardening-attempted` annotation on the BMH **before**
+requesting the disable, and if that annotation is present — whether the outcome was
+recorded as complete, failed, or not at all — de-onboarding reverts nothing. Undoing
+LDAP after the local account is gone could leave the BMC with no working
+authentication, so the BMC is left as is and the per-BMC claim is converted to
+`NeedsReset` for an operator reset. `status.mutationProgress` is only used for a BMH still on
 inventory hold, and such a BMH is never retained across a recreate (the retry-cleanup
 restores it first), so the status it depends on is never lost.
 
