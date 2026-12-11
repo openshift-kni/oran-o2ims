@@ -1519,17 +1519,22 @@ never has to infer a fault from raw silence:
   `measuredResources`), not via silence. Liveness is therefore anchored to "the
   subscription has matching series", not to raw absence.
 - **Data unavailable** (the subscription *should* have data — it resolves to ≥1
-  resource — but Thanos is unreachable or a collector reports no data, so a
-  complete outage returns zero series): the **heartbeat report still fires on
-  schedule** and stays schema-valid because the resolver already knows the matched
-  `measuredResources` from the subscription's referenced jobs. That report lists
-  those resources with a **`DATA_UNAVAILABLE` status on each `measurementValue`** (a
-  flagged entry in place of a sample, distinct from `isSuspect` on partial data), so
-  the subscriber is actively notified of the outage rather than inferring it from
-  silence. The signal does **not** depend on an empty-values report (the schema
-  forbids one) or on polling job `status` — though `status` = `DEGRADED`/`FAILED`
-  still reflects it for job readers. Partial data that *is* returned is flagged
-  `isSuspect`.
+  resource — but Thanos is unreachable or a collector reports no data, so a complete
+  outage returns zero series): the **heartbeat report still fires on schedule** and
+  carries the outage signal at whatever level is actually known. Inventory
+  (DD-PERF-001 `objectClass` identity) always yields the matched **resources** — even
+  on a cold start, when the reporter has no prior series state and therefore cannot
+  enumerate per-series dimensions (e.g. a node's disk `device` labels). So the signal
+  is anchored at the **resource/job level**: each affected resource carries a
+  **`DATA_UNAVAILABLE` indicator**, realized as a single dimension-less
+  `measurementValue` flagged `DATA_UNAVAILABLE` (which satisfies the schema's ≥1-value
+  rule without needing per-series labels). When the sub-resource dimensions *are*
+  known (e.g. from prior in-memory series state), the report instead lists one flagged
+  entry **per known dimension** (e.g. per disk `device`). Either way the subscriber is
+  actively notified rather than inferring the outage from silence; the signal does
+  **not** depend on an empty-values report or on polling job `status` (`status` =
+  `DEGRADED`/`FAILED` still reflects it for job readers). Partial data that *is*
+  returned is flagged `isSuspect`.
 
 #### 10.9.3 Callback safety
 
