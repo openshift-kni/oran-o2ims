@@ -137,8 +137,17 @@ includes `model`; see [Hardware attribute matching](server-onboarding-service.md
   corresponding inspected field using its `operator`; any failure yields
   `HwMismatch` (terminal). `status.stateMessage` names the attribute, operator,
   expected, and inspected value.
+- **Duplicate BMC** — the inspected system identity (`SystemVendor.Manufacturer` and
+  `SystemVendor.SerialNumber`) is compared against every other BMH in the cluster. A
+  match means the same machine is registered twice, for example a dual-stack BMC
+  declared by its IPv4 address in one request and its IPv6 address in another, which
+  the address-keyed per-BMC claim cannot detect. The server goes terminal `Failed`
+  with reason `DuplicateBmc`, naming the other BMH. When both BMHs are held by
+  onboarding, only the later-created one (by `creationTimestamp`, then name) fails;
+  the earlier one waits in `Inventorying` until the duplicate BMH is deleted, then
+  continues. The check runs before any BMC mutation.
 
-On either mismatch the controller **deletes the held BMH** (it is still on
+On a mismatch or `DuplicateBmc` the controller **deletes the held BMH** (it is still on
 inventory-hold and has never been published, so deletion is safe and removes the
 host from the pool namespace) and counts the server in `failedServerCount`. On a full
 match, transition to `ApplyingHardwareProfile` when `spec.hardwareProfileName` is
@@ -483,11 +492,22 @@ orphan its per-server resources. On finalization the controller:
      to complete. (Equivalently, the controller re-asserts the desired state on
      recovery so it becomes genuinely submitted; either way the finalizer never waits
      forever on a phantom operation.)
-4. **Restores the BMC, then deletes the BMH.** Selects what to revert from
-   **`status.mutationProgress`** (not `status.state`, which may be `Failed`): a
-   reversible op is reverted whenever it reached **`Requested`, `Applied`, or
-   `Failed`** — a `Failed` op can fail _after_ partially changing the BMC, and a
-   `Requested`-but-not-`Applied` op may also have taken effect.
+4. **Restores the BMC, then deletes the BMH.** What to revert depends on whether the
+   BMH is published:
+   - **Held BMH** (failed or de-onboarded mid-onboarding): select from
+     **`status.mutationProgress`** (not `status.state`, which may be `Failed`). A
+     reversible op is reverted whenever it reached **`Requested`, `Applied`, or
+     `Failed`** — a `Failed` op can fail _after_ partially changing the BMC, and a
+     `Requested`-but-not-`Applied` op may also have taken effect. A held BMH is never
+     retained across a recreate, so this status is always the one that made the
+     changes.
+   - **Published BMH**: revert the **full set** implied by the OnboardingRequest spec
+     (network pin, credentials in local mode, LDAP in ldap mode, and local accounts
+     when the BMH carries `hardening-complete` with `disableLocalAccounts` set), since
+     `Publishing` runs only after every mutation state succeeded. Do not rely on
+     `status.mutationProgress`: a Completed server deleted and recreated while still
+     desired starts with an empty one (see
+     [Deleting a Completed server](server-onboarding-service.md#deleting-a-completed-server-idempotent-re-onboarding)).
    - **Revert the BMC to its initial state** via the Metal3 APIs, in this order:
      restore the initial credentials — the server's override, else the pool default
      (`ProvisionCredentials`); disable LDAP / re-enable local auth (`ConfigureLdap` /
@@ -501,7 +521,11 @@ orphan its per-server resources. On finalization the controller:
      applies them asynchronously); on a bounded timeout record
      `status.cleanupStatus: partial` (with the reason and the step) and proceed.
    - **Delete the BMH**, then the per-server ExternalSecret and its ESO-synced Secret.
-   - **Release or convert the per-BMC claim.** On a de-onboard, delete the claim when
+   - **Release or convert the per-BMC claim** — only if its owner is this request and
+     its holder is this OnboardingServer, with the claim's UID and `resourceVersion` as
+     preconditions on the delete or update, so a server that never acquired the claim,
+     or a finalizer retrying after a crash, cannot touch another request's claim. On a
+     de-onboard, delete the claim when
      the credential and LDAP reverts settled — even if the networking revert then failed
      or timed out, since the BMC is already in its initial state. If either of those two
      failed, convert the claim to `NeedsReset` instead (clear the owner, record the
@@ -1960,8 +1984,12 @@ each state in [section 2](server-onboarding-service.md#2-server-onboarding-state
    request naming a claimed `bmcAddress` waits in `Pending` (`BmcClaimed`) while the
    first request onboards or de-onboards it and proceeds once the claim is released, a
    credential or LDAP restore failure converts the claim to `NeedsReset` and blocks a
-   brand-new request for that BMC until the claim is deleted, and a networking-only
-   revert failure or timeout releases the claim;
+   brand-new request for that BMC until the claim is deleted, a networking-only
+   revert failure or timeout releases the claim, and a finalizer whose request never
+   acquired the claim (or that retries after releasing it) leaves another request's
+   claim untouched; a de-onboard of a Completed server that was deleted and recreated
+   still reverts the full set of changes; two BMHs with the same inspected identity
+   fail the later one with `DuplicateBmc` before any BMC mutation;
    **security guardrails** — a BMH whose rendered `bmc.address` host is not the
    declared `bmcAddress`, references a non-pool Secret, or flips cert verification
    against pool policy is rejected; and a **compromised-service-account test** (the

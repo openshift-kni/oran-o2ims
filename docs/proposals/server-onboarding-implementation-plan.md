@@ -205,7 +205,9 @@ inspection results, and match hardware — usable and unit-tested in isolation.
   canonical attributes; vendor (case-insensitive substring) and hardware-attribute
   matching with `operator` semantics. `spec.hardwareAttributes` is required and
   always includes `model` (the webhook enforces it), so attribute matching always
-  runs alongside the vendor check.
+  runs alongside the vendor check. Also the **duplicate-BMC check**: the inspected
+  manufacturer and serial number must not match any other BMH in the cluster
+  (`DuplicateBmc`), the backstop for one BMC declared by two addresses.
 - Modify `internal/hardwaremanager/controller/inventory.go` so
   `IncludeInInventory()` returns `false` for a BMH carrying the inventory-hold
   marker, and exclude held BMHs from the allocation selection path (see
@@ -271,7 +273,8 @@ controller for live-cluster validation.
   admission rejects `hardwareProfileName` and `authMode: ldap` until then.
 - **Per-BMC claim** in `Pending`: atomically create the claim named from the
   canonical `bmcAddress` before any other action, wait with `BmcClaimed` while another
-  request holds it, and release it at the end of de-onboarding (see
+  request holds it, and release it at the end of de-onboarding, fenced on owner,
+  holder, claim UID and `resourceVersion` (see
   [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)).
   v1 needs it even without BMC mutation, so two requests cannot onboard the same BMC
   into different pools at once; the `NeedsReset` conversion arrives with the first
@@ -291,7 +294,9 @@ controller for live-cluster validation.
 **Tests.** envtest per [§11.2](server-onboarding-implementation.md#11-verification):
 mismatch deletes the held BMH and goes terminal; marker removal at `Publishing`;
 finalizer cleanup retaining published hosts; a second request blocked on a claimed
-`bmcAddress` until the claim is released; deleting-server regression test.
+`bmcAddress` until the claim is released; a finalizer that never held the claim
+leaving it untouched; `DuplicateBmc` on a second BMH with the same inspected identity;
+deleting-server regression test.
 **On-cluster:** drive a server to `Completed` on a live cluster.
 
 **Exit criteria.** Basic-path state progression passes in envtest against a

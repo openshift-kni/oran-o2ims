@@ -572,6 +572,13 @@ in the [Walkthrough](server-onboarding-implementation.md#10-walkthrough).
   `bmcSubnet` check would reject every update and, once a server has published, the
   deletion guard would block recreating the request. Dual-stack pools would be a
   separate OnboardingRequest per family.
+- **Each BMC must be declared by exactly one address across all OnboardingRequests.**
+  A dual-stack BMC is listed once, by one of its addresses, never by its IPv4 address
+  in one request and its IPv6 address in another. The per-BMC claim is keyed by the
+  address, the only identifier available before the controller contacts the BMC, so
+  it cannot see that two addresses are the same BMC. This is an operator
+  prerequisite, backed by a duplicate-hardware check in `Inventorying` before any BMC
+  mutation (see [Per-BMC claim](#retrying-a-failed-server))
 - `bmcSubnet`, if set, must be a valid CIDR; `bmcGateway`, if set, must be a valid
   IP address; setting either requires the other, `bmcGateway` must fall inside
   `bmcSubnet`, and both must be of the same address family (IPv4/IPv6) as the
@@ -1045,6 +1052,10 @@ type OnboardingServerStatus struct {
     // rollback, including for a partially applied operation. Each entry is written
     // before the request (phase Requested) and updated when BMO reports the outcome
     // (Applied / Failed), and again when cleanup reverts it (RolledBack).
+    // It is only consulted for a BMH that is still on inventory hold: a published
+    // BMH has completed every mutation state, so its de-onboard reverts the full set
+    // the request's configuration implies, and does not depend on this field (which
+    // a recreated OnboardingServer starts without).
     MutationProgress []MutationOp `json:"mutationProgress,omitempty"`
 
     // CleanupStatus is the outcome of the per-server finalizer's cleanup run, not a
@@ -1421,6 +1432,8 @@ Inventorying ──► VendorMismatch (terminal) ─┐
     │        └──► HwMismatch (terminal) ─────┤ delete the (held) BMH
     │  Compare inspection HardwareData to    │
     │  desired vendor/profile.               ┘
+    │  Same manufacturer + serial as another BMH → Failed (DuplicateBmc),
+    │  held BMH deleted, before any BMC mutation.
     ▼
 ApplyingHardwareProfile (only if spec.hardwareProfileName set; skipped otherwise)
     │  Render the referenced HardwareProfile into HostFirmwareSettings /
@@ -1533,13 +1546,15 @@ names use, so equivalent IPv6 spellings resolve to one claim, and the only ident
 available before the controller talks to the BMC. Because the name is fixed, creating
 the claim is an atomic test-and-set: the API server accepts exactly one create and
 returns `AlreadyExists` to every other. A claim records an owner (the OnboardingRequest's
-UID) and a state, `Owned` or `NeedsReset`:
+UID), the holder (the UID of the OnboardingServer that acquired it), and a state,
+`Owned` or `NeedsReset`:
 
 - **Acquire, before any BMC-facing action.** In `Pending` — before
   `CreatingExternalSecrets`, and so before the BMH exists — the controller creates the
   claim with its request as owner. If the claim already exists:
-  - **owned by this request** (a recreated OnboardingServer, or a controller restart):
-    continue;
+  - **owned by this request** (a recreated OnboardingServer, or a controller
+    restart): take it over by updating the holder to this OnboardingServer's UID, with
+    the claim's `resourceVersion` as a precondition, then continue;
   - **owned by another request**: the server stays in `Pending` with reason
     `BmcClaimed` and requeues. This covers a request still onboarding the BMC in
     another pool **and** a request still de-onboarding it, so a new request can never
@@ -1558,6 +1573,32 @@ UID) and a state, `Owned` or `NeedsReset`:
   it survives the deletion of the server and of the request. A retry-cleanup whose
   restore is partial converts the claim the same way, so the recreate is held too.
 
+**Release and conversion are fenced to the claim the server holds.** The finalizer
+releases or converts a claim only if its owner is this request **and** its holder is
+this OnboardingServer, and it issues the delete or update with the claim's own UID and
+the `resourceVersion` it just read as preconditions. So:
+
+- a server that never acquired the claim (it waited with `BmcClaimed` and was then
+  removed or its request deleted) finds another owner and leaves the claim alone;
+- a finalizer that released its claim, crashed, and retried finds either no claim or
+  a newer one with a different UID or holder — acquired by another request in
+  between — and leaves it alone;
+- a release or conversion racing any other write to the claim fails its precondition,
+  re-reads, and re-evaluates.
+
+**The claim cannot see two addresses of one BMC.** Its key is the address, which is
+all the controller knows before it contacts the BMC, so a dual-stack BMC declared by
+its IPv4 address in one request and its IPv6 address in another would get two claims.
+Declaring a BMC by one address is therefore a validation rule and operator prerequisite
+(see [validation rules](#1-api-design-crds)). As a backstop, `Inventorying` checks the
+inspected system identity (manufacturer and serial number) against every other BMH in
+the cluster **before any BMC mutation**. If another BMH already has that identity, the
+server fails with reason `DuplicateBmc` and its held BMH is deleted; when both are
+held onboarding BMHs, the later-created one fails and the earlier one waits in
+`Inventorying` until the duplicate BMH is gone. This catches the duplicate before
+either request changes the BMC, but not the short window in which both inspect it;
+inspection does not change BMC configuration, so that window is a known limitation.
+
 The operator resolves a `NeedsReset` claim by resetting the BMC out of band (reset
 credentials / disable LDAP) and **deleting the claim**; the next reconcile acquires a
 fresh claim and onboarding proceeds. Both reasons appear in `status.stateMessage` and as
@@ -1565,7 +1606,7 @@ fresh claim and onboarding proceeds. Both reasons appear in `status.stateMessage
 `resourcePoolName` uniqueness, admission checks cannot be atomic under concurrent
 requests, so the atomic create is the authority.
 
-**Why `bmcAddress` is a sufficient key.** A `NeedsReset` claim exists only when the
+**Why an address change does not defeat the key.** A `NeedsReset` claim exists only when the
 credential or LDAP restore failed, and then the networking revert — the only restore
 step that can move the BMC — never ran, because it runs last (see
 [Deletion semantics](#deletion-semantics)). The BMC is therefore still statically pinned
@@ -1645,6 +1686,19 @@ deleting a `Completed` OnboardingServer whose entry remains is therefore a safe
 no-op: the CR is cleaned up without touching the live BMH or its credentials,
 recreated as `Pending`, and immediately reconciled back to `Completed` against the
 existing BMH.
+
+The recreated CR starts with an empty `status.mutationProgress`, so a later
+**de-onboard** of that server must not select its reverts from it — doing so would
+skip every restore. It does not need to: `Publishing` runs only after every BMC
+mutation state has succeeded, so a **published** BMH implies the full set of changes
+the request's configuration calls for. De-onboarding a published BMH therefore
+reverts that full set, derived from the OnboardingRequest spec rather than the
+OnboardingServer status — the network pin (once the pinning phase is delivered), the
+credentials (`authMode: local`), and LDAP (`authMode: ldap`), plus re-enabling local
+accounts when the BMH carries the `hardening-complete` marker with
+`disableLocalAccounts` set. `status.mutationProgress` is only used for a BMH still on
+inventory hold, and such a BMH is never retained across a recreate (the retry-cleanup
+restores it first), so the status it depends on is never lost.
 
 A BMH that is found **still holding** the inventory-hold marker is treated
 differently — it is a mid-onboarding host, not a finished one. The controller
