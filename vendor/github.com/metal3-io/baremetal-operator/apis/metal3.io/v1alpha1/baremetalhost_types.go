@@ -224,6 +224,9 @@ const (
 	WarningHealthReason = "Warning"
 	// CriticalHealthReason is the reason used when BMC reports critical errors.
 	CriticalHealthReason = "CriticalError"
+
+	// NetworkInterfacesValidCondition documents the validity of the network interfaces.
+	NetworkInterfacesValidCondition string = "NetworkInterfacesValid"
 )
 
 // OperationalStatus represents the state of the host.
@@ -257,7 +260,7 @@ const (
 )
 
 // OperationalStatusAllowed represents the allowed values of OperationalStatus.
-var OperationalStatusAllowed = []string{"", string(OperationalStatusOK), string(OperationalStatusDiscovered), string(OperationalStatusError), string(OperationalStatusDelayed), string(OperationalStatusDetached)}
+var OperationalStatusAllowed = []string{"", string(OperationalStatusOK), string(OperationalStatusDiscovered), string(OperationalStatusError), string(OperationalStatusDelayed), string(OperationalStatusDetached), string(OperationalStatusServicing)}
 
 // ErrorType indicates the class of problem that has caused the Host resource
 // to enter an error state.
@@ -289,10 +292,14 @@ const (
 	// ServicingError is an error condition occurring when
 	// service steps failed.
 	ServicingError ErrorType = "servicing error"
+	// SecretAccessError is an error condition occurring when a Secret
+	// referenced by the host is missing or cannot be read. Provisioning
+	// retries in place instead of deprovisioning the host.
+	SecretAccessError ErrorType = "secret access error"
 )
 
 // ErrorTypeAllowed represents the allowed values of ErrorType.
-var ErrorTypeAllowed = []string{"", string(ProvisionedRegistrationError), string(RegistrationError), string(InspectionError), string(PreparationError), string(ProvisioningError), string(PowerManagementError)}
+var ErrorTypeAllowed = []string{"", string(ProvisionedRegistrationError), string(RegistrationError), string(InspectionError), string(PreparationError), string(ProvisioningError), string(PowerManagementError), string(DetachError), string(ServicingError), string(SecretAccessError)}
 
 // ProvisioningState defines the states the provisioner will report
 // the host has having.
@@ -468,8 +475,8 @@ type FirmwareConfig struct {
 	SriovEnabled *bool `json:"sriovEnabled,omitempty"`
 }
 
-// SwitchPort defines the attributes required to identify a switch port.
-type SwitchPort struct {
+// SwitchPortIdentifier defines the attributes required to identify a switch port.
+type SwitchPortIdentifier struct {
 	// SwitchID is expected to be the management MAC address of the switch
 	// +kubebuilder:validation:Pattern=`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`
 	SwitchID string `json:"switchID"`
@@ -477,6 +484,24 @@ type SwitchPort struct {
 	// PortID is expected to be the configuration name of the port in the
 	// switch management system.
 	PortID string `json:"portID"`
+
+	// SwitchSystemName is expected to be the common name for the switch
+	SwitchSystemName string `json:"switchSystemName,omitempty"`
+}
+
+// SwitchPortConfig represents the switchport configuration for individual
+// node ports.
+type SwitchPortConfig struct {
+	// Mode is the switch port mode (access or trunk)
+	Mode SwitchPortMode `json:"mode"`
+	// NativeVLAN is the native/untagged VLAN ID
+	NativeVLAN int `json:"nativeVLAN"`
+	// AllowedVLANs is the list of allowed tagged VLAN IDs (trunk mode)
+	// +optional
+	AllowedVLANs []int `json:"allowedVLANs,omitempty"`
+	// MTU is the maximum transmission unit size
+	// +optional
+	MTU *int `json:"mtu,omitempty"`
 }
 
 // NetworkInterface defines the network configuration for a specific interface.
@@ -497,7 +522,7 @@ type NetworkInterface struct {
 	MACAddress string `json:"macAddress,omitempty"`
 
 	// HostNetworkAttachment references the HostNetworkAttachment for this interface
-	HostNetworkAttachment HostNetworkAttachmentRef `json:"hostNetworkAttachment,omitempty"`
+	HostNetworkAttachment HostNetworkAttachmentRef `json:"hostNetworkAttachment"`
 
 	// SwitchPort defines the switch port on which this interface is attached.
 	// This is intended to be a replacement for LLDP information if
@@ -507,7 +532,7 @@ type NetworkInterface struct {
 	// information; therefore, caution must be exercised when supplying this
 	// value.
 	// +optional
-	SwitchPort *SwitchPort `json:"switchPort,omitempty"`
+	SwitchPort *SwitchPortIdentifier `json:"switchPort,omitempty"`
 }
 
 // BareMetalHostSpec defines the desired state of BareMetalHost.
@@ -530,10 +555,9 @@ type BareMetalHostSpec struct {
 	// time.
 	RAID *RAIDConfig `json:"raid,omitempty"`
 
-	// Firmware (BIOS) configuration for bare metal server. If set, the
-	// requested settings will be applied before the host is provisioned.
+	// Firmware (BIOS) configuration for bare metal server.
 	//
-	// Deprecated: no longer supported by any driver. An alternative is to
+	// Deprecated: no longer implemented. An alternative is to
 	// use HostFirmwareSettings resources that allow changing arbitrary
 	// values and support the generic Redfish-based drivers.
 	Firmware *FirmwareConfig `json:"firmware,omitempty"`
@@ -817,6 +841,24 @@ type OperationHistory struct {
 	Deprovision OperationMetric `json:"deprovision,omitempty"`
 }
 
+// AppliedNetworkAttachmentConfig records the port configuration that was last successfully
+// applied to an Ironic port for a network interface.
+type AppliedNetworkAttachmentConfig struct {
+	// Name is the network interface name (e.g., "eno1np0")
+	Name string `json:"name"`
+	// MACAddress is the resolved MAC address of the interface when the
+	// configuration was applied. It identifies the port during recovery even
+	// if later inspection reports a different interface name.
+	// +kubebuilder:validation:Pattern=`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`
+	MACAddress string `json:"macAddress"`
+	// SwitchPortConfig is the switch port configuration that was applied
+	SwitchPortConfig SwitchPortConfig `json:"switchPortConfig"`
+	// SwitchPort is the identifier of the switch port that was
+	// configured.  If not provided then LLDP information will be used.
+	// +optional
+	SwitchPort *SwitchPortIdentifier `json:"switchPort,omitempty"`
+}
+
 // BareMetalHostStatus defines the observed state of BareMetalHost.
 type BareMetalHostStatus struct {
 	// Important: Run "make generate manifests" to regenerate code
@@ -828,7 +870,7 @@ type BareMetalHostStatus struct {
 
 	// ErrorType indicates the type of failure encountered when the
 	// OperationalStatus is OperationalStatusError
-	// +kubebuilder:validation:Enum=provisioned registration error;registration error;inspection error;preparation error;provisioning error;power management error;servicing error
+	// +kubebuilder:validation:Enum=provisioned registration error;registration error;inspection error;preparation error;provisioning error;power management error;detach error;servicing error;secret access error
 	ErrorType ErrorType `json:"errorType,omitempty"`
 
 	// LastUpdated identifies when this status was last observed.
@@ -888,6 +930,13 @@ type BareMetalHostStatus struct {
 	// +listMapKey=type
 	// +kubebuilder:validation:MaxItems=32
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// AppliedNetworkAttachmentConfigs stores the resolved port configurations that were
+	// last successfully applied to Ironic ports. This records the actual
+	// VLAN/MTU/mode values (not HNA references) so that drift detection
+	// can identify changes to HostNetworkAttachment specs or deletions.
+	// +optional
+	AppliedNetworkAttachmentConfigs []AppliedNetworkAttachmentConfig `json:"appliedNetworkAttachmentConfigs,omitempty"`
 }
 
 // ProvisionStatus holds the state information for a single target.
@@ -914,6 +963,8 @@ type ProvisionStatus struct {
 	RAID *RAIDConfig `json:"raid,omitempty"`
 
 	// The firmware settings that have been applied.
+	//
+	// Deprecated: no longer implemented and is always empty.
 	Firmware *FirmwareConfig `json:"firmware,omitempty"`
 
 	// Custom deploy procedure applied to the host.
@@ -934,6 +985,7 @@ type ProvisionStatus struct {
 // +kubebuilder:printcolumn:name="Error",type="string",JSONPath=".status.errorType",description="Type of the most recent error"
 // +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Time duration since creation of BaremetalHost"
 // +kubebuilder:object:root=true
+// +kubebuilder:storageversion
 type BareMetalHost struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -1229,9 +1281,10 @@ func (iface *NetworkInterface) IsValid() bool {
 }
 
 // GetKey returns the key to use for the network interface.
+// MAC addresses are normalized to lowercase for consistent lookups.
 func (iface *NetworkInterface) GetKey() string {
 	if iface.MACAddress != "" {
-		return iface.MACAddress
+		return strings.ToLower(iface.MACAddress)
 	}
 	return iface.Name
 }
