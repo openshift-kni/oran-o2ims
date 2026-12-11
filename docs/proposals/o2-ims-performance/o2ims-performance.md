@@ -1249,8 +1249,9 @@ revisit if the IM stage-3 OpenAPI adopts an array.
   `SAMPLE` + `suppressRedundant`, only the latest value matters, which naturally
   bounds the burst.
 - **Data unavailable** (Thanos/collector down): empty/failed queries →
-  `DEGRADED`/`FAILED`, and the report flags the gap as `DATA_UNAVAILABLE`
-  ([9.2.1](#921-pm-job-failure-reporting-clause-21726)).
+  `DEGRADED`/`FAILED`; the **heartbeat report carries a subscription/job-level
+  `DATA_UNAVAILABLE` indicator** so subscribers are notified of the gap without an
+  empty-values report ([§10.9.2](#1092-no-data-this-interval-has-a-defined-contract)).
 
 These land in **P4** (subscriptions), alongside the NOTIFICATION reporter.
 
@@ -1517,11 +1518,18 @@ never has to infer a fault from raw silence:
   `extensions` indicator, and derivable from the referenced jobs'
   `measuredResources`), not via silence. Liveness is therefore anchored to "the
   subscription has matching series", not to raw absence.
-- **Data unavailable** (the subscription *should* have data, but Thanos is
-  unreachable or a collector reports no data): a fault, surfaced via the job
-  `status` (`DEGRADED`/`FAILED`) and the `DATA_UNAVAILABLE` report
-  ([§9.2.1](#921-pm-job-failure-reporting-clause-21726)); partial data that
-  *is* sent is flagged `isSuspect`.
+- **Data unavailable** (the subscription *should* have data — it resolves to ≥1
+  resource — but Thanos is unreachable or a collector reports no data, so a
+  complete outage returns zero series): the **heartbeat report still fires on
+  schedule** and stays schema-valid because the resolver already knows the matched
+  `measuredResources` from the subscription's referenced jobs. That report lists
+  those resources with a **`DATA_UNAVAILABLE` status on each `measurementValue`** (a
+  flagged entry in place of a sample, distinct from `isSuspect` on partial data), so
+  the subscriber is actively notified of the outage rather than inferring it from
+  silence. The signal does **not** depend on an empty-values report (the schema
+  forbids one) or on polling job `status` — though `status` = `DEGRADED`/`FAILED`
+  still reflects it for job readers. Partial data that *is* returned is flagged
+  `isSuspect`.
 
 #### 10.9.3 Callback safety
 
