@@ -591,8 +591,11 @@ selection (rather than the spec's inventory-only `resources` keys) is the same
 deliberate deviation as DD-PERF-001. The selection is bounded, not unbounded: the
 resolver always expands a scope to an **explicit set of Thanos label matchers** by
 enumerating the matched entities, so a query is never issued without concrete
-matchers. (Report *sizing* for such fleet-wide scopes — a cap or per-cluster
-split — is a separate, still-open concern.)
+matchers. Scope stays flexible (one cluster, several, or all); a report is sized by
+its result, so small all-cluster queries return one normal report. Only a
+*per-node* measure scoped across the whole fleet can produce an oversized report —
+an automatic cap/split for that is deferred post-MVP
+([§9.3](#93-deferred-by-explicit-choice)).
 
 Identity labels, as confirmed by the feasibility spike
 ([perf-spike-findings.md](perf-spike-findings.md)):
@@ -1272,6 +1275,13 @@ These land in **P4** (subscriptions), alongside the NOTIFICATION reporter.
   `/federate` collector drops the stale markers the path needs. For the MVP every
   measure uses `query_range` and `measurementCollectionTime` is the evaluation
   instant ([§5.8.4](#584-translation)).
+- **Oversized subscription reports** — scope stays flexible: a job/subscription may
+  target one cluster, several, or **all clusters**, and a report is sized by its
+  **result**, so small all-cluster queries (e.g. per-cluster aggregate measures)
+  return one normal report. Only the genuinely large case — a **per-node** measure
+  scoped across the whole fleet in a single tick — is a concern, and an automatic
+  **cap/split** for it is deferred post-MVP. Until then a client needing that can
+  scope per cluster; small all-cluster queries are unaffected.
 
 ### 9.4 Thin / partially covered
 
