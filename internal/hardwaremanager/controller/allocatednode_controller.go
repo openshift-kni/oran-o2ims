@@ -37,9 +37,6 @@ type AllocatedNodeReconciler struct {
 	Namespace       string
 }
 
-// +kubebuilder:rbac:groups=clcm.openshift.io,resources=allocatednodes,verbs=get;create;list;watch;update;patch;delete
-// +kubebuilder:rbac:groups=clcm.openshift.io,resources=allocatednodes/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=clcm.openshift.io,resources=allocatednodes/finalizers,verbs=update
 func (r *AllocatedNodeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	_ = log.FromContext(ctx)
 	startTime := time.Now()

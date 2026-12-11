@@ -21,8 +21,12 @@ resources:
 - clusterrole_artifacts_server.yaml
 - clusterrole_cluster_server.yaml
 - clusterrole_hardwaremanager_server.yaml
+- role_hardwaremanager_server.yaml
+- rolebinding_hardwaremanager_server.yaml
 - clusterrole_provisioning_server.yaml
 - clusterrole_resource_server.yaml
+- role_resource_server.yaml
+- rolebinding_resource_server.yaml
 - clusterrole_subject_access_reviewer.yaml
 # Service ClusterRoleBindings
 - clusterrolebindings_services.yaml
