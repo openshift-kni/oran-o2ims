@@ -98,9 +98,7 @@ rules:
 - apiGroups:
   - clcm.openshift.io
   resources:
-  - allocatednodes
   - clustertemplates
-  - nodeallocationrequests
   - nodes
   - provisioningrequests
   verbs:
@@ -114,31 +112,21 @@ rules:
 - apiGroups:
   - clcm.openshift.io
   resources:
-  - allocatednodes/finalizers
-  - nodeallocationrequests/finalizers
+  - clustertemplates/finalizers
+  - provisioningrequests/finalizers
   verbs:
-  - patch
   - update
 - apiGroups:
   - clcm.openshift.io
   resources:
-  - allocatednodes/status
   - clustertemplates/status
   - firmwarecatalogs/status
   - hardwareprofiles/status
-  - nodeallocationrequests/status
   - nodes/status
   - provisioningrequests/status
   verbs:
   - get
   - patch
-  - update
-- apiGroups:
-  - clcm.openshift.io
-  resources:
-  - clustertemplates/finalizers
-  - provisioningrequests/finalizers
-  verbs:
   - update
 - apiGroups:
   - clcm.openshift.io
@@ -397,6 +385,26 @@ rules:
   - delete
   - get
   - list
+  - watch
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - allocatednodes
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - nodeallocationrequests
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
   - watch
 - apiGroups:
   - coordination.k8s.io
