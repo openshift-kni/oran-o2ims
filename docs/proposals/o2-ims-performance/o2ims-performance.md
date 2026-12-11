@@ -2,7 +2,7 @@
 
 ```yaml
 title: o2ims-performance
-version: "0.3"
+version: "0.1"
 authors:
   - @browsell
 reviewers:
@@ -10,7 +10,7 @@ reviewers:
 approvers:
   - TBD
 creation-date: 2026-11-05
-last-updated: 2026-12-07
+last-updated: 2026-12-11
 change-history: "#appendix-c-document-version-history"
 ```
 
@@ -478,11 +478,17 @@ In the ACM-backed realization we reconcile this with ACM's available series:
   anyway).
 - At **startup** the service reads ACM's allowlist ConfigMaps
   (`observability-metrics-allowlist` + `observability-metrics-custom-allowlist`)
-  read-only and **filters** the shipped dictionary against them — advertising only
-  definitions whose source metrics ACM actually forwards and dropping the rest —
-  and surfaces a `performanceDictionaryId` per qualified `ResourceType`. Where
-  inventory `ResourceType.performanceDictionaryId` is already populated from a WG10
-  dictionary, the shipped names align to it rather than inventing new ones.
+  read-only and **filters** the shipped dictionary against them. A definition whose
+  source metric is **absent from the allowlist** is **not advertised** (dropped). A
+  definition that **is** allowlisted — so it stays advertised — but returns no data
+  from Thanos at evaluation is reported **DATA_UNAVAILABLE** for that evaluation
+  (advertised does not guarantee data). Each qualified `ResourceType` exposes its
+  dictionary (with a stable `performanceDictionaryId`) through the per-type
+  **`performanceDictionary` discovery endpoints**
+  ([Appendix A](#appendix-a-rest-resource--method-coverage)), so an SMO can resolve
+  the measure names/IDs it needs for `measurementSelectionCriteria`. Where a
+  `ResourceType` is already linked to a WG10 dictionary, the shipped names align to
+  it rather than inventing new ones.
 
 This catalog backs `measurementSelectionCriteria` validation and PromQL
 translation, defines the **preinstalled PM Jobs** published at boot, and its
@@ -1276,7 +1282,7 @@ allowlist; ⚠️ requires a `observability-metrics-custom-allowlist` entry.
 | clusterCpuUtilization | GAUGE | ratio | `cluster:node_cpu:ratio` | ✅ |
 | clusterCpuUsageCores | GAUGE | cores | `cluster:cpu_usage_cores:sum` | ✅ |
 | clusterCpuCapacityCores | GAUGE | cores | `cluster:capacity_cpu_cores:sum` | ✅ |
-| clusterMemoryUtilization | GAUGE | ratio | `cluster:memory_utilized:ratio` | ✅ |
+| clusterMemoryUtilization | GAUGE | ratio | `cluster:memory_usage:ratio` | ✅ |
 | clusterMemoryUsageBytes | GAUGE | bytes | `cluster:memory_usage_bytes:sum` | ✅ |
 | clusterMemoryCapacityBytes | GAUGE | bytes | `cluster:capacity_memory_bytes:sum` | ✅ |
 
@@ -1385,7 +1391,7 @@ demand is concrete.
 
 - A `performance_subscription` table + reuse of the outbox/cursor tables; repo
   CRUD + `WithTransaction` (migrations/models copied from alarms).
-- Four generated handlers: `POST`/`GET`(list)/`GET`/`PATCH`/`DELETE`
+- Five generated handlers: `POST`/`GET`(list)/`GET`/`PATCH`/`DELETE`
   `performanceSubscriptions` over the P0 OpenAPI contract.
 - Subscriber RBAC scope + `security` annotations per **DD-004**; callback
   validation reuses the shared O2 policy ([§10.9.3](#1093-callback-safety)).
@@ -1501,6 +1507,26 @@ cannot DoS the reporter or shared ACM Thanos.
 Unsupported methods return 405 per ETSI GS NFV-SOL 013 clause 6.4. Errors use
 `ProblemDetails` (RFC 7807) per clause 3.1.5.
 
+**Measure discovery (cross-service).** Clause 3.7.4 defines no dictionary resource
+on the performance API; the O-Cloud IM links the PM Dictionary from the
+inventory/cluster `ResourceType`s (as alarm dictionaries are). These GET endpoints
+let an SMO discover the measure names/IDs for `measurementSelectionCriteria`,
+served from the performance service's generated catalog. A measure owns exactly one
+layer ([DD-PERF-001](#dd-perf-001-measured-object-identity-via-objectclass)), so its
+definition appears in that layer's dictionary only:
+
+| Resource (service) | Method | Cat | Notes |
+|--------------------|--------|-----|-------|
+| `/resourceTypes/{id}/performanceDictionary` (resource-server) | GET | M | PM Dictionary for a physical `Resource` type |
+| `/nodeClusterTypes/{id}/performanceDictionary` (cluster-server) | GET | M | PM Dictionary for a `NodeCluster` type |
+| `/clusterResourceTypes/{id}/performanceDictionary` (cluster-server) | GET | M | PM Dictionary for a `ClusterResource` type (net-new — no alarm analog) |
+| `/performanceDictionaries/{id}` (resource- & cluster-server) | GET | M | Fetch a dictionary by `performanceDictionaryId` |
+
+The subresource style is used uniformly across all three owning types (not the
+field-plus-subresource mix the alarm dictionaries carry). These endpoints live on
+the **inventory and cluster servers**, mirroring where `alarmDictionary` is served;
+their content is the performance service's catalog ([5.2](#52-the-pm-dictionary-metric-catalog)).
+
 ## Appendix B: Files to Create and Modify
 
 **Create — `internal/service/performance/`** (mirroring `internal/service/alarms`):
@@ -1547,10 +1573,23 @@ cluster-server/resource-server clients), `internal/reporter` (subscription ticks
   `bundle/`.
 - `must-gather/gather` — `gather_resource` for performance resources.
 
+**Modify — cross-service (measure discovery, [Appendix A](#appendix-a-rest-resource--method-coverage)):**
+
+- `internal/service/resources/api/openapi.yaml` (+ handlers) — add
+  `/resourceTypes/{id}/performanceDictionary` and `/performanceDictionaries/{id}`
+  GET, mirroring the existing `alarmDictionary` endpoints.
+- `internal/service/cluster/api/openapi.yaml` (+ handlers) — add
+  `/nodeClusterTypes/{id}/performanceDictionary`,
+  `/clusterResourceTypes/{id}/performanceDictionary` (net-new — no alarm analog),
+  and `/performanceDictionaries/{id}` GET.
+- The performance service's `internal/pmdictionary` catalog is the source of
+  truth; the inventory and cluster servers serve the dictionary content it
+  generates (cross-service read, analogous to how alarm dictionaries are
+  populated). Update RBAC/role coverage and `security` annotations on those
+  services per **DD-004**.
+
 ## Appendix C: Document Version History
 
 | Version | Date | Author | Change |
 |---------|------|--------|--------|
-| 0.1 | 2026-11-05 | @browsell | Initial proposal: `O2ims_InfrastructurePerformance` over ACM Observability — virtual PM jobs over Thanos, layered attribution, Measurement Mapping Catalog (O-RAN↔Prometheus), NOTIFICATION-first subscriptions, feasibility-spike gate, Tier-0 golden set |
-| 0.2 | 2026-12-04 | @browsell | Correct O-Cloud IM ref to O-RAN.WG6.TS.O-Cloud-IM.0-R005-v08.00 (id 1184; R005 model aligned with v13); R004→R005 delta reviewed — O2IMS-namespace perf model materially unchanged, R005 adds a parallel base namespace 4.2.0.4.x; no design changes |
-| 0.3 | 2026-12-07 | @browsell | Review feedback: MVP cleanups (POC→MVP, bare-metal-only); PM-job alarms via Alertmanager push; §9.5 = spike non-validations; ACM prerequisite its own section; §10.5 NOTIFICATION-only; read ACM collection interval (not fixed); resolver uses shared common/clients |
+| 0.1 | 2026-11-05 | @browsell | Initial proposal (in review): `O2ims_InfrastructurePerformance` over ACM Observability — virtual PM jobs over Thanos, single-owner attribution (DD-PERF-001), Measurement Mapping Catalog, NOTIFICATION-first subscriptions, feasibility-spike gate, Tier-0 golden set |
