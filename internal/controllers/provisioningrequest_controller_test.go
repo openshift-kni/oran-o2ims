@@ -230,7 +230,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 				Namespace: "test-ns",
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "test-template",
+				TemplateName:    "test-ns~test-template",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"test-cluster"}}`),
@@ -516,7 +516,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					Namespace: "test-ns",
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-template",
+					TemplateName:    "test-ns~test-template",
 					TemplateVersion: "v1.0.0",
 				},
 			}
@@ -970,7 +970,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-deletion-template",
+					TemplateName:    "test-ns~test-deletion-template",
 					TemplateVersion: "v1.0.0",
 				},
 				Status: provisioningv1alpha1.ProvisioningRequestStatus{
@@ -1380,7 +1380,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-preprovisioning-template",
+					TemplateName:    "test-ns~test-preprovisioning-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterName": "` + testClusterName + `"}`),
@@ -1720,7 +1720,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-nar-provisioning-template",
+					TemplateName:    "test-ns~test-nar-provisioning-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterName": "` + testClusterName + `"}`),
@@ -2003,7 +2003,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					Namespace: "test-ns",
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-template",
+					TemplateName:    "test-ns~test-template",
 					TemplateVersion: "v1.0.0",
 				},
 				Status: provisioningv1alpha1.ProvisioningRequestStatus{},
@@ -2171,7 +2171,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					Namespace: "test-ns",
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-template",
+					TemplateName:    "test-ns~test-template",
 					TemplateVersion: "v1.0.0",
 				},
 			}
@@ -2275,7 +2275,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					Generation: 5,
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-skip-template",
+					TemplateName:    "test-ns~test-skip-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"` + clusterName + `"}}`),
@@ -2352,7 +2352,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-reconcile-template",
+					TemplateName:    "test-ns~test-reconcile-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterName": "test-reconcile-cluster"}`),
@@ -2661,7 +2661,7 @@ var _ = Describe("ProvisioningRequestReconciler Unit Tests", func() {
 					Name: testPRName,
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-nar-response-template",
+					TemplateName:    "test-ns~test-nar-response-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterName": "` + testClusterName + `"}`),
@@ -2749,7 +2749,7 @@ var _ = Describe("ProvisioningRequestReconciler Policy Tests", func() {
 				Namespace: "test-ns",
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "test-template",
+				TemplateName:    "test-ns~test-template",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"test-cluster-policy"}}`),
@@ -3136,7 +3136,7 @@ var _ = Describe("ProvisioningRequestReconciler Integration with Mock Hardware",
 				Namespace: "test-ns",
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "test-template",
+				TemplateName:    "test-ns~test-template",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"integration-cluster"}}`),
@@ -4044,7 +4044,7 @@ var _ = Describe("ProvisioningRequestReconciler Integration with Mock Hardware",
 						Namespace: "test-ns",
 					},
 					Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-						TemplateName:    "test-template",
+						TemplateName:    "test-ns~test-template",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{
 							Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"integration-cluster"}}`),
@@ -4320,7 +4320,7 @@ var _ = Describe("ProvisioningRequestReconciler Integration with Mock Hardware",
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-finalizer-template",
+					TemplateName:    "test-ns~test-finalizer-template",
 					TemplateVersion: "v1.0.0",
 				},
 				Status: provisioningv1alpha1.ProvisioningRequestStatus{
@@ -4693,7 +4693,7 @@ var _ = Describe("ProvisioningRequestReconciler Integration with Mock Hardware",
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-deploy-config-template",
+					TemplateName:    "test-ns~test-deploy-config-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterName": "` + testClusterName + `"}`),
@@ -5193,7 +5193,7 @@ var _ = Describe("ProvisioningRequestReconciler Integration with Mock Hardware",
 					},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-validation-template",
+					TemplateName:    "test-ns~test-validation-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"clusterName": "` + testClusterName + `"}`),
@@ -5235,7 +5235,7 @@ var _ = Describe("ProvisioningRequestReconciler Integration with Mock Hardware",
 			BeforeEach(func() {
 				// Create a real validation failure by referencing a non-existent cluster template
 				// This will cause validateProvisioningRequestCR to return an InputError
-				provisioningRequest.Spec.TemplateName = "non-existent-template"
+				provisioningRequest.Spec.TemplateName = "test-ns~non-existent-template"
 				provisioningRequest.Spec.TemplateVersion = "v1.0.0"
 				Expect(c.Update(ctx, provisioningRequest)).To(Succeed())
 			})
@@ -5755,7 +5755,7 @@ clustertemplate-test-policy-v1-cpu-reserved: "0-1"`,
 					Generation: 1,
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    "test-template",
+					TemplateName:    "test-namespace~test-template",
 					TemplateVersion: "v1.0.0",
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(`{"test": "value"}`),

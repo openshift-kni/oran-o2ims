@@ -499,13 +499,16 @@ components:
         templateName:
           type: string
           minLength: 1
-          description: Name of the template used for the provisioning request.
-          example: "sample-template"
+          description: >-
+            ClusterTemplate namespace and base name in the required namespace~name format.
+            The resource named <name>.<templateVersion> is read from that namespace.
+          pattern: '^[^~]+~[^~]+$'
+          example: "sno-ran-du-v4-20-15~sno-ran-du"
         templateVersion:
           type: string
           minLength: 1
           description: Version of the template used for the provisioning request.
-          example: "v4-17-3-1"
+          example: "v4-20-15-1"
         templateParameters:
           type: object
           description: Input Parameters that conform to the OpenAPI V3 schema defined in the template.

@@ -43,7 +43,7 @@ func (t *provisioningRequestReconcilerTask) validateProvisioningRequestCR(ctx co
 		return fmt.Errorf("failed to load timeouts: %w", err)
 	}
 
-	if err = validation.ValidateTemplateInputMatchesSchema(clusterTemplate.Name, clusterTemplate.Spec.TemplateParameterSchema.Raw, t.object.Spec.TemplateParameters.Raw); err != nil {
+	if err = validation.ValidateTemplateInputMatchesSchema(client.ObjectKeyFromObject(clusterTemplate).String(), clusterTemplate.Spec.TemplateParameterSchema.Raw, t.object.Spec.TemplateParameters.Raw); err != nil {
 		return typederrors.NewInputError("%s", err.Error())
 	}
 
@@ -144,11 +144,11 @@ func (t *provisioningRequestReconcilerTask) validateAndLoadTimeouts(
 func (t *provisioningRequestReconcilerTask) validateClusterInstanceInputMatchesSchema(
 	ctx context.Context, clusterTemplate *provisioningv1alpha1.ClusterTemplate) error {
 
-	clusterInstanceMatchingInput, err := validation.ValidateClusterInstanceInputMatchesSchema(clusterTemplate.Name, clusterTemplate.Spec.TemplateParameterSchema.Raw, t.object.Spec.TemplateParameters.Raw)
+	clusterInstanceMatchingInput, err := validation.ValidateClusterInstanceInputMatchesSchema(client.ObjectKeyFromObject(clusterTemplate).String(), clusterTemplate.Spec.TemplateParameterSchema.Raw, t.object.Spec.TemplateParameters.Raw)
 	if err != nil {
 		return typederrors.NewInputError(
 			"the provided %s does not match the schema from ClusterTemplate (%s): %w",
-			constants.TemplateParamClusterInstance, clusterTemplate.Name, err)
+			constants.TemplateParamClusterInstance, client.ObjectKeyFromObject(clusterTemplate).String(), err)
 	}
 	clusterInstanceMatchingInputMap := clusterInstanceMatchingInput.(map[string]any)
 
@@ -239,7 +239,7 @@ func (t *provisioningRequestReconcilerTask) validatePolicyTemplateInputMatchesSc
 	if err != nil {
 		return typederrors.NewInputError(
 			"spec.templateParameters.%s does not match the schema defined in ClusterTemplate (%s) spec.templateParameterSchema.%s: %w",
-			constants.TemplateParamPolicyConfig, clusterTemplate.Name, constants.TemplateParamPolicyConfig, err)
+			constants.TemplateParamPolicyConfig, client.ObjectKeyFromObject(clusterTemplate).String(), constants.TemplateParamPolicyConfig, err)
 	}
 
 	t.clusterInput.policyTemplateData = mergedPolicyTemplateData
@@ -272,7 +272,7 @@ func (t *provisioningRequestReconcilerTask) validateAndMergeHwMgmtInput(
 		if !ctlrutils.SchemaDefinesHwMgmtParameters(clusterTemplate) {
 			return typederrors.NewInputError(
 				"templateParameters.%s is not defined in ClusterTemplate %q spec.templateParameterSchema",
-				constants.TemplateParamHwMgmt, clusterTemplate.Name)
+				constants.TemplateParamHwMgmt, client.ObjectKeyFromObject(clusterTemplate).String())
 		}
 
 		// Validate the raw hwMgmtParameters input against the CT's hwMgmt subschema
@@ -282,7 +282,7 @@ func (t *provisioningRequestReconcilerTask) validateAndMergeHwMgmtInput(
 			if err := validation.ValidateJSONSchema(hwMgmtSubSchema, hwMgmtParams); err != nil {
 				return typederrors.NewInputError(
 					"templateParameters.%s does not match the schema defined in ClusterTemplate (%s): %s",
-					constants.TemplateParamHwMgmt, clusterTemplate.Name, err.Error())
+					constants.TemplateParamHwMgmt, client.ObjectKeyFromObject(clusterTemplate).String(), err.Error())
 			}
 		}
 

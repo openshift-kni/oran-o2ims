@@ -164,7 +164,7 @@ var _ = Describe("policyManagement", func() {
 			// Cluster Template.
 			&provisioningv1alpha1.ClusterTemplate{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      GetClusterTemplateRefName(tName, tVersion),
+					Name:      getClusterTemplateRefName(tName, tVersion),
 					Namespace: ctNamespace,
 				},
 				Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -277,7 +277,7 @@ defaultHugepagesSize: "1G"`,
 					Finalizers: []string{provisioningv1alpha1.ProvisioningRequestFinalizer},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    tName,
+					TemplateName:    ctNamespace + "~" + tName,
 					TemplateVersion: tVersion,
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(testutils.TestFullTemplateParameters),
@@ -324,7 +324,7 @@ defaultHugepagesSize: "1G"`,
 
 		req := reconcile.Request{
 			NamespacedName: types.NamespacedName{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 		}
@@ -481,7 +481,7 @@ defaultHugepagesSize: "1G"`,
 	It("Moves from Missing to OutOfDate when expected child policies are all Inform and not yet Compliant", func() {
 		// Annotated expected root policies
 		annot := map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, tVersion),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, tVersion),
 		}
 
 		// Create the expected root policies.
@@ -491,7 +491,7 @@ defaultHugepagesSize: "1G"`,
 		createChildPolicy(fmt.Sprintf("ztp-%s.v2-inform-1", ctNamespace), annot, "inform", "Compliant")
 		// Create a child policy that is present but its annotation does not contain the current ClusterTemplate.
 		createChildPolicy(fmt.Sprintf("ztp-%s.v1-enforce", ctNamespace),
-			map[string]string{utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, "v1.0.1")}, "enforce", "Compliant")
+			map[string]string{utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, "v1.0.1")}, "enforce", "Compliant")
 
 		// First run: missing policies but all expected policies are inform, so set Missing and no requeue.
 		requeue, err := CRTask.handleClusterPolicyConfiguration(context.Background())
@@ -562,7 +562,7 @@ defaultHugepagesSize: "1G"`,
 
 	It("Does not set NonCompliantAt timestamp when the cluster is NotReady even if expected policies are missing", func() {
 		annot := map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, tVersion) + "," + GetClusterTemplateRefName(tName, "v1.0.1"),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, tVersion) + "," + getClusterTemplateRefName(tName, "v1.0.1"),
 		}
 		// One expected Enforce, one expected Inform
 		createRootPolicy("v2-inform", annot, "inform")
@@ -615,7 +615,7 @@ defaultHugepagesSize: "1G"`,
 
 	It("Sets InProgress and requeues when an expected enforce child policy is missing, then times out", func() {
 		annot := map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, tVersion) + "," + GetClusterTemplateRefName(tName, "v1.0.1"),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, tVersion) + "," + getClusterTemplateRefName(tName, "v1.0.1"),
 		}
 
 		// One expected Enforce, one expected Inform, one expected Enforce but missing annotation
@@ -677,7 +677,7 @@ defaultHugepagesSize: "1G"`,
 
 	It("Moves from preparing InProgress to applying InProgress when expected child policies appear NonCompliant, then times out", func() {
 		annot := map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, tVersion) + "," + GetClusterTemplateRefName(tName, "v1.0.1"),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, tVersion) + "," + getClusterTemplateRefName(tName, "v1.0.1"),
 		}
 		// Expected Enforce and Inform root policies with no child created yet.
 		createRootPolicy("v2-enforce", annot, "enforce")
@@ -753,21 +753,21 @@ defaultHugepagesSize: "1G"`,
 
 	It("Moves from InProgress to Completed when all bound (expected and present) policies are Compliant", func() {
 		annot := map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, tVersion) + "," + GetClusterTemplateRefName(tName, "v1.0.2"),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, tVersion) + "," + getClusterTemplateRefName(tName, "v1.0.2"),
 		}
 		// Create expected root policies with expected ClusterTemplate in the annotation.
 		createRootPolicy("v2-enforce", annot, "enforce")
 		createRootPolicy("v2-inform", annot, "inform")
 		// Create a root policy that is missing the expected ClusterTemplate in the annotation.
 		createRootPolicy("v2-enforce-missing-ct", map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, "v1.0.2"),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, "v1.0.2"),
 		}, "enforce")
 		// Create expected child policies as Compliant.
 		createChildPolicy(fmt.Sprintf("ztp-%s.v2-enforce", ctNamespace), annot, "enforce", "Compliant")
 		createChildPolicy(fmt.Sprintf("ztp-%s.v2-inform", ctNamespace), annot, "inform", "Compliant")
 		// Create the child policy that is missing the expected ClusterTemplate in the annotation, and is NonCompliant.
 		createChildPolicy(fmt.Sprintf("ztp-%s.v2-enforce-missing-ct", ctNamespace), map[string]string{
-			utils.CTPolicyTemplatesAnnotation: GetClusterTemplateRefName(tName, "v1.0.2"),
+			utils.CTPolicyTemplatesAnnotation: getClusterTemplateRefName(tName, "v1.0.2"),
 		}, "enforce", "NonCompliant")
 
 		// First run: all expected policies are present and compliant, but the one that is missing
@@ -1460,7 +1460,7 @@ defaultHugepagesSize: "1G"`,
 		err := CRReconciler.Client.Get(
 			context.TODO(),
 			types.NamespacedName{
-				Name: GetClusterTemplateRefName(tName, tVersion), Namespace: ctNamespace},
+				Name: getClusterTemplateRefName(tName, tVersion), Namespace: ctNamespace},
 			clusterTemplate,
 		)
 		Expect(err).ToNot(HaveOccurred())
@@ -1631,7 +1631,7 @@ var _ = Describe("hasPolicyConfigurationTimedOut", func() {
 					Finalizers: []string{provisioningv1alpha1.ProvisioningRequestFinalizer},
 				},
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:    tName,
+					TemplateName:    ctNamespace + "~" + tName,
 					TemplateVersion: tVersion,
 					TemplateParameters: runtime.RawExtension{
 						Raw: []byte(testutils.TestFullTemplateParameters),
@@ -1654,7 +1654,7 @@ var _ = Describe("hasPolicyConfigurationTimedOut", func() {
 
 		req := reconcile.Request{
 			NamespacedName: types.NamespacedName{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 		}
@@ -1793,7 +1793,7 @@ var _ = Describe("addPostProvisioningLabels", func() {
 				Finalizers: []string{provisioningv1alpha1.ProvisioningRequestFinalizer},
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),
@@ -1841,7 +1841,7 @@ var _ = Describe("addPostProvisioningLabels", func() {
 			// Cluster Template.
 			&provisioningv1alpha1.ClusterTemplate{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      GetClusterTemplateRefName(tName, tVersion),
+					Name:      getClusterTemplateRefName(tName, tVersion),
 					Namespace: ctNamespace,
 				},
 				Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -2198,7 +2198,7 @@ var _ = Describe("addPostProvisioningLabels", func() {
 
 			err := ProvReqTask.client.Get(
 				ctx,
-				types.NamespacedName{Name: GetClusterTemplateRefName(tName, tVersion), Namespace: ctNamespace},
+				types.NamespacedName{Name: getClusterTemplateRefName(tName, tVersion), Namespace: ctNamespace},
 				oranct,
 			)
 			Expect(err).ToNot(HaveOccurred())
@@ -2209,8 +2209,8 @@ var _ = Describe("addPostProvisioningLabels", func() {
 			err = ProvReqTask.addPostProvisioningLabels(ctx, managedCluster)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring(
-				"failed to get ClusterTemplate: a valid ClusterTemplate (%s) does not exist in any namespace",
-				fmt.Sprintf("%s.%s", tName, tVersion)))
+				"failed to get ClusterTemplate: referenced ClusterTemplate %s/%s.%s has not passed validation",
+				ctNamespace, tName, tVersion))
 		})
 
 		It("Sets the correct hwMgrNodeId label for MNO even when BMH inspected hostname differs from assigned hostname", func() {
@@ -2397,7 +2397,7 @@ var _ = Describe("addPostProvisioningLabels", func() {
 			// Remove the HW template from the ClusterTemplate.
 			ct := &provisioningv1alpha1.ClusterTemplate{}
 			Expect(c.Get(ctx, types.NamespacedName{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			}, ct)).To(Succeed())
 			ct.Spec.TemplateDefaults.HwMgmtDefaults = provisioningv1alpha1.HwMgmtDefaults{}

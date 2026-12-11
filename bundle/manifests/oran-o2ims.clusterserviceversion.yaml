@@ -781,7 +781,7 @@ metadata:
           "spec": {
             "description": "Provisioning request for setting up a Single Node OpenShift (SNO) in the test environment.",
             "name": "TestEnv-SNO-Provisioning-site-sno-du-1",
-            "templateName": "clustertemplate-sample",
+            "templateName": "clustertemplate-a-v4-20-15~clustertemplate-sample",
             "templateParameters": {
               "clusterInstanceParameters": {
                 "additionalNTPSources": [
@@ -1627,8 +1627,9 @@ spec:
         x-descriptors:
         - urn:alm:descriptor:com.tectonic.ui:text
       - description: |-
-          TemplateName defines the base name of the referenced ClusterTemplate.
-          The full name of the ClusterTemplate is constructed as <TemplateName.TemplateVersion>.
+          TemplateName identifies the ClusterTemplate namespace and base name in the
+          required namespace~name format, for example sno-ran-du-v4-20-15~sno-ran-du.
+          The referenced resource is named <name>.<templateVersion> in that namespace.
         displayName: Template Name
         path: templateName
         x-descriptors:
@@ -1641,7 +1642,8 @@ spec:
         - urn:alm:descriptor:com.tectonic.ui:text
       - description: |-
           TemplateVersion defines the version of the referenced ClusterTemplate.
-          The full name of the ClusterTemplate is constructed as <TemplateName.TemplateVersion>.
+          The referenced resource is named <name>.<templateVersion>, where <name> is
+          the base name following ~ in templateName.
         displayName: Template Version
         path: templateVersion
         x-descriptors:

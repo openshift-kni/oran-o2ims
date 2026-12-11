@@ -69,7 +69,7 @@ var _ = Describe("createPolicyTemplateConfigMap", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 			},
 		}
@@ -197,7 +197,7 @@ var _ = Describe("createOrUpdateClusterResources", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:       tName,
+				TemplateName:       ctNamespace + "~" + tName,
 				TemplateVersion:    tVersion,
 				TemplateParameters: runtime.RawExtension{},
 			},

@@ -198,7 +198,7 @@ func (t *clusterTemplateReconcilerTask) validateClusterTemplateCR(ctx context.Co
 	var validationErrs []string
 
 	// Validate the ClusterInstance name
-	err := validateName(t.client, t.object.Spec.Name, t.object.Spec.Version, t.object.Name, t.object.Namespace)
+	err := validateName(t.object.Spec.Name, t.object.Spec.Version, client.ObjectKeyFromObject(t.object))
 	if err != nil {
 		validationErrs = append(validationErrs, err.Error())
 	}
@@ -569,32 +569,11 @@ func (t *clusterTemplateReconcilerTask) validateClusterInstanceDefaults(
 	return nil
 }
 
-// validateName return true if the ClusterTemplate name is the
-// format: <name>.<version> or if the cluster <name> is used in
-// another namespace for a ClusterTemplate, false otherwise
-func validateName(c client.Client, name, version, metadataName, namespace string) error {
-	if metadataName != name+"."+version {
-		return typederrors.NewInputError("failed to validate ClusterTemplate name %s, should be in the format <spec.name>.<spec.version>: %s", metadataName, name+"."+version)
-	}
-
-	allClusterTemplates := &provisioningv1alpha1.ClusterTemplateList{}
-	err := c.List(context.Background(), allClusterTemplates)
-	if err != nil {
-		return fmt.Errorf("could not get list of ClusterTemplate across the cluster: %w", err)
-	}
-
-	sameMetadataName := map[string]bool{}
-	for _, aClusterTemplate := range allClusterTemplates.Items {
-		if aClusterTemplate.Namespace == namespace {
-			continue
-		}
-		if aClusterTemplate.Name == metadataName {
-			sameMetadataName[aClusterTemplate.Namespace] = true
-		}
-	}
-	if len(sameMetadataName) != 0 {
-		return typederrors.NewInputError("failed to validate ClusterTemplate name %s, a identical name already exists in namespaces: %s",
-			metadataName, strings.Join(ctlrutils.MapKeysToSlice(sameMetadataName), ","))
+// validateName checks the versioned resource name. Kubernetes scopes name
+// uniqueness to the ClusterTemplate's namespace.
+func validateName(name, version string, reference client.ObjectKey) error {
+	if reference.Name != name+"."+version {
+		return typederrors.NewInputError("failed to validate ClusterTemplate name %s, should be in the format <spec.name>.<spec.version>: %s", reference, name+"."+version)
 	}
 	return nil
 }
@@ -623,7 +602,7 @@ func generateTemplateID(ctx context.Context, logger *slog.Logger, c client.Clien
 
 	err := ctlrutils.CreateK8sCR(ctx, logger, c, newTemplate, nil, ctlrutils.PATCH)
 	if err != nil {
-		return fmt.Errorf("failed to patch templateID in ClusterTemplate %s: %w", object.Name, err)
+		return fmt.Errorf("failed to patch templateID in ClusterTemplate %s: %w", client.ObjectKeyFromObject(object), err)
 	}
 
 	return nil
@@ -682,7 +661,7 @@ func validateTemplateParameterSchema(object *provisioningv1alpha1.ClusterTemplat
 			missingRequired = append(missingRequired, expectedName)
 		}
 	}
-	validationFailureReason := fmt.Sprintf("failed to validate ClusterTemplate: %s.", object.Name)
+	validationFailureReason := fmt.Sprintf("failed to validate ClusterTemplate: %s.", client.ObjectKeyFromObject(object))
 	if len(missingParameter) != 0 {
 		validationFailureReason += fmt.Sprintf(" The following mandatory fields are missing: %s.", strings.Join(missingParameter, ","))
 		return typederrors.NewInputError("%s", validationFailureReason)
@@ -943,7 +922,7 @@ func (t *clusterTemplateReconcilerTask) updateStatusConditionValidated(ctx conte
 	err := ctlrutils.UpdateK8sCRStatus(ctx, t.client, t.object)
 	if err != nil {
 		ctlrutils.LogError(ctx, t.logger, "Failed to update ClusterTemplate status", err)
-		return fmt.Errorf("failed to update status for ClusterTemplate %s: %w", t.object.Name, err)
+		return fmt.Errorf("failed to update status for ClusterTemplate %s: %w", client.ObjectKeyFromObject(t.object), err)
 	}
 
 	t.logger.InfoContext(ctx, "ClusterTemplate status updated successfully")

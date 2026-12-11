@@ -138,7 +138,7 @@ func TestSeedGenerationRequestDoesNotDependOnReleaseComparison(t *testing.T) {
 	pr := &provisioningv1alpha1.ProvisioningRequest{
 		ObjectMeta: metav1.ObjectMeta{Name: "seed-pr"},
 		Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-			TemplateName: "seed", TemplateVersion: "v1",
+			TemplateName: "templates~seed", TemplateVersion: "v1",
 			TemplateParameters: runtime.RawExtension{Raw: []byte(`{}`)},
 		},
 	}

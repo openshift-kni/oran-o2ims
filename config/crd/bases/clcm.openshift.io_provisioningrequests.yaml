@@ -70,10 +70,15 @@ spec:
                 type: string
               templateName:
                 description: |-
-                  TemplateName defines the base name of the referenced ClusterTemplate.
-                  The full name of the ClusterTemplate is constructed as <TemplateName.TemplateVersion>.
+                  TemplateName identifies the ClusterTemplate namespace and base name in the
+                  required namespace~name format, for example sno-ran-du-v4-20-15~sno-ran-du.
+                  The referenced resource is named <name>.<templateVersion> in that namespace.
                 minLength: 1
                 type: string
+                x-kubernetes-validations:
+                - message: spec.templateName must use the required namespace~name
+                    format
+                  rule: self.matches('^[^~]+~[^~]+$')
               templateParameters:
                 description: TemplateParameters provides the input data that conforms
                   to the OpenAPI v3 schema defined in the referenced ClusterTemplate's
@@ -83,7 +88,8 @@ spec:
               templateVersion:
                 description: |-
                   TemplateVersion defines the version of the referenced ClusterTemplate.
-                  The full name of the ClusterTemplate is constructed as <TemplateName.TemplateVersion>.
+                  The referenced resource is named <name>.<templateVersion>, where <name> is
+                  the base name following ~ in templateName.
                 minLength: 1
                 type: string
             required:
