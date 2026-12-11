@@ -482,7 +482,13 @@ In the ACM-backed realization we reconcile this with ACM's available series:
   source metric is **absent from the allowlist** is **not advertised** (dropped). A
   definition that **is** allowlisted — so it stays advertised — but returns no data
   from Thanos at evaluation is reported **DATA_UNAVAILABLE** for that evaluation
-  (advertised does not guarantee data). Each qualified `ResourceType` exposes its
+  (advertised does not guarantee data). A definition whose **only read path is the
+  deferred raw-read path** (`availability: REQUIRES_VERIFIED_SOURCE_CALCULATION` —
+  the `recordingRuleRequirement.sourceBinding` container-CPU measures,
+  [§5.8.4](#584-translation) / [§9.3](#93-deferred-by-explicit-choice)) is
+  **excluded from the MVP advertised set** even if its source is allowlisted, since
+  the MVP cannot evaluate it; it is re-included once that path ships. Each qualified
+  `ResourceType` exposes its
   dictionary (with a stable `performanceDictionaryId`) through the per-type
   **`performanceDictionary` discovery endpoints**
   ([Appendix A](#appendix-a-rest-resource--method-coverage)), so an SMO can resolve
