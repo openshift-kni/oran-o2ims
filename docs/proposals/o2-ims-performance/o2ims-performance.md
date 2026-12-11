@@ -1083,9 +1083,12 @@ docs-only PR.
 | **P3** | Job lifecycle | `POST`/`PATCH`/`DELETE /measurementJobs/{id}`; `suspend`/`resume` task resources; state machine (ACTIVE/SUSPENDED/DEPRECATED) + deprecation purge; `PUT`/`PATCH /performanceServiceConfiguration`; `collectionInterval` floor validation. |
 | **P4** | Subscriptions + NOTIFICATION | Subscription CRUD (`performanceSubscriptions`); the reporter loop; `PerformanceMeasurementReport` delivery via the notifier (NOTIFICATION); `suppressRedundant`/ON_CHANGE/heartbeat; + correctness/security (§10.9). |
 | **P5** (future) | FILE / STREAM | File generation + FileReady notification + `remoteFileLocation` push; STREAM (GPB) session. Deferred. |
+| **P6** | FT + docs | Augment the existing functional-test suite to run against live ACM (MCO hub + `ProvisioningRequest`-provisioned multi-node spoke + attached BMHs), covering the §9.5 items (multi-node attribution, `baremetal_*` round-trip); user/operator documentation ([§8](#8-verification-plan)). |
 
 **Dependencies & phase notes.** All of P2 needs **P1** plus the resource-server and
 cluster-server (inventory) deployed with data — the resolver joins through them.
+The resolver uses the shared `common/clients/{clusterserver,resourceserver}`
+clients, which land with **PR #5494** (still open) — P1/P2 depend on it merging.
 Within P2: **P2b**→P2a, **P2c**→P2b, **P2d**→P2b. **P4** depends on **P2 and P3**,
 and includes the [§10.9](#109-correctness-and-security) items: single active
 reporter + best-effort state, the empty-match/no-data contract, shared callback
@@ -1130,9 +1133,16 @@ in `must-gather/gather`.
 - **Integration (mock Thanos)** — a stub PromQL endpoint exercising read path,
   DEGRADED/FAILED status derivation, and the subscription reporter → callback
   flow end to end.
-- **e2e (ACM present)** — against a cluster with ACM Observability enabled:
-  preinstalled jobs appear, `query_range` returns real series, a NOTIFICATION
-  subscription delivers reports to a test callback. Run `make test-e2e`.
+- **Functional test (FT) — live ACM, separate from `make test-e2e`.** `make
+  test-e2e` is **envtest-only** (fake control plane; no ACM/Thanos), so it cannot
+  exercise the real read/report path. The **existing FT suite will need to be
+  augmented** as part of this feature; it runs against a live environment — an
+  **MCO hub**, a managed **spoke provisioned via a `ProvisioningRequest`**,
+  **attached BMHs**, **multi-node** — and validates: preinstalled jobs appear;
+  `query_range` returns real series; the identity join / per-node attribution on
+  multi-node and the `baremetal_*` round-trip
+  ([§9.5](#95-not-validated-by-the-spike)); and a NOTIFICATION subscription
+  delivers to a test callback.
 - **CI** — `make ci-job` (includes `bundle-check`); confirm the new
   `performance` DB provisions via `internal/service/postgres/files/init.sh`
   from the added password env var.
