@@ -2776,6 +2776,30 @@ spec:
     containerPort: 443
     deploymentName: oran-o2ims-controller-manager
     failurePolicy: Fail
+    generateName: hardwareallocation.clcm.openshift.io
+    rules:
+    - apiGroups:
+      - clcm.openshift.io
+      apiVersions:
+      - v1alpha1
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - allocatednodes
+      - allocatednodes/status
+      - nodeallocationrequests
+      - nodeallocationrequests/status
+    sideEffects: None
+    targetPort: 9443
+    type: ValidatingAdmissionWebhook
+    webhookPath: /validate-clcm-openshift-io-v1alpha1-hardwareallocation
+  - admissionReviewVersions:
+    - v1
+    containerPort: 443
+    deploymentName: oran-o2ims-controller-manager
+    failurePolicy: Fail
     generateName: hardwareprofiles.clcm.openshift.io
     rules:
     - apiGroups:
