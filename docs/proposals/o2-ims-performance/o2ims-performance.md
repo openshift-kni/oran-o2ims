@@ -240,8 +240,8 @@ Performance service **must not**:
 
 Everything the Performance service needs is obtained **read-only** from Thanos
 Query plus read-only reads of ACM ConfigMaps (allowlist) and the
-`MultiClusterObservability` CR (for the effective collection interval and
-availability/health). The consequences of
+`MultiClusterObservability` CR (for the effective collection interval);
+availability is polled via the Thanos Service. The consequences of
 this constraint are called out explicitly in
 [Section 6](#6-semantic-gaps-and-how-we-resolve-them).
 
@@ -507,16 +507,19 @@ forwards **recording rules instead of raw counters**. Observed consequences:
 - **Network** is covered via the `instance:node_network_*:rate1m` recording
   rules; the raw `node_network_*_bytes_total` counters are intentionally not
   forwarded — so network measures map to the rules, no allowlist change needed.
-- **Disk I/O** (`node_disk_*`) and **hardware** (`baremetal_*`) are **not** in the
-  default allowlist; enabling them is a prerequisite
-  ([Prerequisite](#prerequisite)). We serve what ACM forwards.
+- **Disk I/O** is covered via the default-forwarded
+  `instance_device:node_disk_io_time_seconds:rate1m` recording rule (only the raw
+  `node_disk_*` counters are absent — as with network), so no allowlist change is
+  needed.
+- **Hardware** (`baremetal_*`) is **not** in the default allowlist; enabling it is
+  a prerequisite ([Prerequisite](#prerequisite)). We serve what ACM forwards.
 
 ### 5.3 Resource scope resolution and layered attribution
 
-`resourceScopeCriteria` keys reference inventory attributes (Resource /
-ResourceType, per clause 3.7.6.2). Resolving them to Thanos series is more than a
-label lookup, because a performance measurement attaches to a **layered stack of
-distinct entities**, not a single resource:
+`resourceScopeCriteria` keys reference the owning object across namespaces (see
+the **Scope contract** below), not inventory attributes alone. Resolving them to
+Thanos series is more than a label lookup, because a performance measurement
+attaches to a **layered stack of distinct entities**, not a single resource:
 
 - **`Resource`** (resource-server, `O2ims_InfrastructureInventory`) — the
   **physical server** (bare-metal host, from the BMH; `resourceClass=COMPUTE`,
@@ -563,18 +566,29 @@ identity labels, and (4) emits records identifying the **single owning object** 
 [5.7](#57-measurement-data-and-report-payload-from-o-cloud-im-ref-36)). An
 empty/match-nothing scope yields an empty result, not an error.
 
-**Scope contract.** `resourceScopeCriteria` is a set of key/value filters over
-inventory attributes (clause 3.7.6.2). Supported keys: **`resourceTypeId`**
-(select the layer — KubernetesNode / NodeCluster / PhysicalServer),
-**`resourceId`** (a specific physical `Resource`), **`resourcePoolId`** (all
-resources in a pool), and **`nodeClusterId`** (restrict to one cluster); keys
-combine with AND. An **omitted** scope means **all resources of the job's
-ResourceType** — the common case for the preinstalled jobs
-([9.6](#96-tier-0-preinstalled-pm-jobs-golden-set)). This is bounded, not
-unbounded: the resolver always expands a scope to an **explicit set of Thanos
-label matchers** by enumerating the matched inventory entities, so a query is
-never issued without concrete matchers. (Report *sizing* for such fleet-wide
-scopes — a cap or per-cluster split — is a separate, still-open concern.)
+**Scope contract.** `resourceScopeCriteria` is a set of key/value filters.
+Selection is **namespace-aware**, mirroring the output identity of
+[DD-PERF-001](#dd-perf-001-measured-object-identity-via-objectclass) on the input
+side: **`objectClass`** (the FQN — `oran.o2ims.resource.Resource`,
+`oran.o2ims.cluster.ClusterResource`, or `oran.o2ims.cluster.NodeCluster`) selects
+the owning layer, and the scope is narrowed by the **namespace-appropriate UUID**
+(all are UUIDs, not names):
+
+| `objectClass` | type-level key | instance-level key |
+|---|---|---|
+| `oran.o2ims.resource.Resource` | `resourceTypeId` | `resourceId` (or `resourcePoolId` for a pool) |
+| `oran.o2ims.cluster.ClusterResource` | `clusterResourceTypeId` | `clusterResourceId` |
+| `oran.o2ims.cluster.NodeCluster` | `nodeClusterTypeId` | `nodeClusterId` |
+
+Keys combine with AND; an omitted id means **all instances of that
+`objectClass`** (the common case for the preinstalled jobs,
+[9.6](#96-tier-0-preinstalled-pm-jobs-golden-set)). Using `objectClass`-keyed
+selection (rather than the spec's inventory-only `resources` keys) is the same
+deliberate deviation as DD-PERF-001. The selection is bounded, not unbounded: the
+resolver always expands a scope to an **explicit set of Thanos label matchers** by
+enumerating the matched entities, so a query is never issued without concrete
+matchers. (Report *sizing* for such fleet-wide scopes — a cap or per-cluster
+split — is a separate, still-open concern.)
 
 Identity labels, as confirmed by the feasibility spike
 ([perf-spike-findings.md](perf-spike-findings.md)):
@@ -864,6 +878,18 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   never combine independent cluster and source regex alternatives. Unresolved
   bindings block execution of their partition. Merge only validated results,
   deduplicate equivalent forwarded series, and reject conflicting overlaps.
+
+  **Post-MVP — exact-sample raw-read path (deferred).** The raw-read path described
+  in the rest of this subsection is deferred past the MVP: only the two
+  `recordingRuleRequirement.sourceBinding` container-CPU mappings use it (neither in
+  the Tier-0 set, [9.6](#96-tier-0-preinstalled-pm-jobs-golden-set)); ACM's
+  `thanos-query` StoreAPI port is not reachable from the O-Cloud Manager namespace
+  without an ACM NetworkPolicy change (barred by
+  [§2.3](#23-hard-constraint-do-not-change-acm-observability)); and the legacy
+  `/federate` collector drops the stale markers the path relies on. For the MVP
+  those two mappings are deferred and **every measure uses the ordinary
+  `query_range` path** (collection time = evaluation instant, below).
+
   For CPU mappings that require recording-rule provenance, select the forwarded
   name by the verified calculation and split reads at finite provenance validity
   boundaries. For these definitions, compile the candidate's `sourceSelector`
@@ -903,22 +929,14 @@ so counter-backed definitions could otherwise yield no data at a valid interval.
   left unset), `performanceMeasurementDefinitionId` from the entry, value after
   transform, `timeStamp` from the sample, `isSuspect` from staleness/resolution.
 
-- **Collection time.** `measurementCollectionTime` is set by a per-measure
-  **dispatch rule**, and the forward translation routes each measure to the
-  matching read path (the exact-time set is flagged in the catalog):
-  - **Exact-time measures** — the **CPU-provenance** set (entries carrying
-    `recordingRuleRequirement.sourceBinding`) — read value and sample time
-    **atomically from the raw-read path** (`thanos.Store/Series` returns each
-    `(timestamp, value)` from one verified per-series read view, with its existing
-    availability check). `measurementCollectionTime` is the **real sample time**
-    (a node CPU sample taken at `18:27:44.792` reports `18:27:44.792`). If that
-    atomic read is unavailable or unverified, emit **DATA UNAVAILABLE**.
-  - **Ordinary measures** — everything else, e.g. `filesystemAvailBytes` — use
-    `query_range` with `step = collectionInterval`. `measurementCollectionTime` is
-    the **evaluation instant** (the collection-period "as-of" time), explicitly
-    **not** the exact sub-interval sample time: the stateless `query_range` path
-    cannot atomically pair a value with a separate `timestamp()` read, so no exact
-    sample time is claimed for these measures.
+- **Collection time (MVP).** Every measure uses the ordinary `query_range` path
+  with `step = collectionInterval`; `measurementCollectionTime` is the **evaluation
+  instant** (the collection-period "as-of" time), **not** the exact sub-interval
+  sample time — the stateless `query_range` path cannot atomically pair a value with
+  a separate `timestamp()` read, so no exact sample time is claimed. **Post-MVP:**
+  measures that need an exact source-sample time use the deferred raw-read path
+  above (atomic `(timestamp, value)`), dispatched per measure via the
+  `recordingRuleRequirement.sourceBinding` flag.
 
 - **Multi-input recipes.** A recipe that combines several series (e.g.
   `filesystemUtilization = 100*(1 - node_filesystem_avail_bytes /
@@ -1076,7 +1094,7 @@ tests added with each behavior.
 
 **CI note (external dependency).** The service reads the Thanos Service and the
 allowlist ConfigMaps, and reads the `MultiClusterObservability` CR for the
-effective collection interval and availability. It **watches the allowlist
+effective collection interval. It **watches the allowlist
 ConfigMaps** to refresh the catalog ([5.2](#52-the-pm-dictionary-metric-catalog))
 — ConfigMaps are core objects, so this needs no extra CRD. It **does not watch the
 MCO CR**: that read is **read-only and uncached** (no informer, so no cache-sync
@@ -1229,6 +1247,14 @@ These land in **P4** (subscriptions), alongside the NOTIFICATION reporter.
   `ClusterResource`/`NodeCluster`. Deliberate deviation from the spec's `resources`
   binding, matching the alarms model — see
   [DD-PERF-001](#dd-perf-001-measured-object-identity-via-objectclass).
+- **Exact source-sample collection time (raw-read path)** and the two
+  `recordingRuleRequirement.sourceBinding` container-CPU mappings — deferred
+  post-MVP. ACM's `thanos-query` StoreAPI is not reachable from the O-Cloud Manager
+  namespace without an ACM NetworkPolicy change (barred by
+  [§2.3](#23-hard-constraint-do-not-change-acm-observability)), and the legacy
+  `/federate` collector drops the stale markers the path needs. For the MVP every
+  measure uses `query_range` and `measurementCollectionTime` is the evaluation
+  instant ([§5.8.4](#584-translation)).
 
 ### 9.4 Thin / partially covered
 
@@ -1563,8 +1589,13 @@ cluster-server/resource-server clients), `internal/reporter` (subscription ticks
   `PerformancePasswordEnvName` to `createPasswords`.
 - `api/inventory/v1alpha1/inventory_types.go` — `PerformanceServerUsedConfig`
   (+ `make generate` deepcopy).
-- `config/rbac/` — `clusterrole_performance_server.yaml` (+ role/rolebinding if
-  needed), `performance-server` SA in `service_accounts_services.yaml`,
+- `config/rbac/` — `clusterrole_performance_server.yaml` (hand-maintained; must
+  grant `get` on
+  `multiclusterobservabilities.observability.open-cluster-management.io` for the
+  effective collection interval, plus read on the allowlist ConfigMaps in
+  `open-cluster-management-observability` and on the Thanos Service) (+
+  role/rolebinding if needed), `performance-server` SA in
+  `service_accounts_services.yaml`,
   bindings in `clusterrolebindings_services.yaml`, register in
   `kustomization.yaml`; update `oran_o2ims_user_roles.yaml` /
   `oran_o2ims_oauth_role_bindings.yaml` per **DD-004**.
