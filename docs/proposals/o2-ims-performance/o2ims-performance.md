@@ -1528,8 +1528,14 @@ never has to infer a fault from raw silence:
   is anchored at the **resource/job level**: each affected resource carries a
   **`DATA_UNAVAILABLE` indicator**, realized as a single dimension-less
   `measurementValue` flagged `DATA_UNAVAILABLE` (which satisfies the schema's ≥1-value
-  rule without needing per-series labels). When the sub-resource dimensions *are*
-  known (e.g. from prior in-memory series state), the report instead lists one flagged
+  rule without needing per-series labels). Each flagged value states its scope
+  explicitly — an **`unavailableScope`** of `RESOURCE` (the whole resource is down,
+  e.g. a cold start) versus `MEASURE` (a single measure), plus the affected
+  `measurementTypeId` for the `MEASURE` case — so a subscriber can distinguish a
+  resource-wide outage from a `suppressRedundant` report that flags one unavailable
+  measure and suppresses its unchanged siblings. When the sub-resource dimensions
+  *are* known (e.g. from prior in-memory series state), the report instead lists one
+  flagged
   entry **per known dimension** (e.g. per disk `device`). Either way the subscriber is
   actively notified rather than inferring the outage from silence; the signal does
   **not** depend on an empty-values report or on polling job `status` (`status` =
