@@ -36,13 +36,18 @@ until it holds the claim. The claim is read with an uncached reader.
 
 With the claim held, the controller runs the **address check**: it compares the
 canonical `bmcAddress` with the host part of `spec.bmc.address` (canonicalized the same
-way) on every BareMetalHost in the cluster, excluding this server's own deterministic
-BMH. If another BMH uses the address, the server goes terminal `Failed` with reason
+way) on every BareMetalHost in the cluster, excluding this server's own BMH — the one
+with its deterministic name **and** a `onboarding.openshift.io/owner-request-uid` label matching this
+request. If another BMH uses the address (including one with the derived name but no
+matching label), the server goes terminal `Failed` with reason
 `BmcAddressInUse`, naming that BMH, and creates no BMH — so onboarding never inspects,
 and therefore never power-cycles, a host that is already registered. A second address
 of the same BMC is not detectable here; see
 [One address per BMC](server-onboarding-service.md#retrying-a-failed-server) for why
-that is an unsupported configuration and what happens if it occurs.
+that is an unsupported configuration and what happens if it occurs. Nothing reserves
+the address between this check and the BMH create in `Inspecting`, so creating a BMH
+for the same address by other means while onboarding is in progress is likewise
+unsupported.
 
 **`CreatingExternalSecrets` state:**
 
@@ -149,7 +154,8 @@ includes `model`; see [Hardware attribute matching](server-onboarding-service.md
   expected, and inspected value.
 - **Duplicate BMC (best-effort)** — the inspected system identity
   (`SystemVendor.Manufacturer` and `SystemVendor.SerialNumber`) is compared with every
-  other BMH that has inspection data. A match means the same machine is registered
+  other BMH that has inspection data. An empty serial number (after trimming) never
+  matches, since `serialNumber` is optional in `HardwareData`. A match means the same machine is registered
   under a second address (an unsupported configuration — see
   [One address per BMC](server-onboarding-service.md#retrying-a-failed-server)). The
   server running the check goes terminal `Failed` with reason `DuplicateBmc`, naming
@@ -465,8 +471,13 @@ without the finalizer, an `oc delete onboardingserver` would drop the CR and
 orphan its per-server resources. On finalization the controller:
 
 1. Sets `status.cleanupStatus: pending`.
-2. **Classifies the deletion** — `spec.servers` is the desired set, so the finalizer's
-   action depends on whether the server is still wanted:
+2. **Classifies the deletion** — first, the finalizer finds the BMH by the server's
+   derived name and treats it as this server's only if it carries the
+   `onboarding.openshift.io/owner-request-uid` label matching this request. A BMH with
+   the derived name but no matching label is **foreign**: the finalizer never sets the
+   de-onboard hold on it, reverts its BMC, or deletes it, and it skips steps 3–4 for
+   it. Then, since `spec.servers` is the desired set, the finalizer's action depends on
+   whether the server is still wanted:
    - **Retain** — the server's entry is **still in `spec.servers`**, the
      OnboardingRequest is **not** being deleted, **and** the BMH is **published**: a
      transient CR delete of a still-desired, live host (idempotent re-onboarding).
@@ -539,12 +550,16 @@ orphan its per-server resources. On finalization the controller:
      pin to DHCP (`PinNetwork`), the one step that can change the BMC's address.
      This is best-effort and runs **even for a published host being de-onboarded**, so
      the server returns to a cleanly re-onboardable state **with no manual BMC work** —
-     restoring the BMC is the controller's job, never the operator's. Each reverted op
+     restoring the BMC is the controller's job, not the operator's. The one deliberate
+     exception is a BMH carrying `hardening-attempted` (see the published-BMH case
+     above): nothing is reverted, the claim becomes `NeedsReset`, and the operator
+     resets the BMC. Each reverted op
      is marked `RolledBack` in `status.mutationProgress`.
    - **Wait for BMO to report each revert settled** before deleting the BMH (BMO
      applies them asynchronously); on a bounded timeout record
      `status.cleanupStatus: partial` (with the reason and the step) and proceed.
-   - **Delete the BMH**, then the per-server ExternalSecret and its ESO-synced Secret.
+   - **Delete the BMH** (only one carrying the matching `owner-request-uid` label), then
+     the per-server ExternalSecret and its ESO-synced Secret.
    - **Release or convert the per-BMC claim** — only if its owner is this request and
      its holder is this OnboardingServer, with the claim's UID and `resourceVersion` as
      preconditions on the delete or update, so a server that never acquired the claim,
@@ -603,10 +618,12 @@ emptied), so each per-server finalizer runs the full **restore-BMC-then-delete-B
 path — including for published hosts — while the shared credentials still exist (BMO
 needs them to restore the BMC to pool defaults). Before removing the shared
 credentials, the request finalizer also **settles every per-BMC claim it owns**: it
-reads each `spec.servers` entry's claim by name, and for a claim whose holder
-OnboardingServer no longer exists (a Completed server deleted while still desired,
-then the request deleted before the replacement took over) it recreates and deletes
-that OnboardingServer so the normal per-server de-onboard adopts the retained BMH,
+lists its claims by the `owner-request-uid` label (not from `spec.servers`, which may
+no longer contain the entry), and for a claim whose holder OnboardingServer no longer
+exists (a Completed server deleted while still desired, then its entry removed or the
+request deleted before the replacement took over) it recreates that OnboardingServer
+from the claim's snapshot of the entry, with its finalizer already set at creation,
+then deletes it, so the normal per-server de-onboard adopts the retained BMH,
 restores the BMC, and releases or converts the claim. The one thing that can still
 block teardown is a BMH that is **allocated or provisioned**: the finalizer refuses to tear
 down a running host and waits (surfacing why) until it is deprovisioned back to the
@@ -819,7 +836,10 @@ in the design proposal.
   - `spec.online: false` — BMO powers the host on for
     the one-shot agent-based inspection regardless of `spec.online`, then returns it to powered-off; the host
     stays powered off afterward until the normal provisioning flow deploys it
-  - Labels: `resources.clcm.openshift.io/resourcePoolName: <poolName>`
+  - Labels: `resources.clcm.openshift.io/resourcePoolName: <poolName>`, and
+    `onboarding.openshift.io/owner-request-uid`: `<OnboardingRequest UID>` — the ownership
+    marker the address check and the already-onboarded check require before treating a
+    BMH as this server's own. Unlike the inventory-hold marker it is never removed.
 
 BMO registers the BMH against the BMC (authenticating with the default
 credentials), powers the host on, boots an IPA ramdisk via virtual media, and
@@ -2025,7 +2045,9 @@ each state in [section 2](server-onboarding-service.md#2-server-onboarding-state
    claim untouched; a de-onboard of a Completed server that was deleted and recreated
    still reverts the full set of changes; a request deleted while a retained claim has
    no holder recreates the server so the claim is released or converted, never
-   orphaned; de-onboarding a BMH carrying `hardening-attempted` (complete, failed or
+   orphaned, and so does an entry removed after its Completed server was deleted but
+   before the recreate; finalizer cleanup leaves a foreign BMH with the derived name
+   but no matching `owner-request-uid` label untouched; de-onboarding a BMH carrying `hardening-attempted` (complete, failed or
    unknown outcome) reverts nothing and converts the claim to `NeedsReset`; a server whose inspected identity matches
    another BMH fails with `DuplicateBmc`;
    **security guardrails** — a BMH whose rendered `bmc.address` host is not the

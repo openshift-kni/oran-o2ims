@@ -1110,7 +1110,12 @@ re-onboard it on the next reconcile).
 **De-onboarding is the exact inverse of onboarding, and the controller — not the
 administrator — restores the BMC.** It runs as the OnboardingServer finalizer
 whenever a server is removed from `spec.servers`, the request is deleted, or the
-OnboardingServer is deleted directly:
+OnboardingServer is deleted directly. Every step below acts only on a BMH that
+carries the `onboarding.openshift.io/owner-request-uid` label matching this request —
+the same rule the address check and the already-onboarded check use. A BMH that has
+the server's derived name but not the matching label is **foreign**: the finalizer
+does not set the de-onboard hold on it, does not revert its BMC, and does not delete
+it; it skips the BMH steps and only cleans up the server's own resources.
 
 1. **Claim the BMH for de-onboarding via a `resourceVersion`-guarded write that
    serializes with allocation.** A plain "check not-allocated, then delete" — or even
@@ -1152,7 +1157,13 @@ OnboardingServer is deleted directly:
    from step 1.
 3. **Wait for any in-flight BMC operation to settle, then restore the BMC**
    best-effort via the Metal3 APIs so the server returns to a cleanly
-   **re-onboardable** state with **no manual BMC work**. Restore in an order that keeps
+   **re-onboardable** state with **no manual BMC work** — **except** when the BMH
+   carries `onboarding.openshift.io/hardening-attempted` (a local-account disable may
+   have applied): then nothing is reverted, because disabling LDAP could leave the BMC
+   with no working authentication, and the per-BMC claim is converted to `NeedsReset`
+   so the operator resets the BMC (see
+   [Deleting a Completed server](#deleting-a-completed-server-idempotent-re-onboarding)).
+   Otherwise, restore in an order that keeps
    the BMC reachable at its current `bmcAddress` until the end: **(a)** restore the
    BMC's initial (inspection) credentials — the server's override if set, else the
    pool default — **(b)** (LDAP mode) disable LDAP / re-enable local auth,
@@ -1203,17 +1214,13 @@ TOCTOU window), so the finalizer is the authority:
    (under the default _background_ policy the owner can be removed before children
    finalize), so the service account needs `delete` on `onboardingservers`. If any
    server's BMH is still **in use**, this step **blocks and surfaces why** until the
-   operator deprovisions those hosts — the one remaining case that needs operator
-   action, and only because a running cluster depends on the host.
-3. **Settle every claim this request owns.** For each `spec.servers` entry the
-   finalizer reads the per-BMC claim by its deterministic name. A claim still owned by
-   this request whose **holder no longer exists** — for example, a Completed server
-   deleted while still desired (its BMH and claim retained) and the request deleted
-   before the replacement OnboardingServer took over — has no child finalizer to
-   release it. The finalizer recreates the OnboardingServer for that entry and
-   immediately deletes it, so the normal per-server de-onboard runs: it adopts the
-   retained BMH, restores the BMC, and releases or converts the claim. The request
-   finalizer does not proceed until no claim is still `Owned` by this request.
+   operator deprovisions those hosts — the one case that blocks teardown on the
+   operator, and only because a running cluster depends on the host. (A BMH whose
+   local accounts may have been disabled does not block teardown, but its BMC needs an
+   operator reset afterwards — see step 3 of de-onboarding above.)
+3. **Settle every claim this request owns** (see
+   [Orphaned claims](#retrying-a-failed-server)): run the orphaned-claim sweep, and do
+   not proceed until no claim is still `Owned` by this request.
 4. **Delete the shared credentials, and sweep any remaining per-server
    ExternalSecrets/Secrets** in the pool namespace (the credential ExternalSecrets
    carry [no owner reference](server-onboarding-implementation.md#server-onboarding-state-machine--detailed-per-state-behavior),
@@ -1533,7 +1540,9 @@ the pool, in either of two equivalent ways:
 
 The important change from a naive retry: **de-onboarding restores the BMC** (reverts
 the NIC pin, restores the initial credentials, disables LDAP). So in the
-normal case there is **no "post-mutation failure needs a manual BMC reset" step** —
+normal case there is **no "post-mutation failure needs a manual BMC reset" step** (the
+exceptions are a partial restore, below, and a BMH whose local accounts may have been
+disabled, which the controller deliberately does not revert) —
 even a `Failed` reached during/after `UpdatingCredentials` or `ConfiguringLdap` is
 recovered by the controller returning the BMC to its initial state before the retry, rather
 than the operator doing an out-of-band reset.
@@ -1599,12 +1608,29 @@ the `resourceVersion` it just read as preconditions. So:
 - a release or conversion racing any other write to the claim fails its precondition,
   re-reads, and re-evaluates.
 
-One takeover is allowed outside `Pending`: an OnboardingServer whose request is being
-deleted may take over a claim owned by its request whose **holder no longer exists**
-(updating the holder with a `resourceVersion` precondition) so its finalizer can
-release or convert it. This is how request deletion recovers a claim retained across
-a server recreate that never completed (see
-[Deletion semantics](#deletion-semantics)).
+**Orphaned claims.** A claim can outlive its holder. A Completed server deleted while
+still desired keeps its BMH and claim for the recreate, but if its entry is then
+removed — or the request deleted — before the replacement OnboardingServer takes over,
+no child finalizer is left to de-onboard it, and the entry may no longer be in
+`spec.servers`. So the claim is self-describing: it carries the
+`onboarding.openshift.io/owner-request-uid` label and a snapshot of the server's entry
+taken at acquire (`bmcAddress` and the vault-reference names — no credential values).
+On every reconcile, and during request deletion, the OnboardingRequest controller
+**lists its claims by that label** (an uncached read) instead of deriving them from
+`spec.servers`. For each claim still `Owned` by the request whose holder
+OnboardingServer no longer exists:
+
+- if the entry is still desired and the request is not being deleted, the normal
+  recreate takes over the claim;
+- otherwise the controller recreates an OnboardingServer from the snapshot — with its
+  finalizer already set in `metadata.finalizers` at creation, so the delete cannot
+  remove it before the finalizer runs — and immediately deletes it, so the normal
+  per-server de-onboard adopts the retained BMH, restores the BMC, and releases or
+  converts the claim.
+
+That recreated OnboardingServer is allowed the one takeover outside `Pending`: it may
+take over a claim of its request whose holder no longer exists, updating the holder
+with a `resourceVersion` precondition, so its finalizer can release or convert it.
 
 **One address per BMC.** The claim is keyed by the address, which is all the
 controller knows before it contacts the BMC. Two checks run before any BMC-facing
@@ -1613,12 +1639,19 @@ action:
 - the **claim** stops two OnboardingRequests from onboarding the same address at once;
 - an **address check** in `Pending`, after the claim is acquired, compares the canonical
   `bmcAddress` with the host of `spec.bmc.address` on every BareMetalHost in the cluster
-  (except this server's own BMH). A match means the BMC is already registered — by
+  (except this server's own BMH — the one with its deterministic name **and** the
+  `onboarding.openshift.io/owner-request-uid` label matching this request; a BMH with that name but without the
+  matching label counts as foreign). A match means the BMC is already registered — by
   another flow, by hand, or through GitOps — and the server goes terminal `Failed` with
   reason `BmcAddressInUse`, naming the other BMH, **without creating a BMH**. This
   protects a host that is already registered, possibly allocated and running a
   workload, from being power-cycled by onboarding's inspection when an operator enters
-  its address by mistake.
+  its address by mistake. The check covers BMHs that exist when it runs; nothing
+  reserves the address between the check and onboarding's own BMH create. Creating a
+  BareMetalHost by any other means for an address while it is being onboarded is
+  therefore **unsupported**, and operators must not do it — an atomic guard would need
+  every BMH create in the cluster to pass an address check, and a list-based admission
+  check would not be atomic either.
 
 Neither check can recognize **two different addresses of the same BMC** — a dual-stack
 BMC listed by its IPv4 address in one request and its IPv6 address in another, or a BMC
@@ -1641,6 +1674,9 @@ and in the user documentation. If it happens anyway, the consequences are:
 As a **best-effort** backstop only, `Inventorying` compares the inspected system
 identity (manufacturer and serial number) with every other BMH that has inspection data;
 the server whose check finds a match fails with `DuplicateBmc` and deletes its held BMH.
+An empty serial number (after trimming) never counts as a match — `serialNumber` is
+optional in `HardwareData`, and hosts that report none are skipped rather than treated
+as one machine.
 This limits how far the duplicate gets but does **not** prevent the consequences above:
 it runs after inspection, and it cannot see a duplicate that has not finished inspecting
 yet.
@@ -1695,7 +1731,11 @@ namespace. Because the BMH name is deterministically derived from the server's
 `bmcAddress` (see
 [BMH and per-host Secret naming](server-onboarding-implementation.md#6-hardware-inventory-and-bmh-creation)), the
 controller recomputes that name from `bmcAddress` and gets the BMH directly — no
-address annotation or list-and-filter is needed. It then checks that the BMH is
+address annotation or list-and-filter is needed. It adopts the BMH only if it carries
+the `onboarding.openshift.io/owner-request-uid` label matching this request — a label onboarding sets when it creates the
+BMH and never removes, unlike the inventory-hold marker. A BMH with the derived name
+but without the matching label was not created by this request, so the server fails
+with `BmcAddressInUse` instead. It then checks that the BMH is
 **no longer carrying the inventory-hold marker**. If such a BMH is found, the
 server is already onboarded — but before short-circuiting the controller must also
 confirm that any **post-publication hardening was completed**, because a recreated
@@ -1919,7 +1959,7 @@ Hub Cluster                               Remote Site
   | `clcm.openshift.io` | `hardwareprofiles` | get, list | Read the referenced `HardwareProfile` for the firmware/BIOS baseline (`ApplyingHardwareProfile`); only when `hardwareProfileName` is set |
   | `metal3.io` | `hostfirmwaresettings`, `hostfirmwarecomponents`, `hostupdatepolicies` | get, list, watch, create, update, patch, delete | Render the profile into servicing CRs on the held BMH and watch convergence (`ApplyingHardwareProfile`) |
   | `metal3.io` | `firmwareschemas` | get, list, watch | Read the BMH's `FirmwareSchema` to validate BIOS settings in the reused `HostFirmwareSettings` translation (`ApplyingHardwareProfile`); the grant every controller on this path already holds |
-  | (core) | `configmaps` (or the claim CR — kind TBD) | get, create, update, delete | **Namespace-scoped** to the operator namespace. Per-BMC claim: atomic `create` to acquire, `update` to convert to `NeedsReset`, `delete` to release. Read uncached, so no `list`/`watch` |
+  | (core) | `configmaps` (or the claim CR — kind TBD) | get, list, create, update, delete | **Namespace-scoped** (operator namespace). Per-BMC claim: `create` acquires, `update` converts to `NeedsReset`, `delete` releases, label-selected `list` for the orphaned-claim sweep. Uncached, no `watch` |
   | (core) | `events` | create, patch | Emit events on state transitions and failures |
   | `coordination.k8s.io` | `leases` | get, list, watch, create, update | Controller-runtime leader election |
 

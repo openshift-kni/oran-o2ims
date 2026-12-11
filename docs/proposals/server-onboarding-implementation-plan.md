@@ -207,7 +207,9 @@ inspection results, and match hardware — usable and unit-tested in isolation.
   always includes `model` (the webhook enforces it), so attribute matching always
   runs alongside the vendor check. Also the best-effort **duplicate-BMC check**: the
   inspected manufacturer and serial number must not match another inspected BMH
-  (`DuplicateBmc`), a backstop for one BMC declared by two addresses (unsupported).
+  (`DuplicateBmc`; an empty serial never matches), a backstop for one BMC declared by
+  two addresses (unsupported). Label every created BMH with
+  `onboarding.openshift.io/owner-request-uid` (never removed).
 - Modify `internal/hardwaremanager/controller/inventory.go` so
   `IncludeInInventory()` returns `false` for a BMH carrying the inventory-hold
   marker, and exclude held BMHs from the allocation selection path (see
@@ -279,7 +281,8 @@ controller for live-cluster validation.
   the canonical `bmcAddress` (see
   [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)).
   v1 needs it even without BMC mutation, so two requests cannot onboard the same BMC
-  into different pools at once; the `NeedsReset` conversion arrives with the first
+  **address** into different pools at once (one BMC declared by two different
+  addresses is unsupported and not serialized); the `NeedsReset` conversion arrives with the first
   restore steps (Phases 6–7).
 - Finalizer cleanup: delete a held BMH and per-server ExternalSecret/Secret on
   delete; **retain** a published BMH and its credentials **only while the server
@@ -287,8 +290,12 @@ controller for live-cluster validation.
   delete the published BMH too once it is **not allocated/provisioned** (v1 has no
   BMC mutation, so there is no BMC restore yet — that arrives with the
   pinning/credential phases); the request finalizer sweeps remaining credentials on
-  teardown, after settling every claim it owns (recreating and deleting the
-  OnboardingServer for a retained claim whose holder no longer exists);
+  teardown, after settling every claim it owns. The orphaned-claim sweep runs on every
+  reconcile too: list the request's claims by `owner-request-uid` (each claim carries
+  a snapshot of its entry), and for a claim whose holder no longer exists and whose
+  entry is removed or whose request is being deleted, recreate the OnboardingServer
+  from the snapshot with its finalizer set at creation, then delete it. Finalizer
+  cleanup acts only on a BMH whose `owner-request-uid` label matches;
   `status.cleanupStatus`; retry-by-delete recreates the server as `Pending`. (Managed explicitly, not via owner-reference
   GC — see
   [Cleanup mechanism](server-onboarding-implementation.md#server-onboarding-state-machine--detailed-per-state-behavior).)
@@ -299,7 +306,9 @@ mismatch deletes the held BMH and goes terminal; marker removal at `Publishing`;
 finalizer cleanup retaining published hosts; a second request blocked on a claimed
 `bmcAddress` until the claim is released; a finalizer that never held the claim
 leaving it untouched; `BmcAddressInUse` against an existing non-onboarding BMH, with
-no BMH created; `DuplicateBmc` on a second BMH with the same inspected identity;
+no BMH created, also for a BMH with the derived name but no matching
+`owner-request-uid` label; `DuplicateBmc` on a second BMH with the same inspected
+identity, and no match on empty serial numbers;
 deleting-server regression test.
 **On-cluster:** drive a server to `Completed` on a live cluster.
 
