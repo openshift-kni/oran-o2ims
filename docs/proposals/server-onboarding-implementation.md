@@ -22,6 +22,18 @@ This section details each state introduced in the
 [state-machine overview](server-onboarding-service.md#2-server-onboarding-state-machine)
 of the design proposal. Read that overview first.
 
+**`Pending` state:**
+
+Before any other action, the controller acquires the server's **per-BMC claim**: an
+atomic create of a record in the operator namespace, named from the canonical
+`bmcAddress` (see
+[Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)). If
+the claim is held by another OnboardingRequest — one still onboarding this BMC in
+another pool, or still de-onboarding and restoring it — or is `NeedsReset`, the server
+stays in `Pending`, with `status.stateMessage` and a `Warning` event giving the reason
+(`BmcClaimed` / `NeedsBmcReset`), and requeues. It creates no ExternalSecret and no BMH
+until it holds the claim. The claim is read with an uncached reader.
+
 **`CreatingExternalSecrets` state:**
 
 `CreatingExternalSecrets` is the first action after `Pending`. The controller
@@ -390,8 +402,8 @@ keeps the BMC reachable at its current `bmcAddress` until the end — first rest
 initial (inspection) credentials, then (LDAP) disable LDAP / re-enable local auth, and **last**
 revert the NIC pin to DHCP (the only step that can affect the address) — then
 **delete the BMH** and the per-server ExternalSecret. Reverting networking last means a
-**partial** restore that fails earlier never changes the address, keeping the
-`needs-bmc-reset` gate reachable (see
+**partial** restore that fails earlier never changes the address: the BMC stays at the
+`bmcAddress` its per-BMC claim is keyed by when the claim is converted to `NeedsReset` (see
 [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)). On a
 **de-onboard** this runs for a published host too (after confirming it is not
 allocated/provisioned); when the server is still desired, the published BMH and its
@@ -476,18 +488,27 @@ orphan its per-server resources. On finalization the controller:
    reversible op is reverted whenever it reached **`Requested`, `Applied`, or
    `Failed`** — a `Failed` op can fail _after_ partially changing the BMC, and a
    `Requested`-but-not-`Applied` op may also have taken effect.
-   - **Revert the BMC to its initial state** via the Metal3 APIs — NIC pin →
-     DHCP (`PinNetwork`), restore the initial credentials — the server's
-     override, else the pool default (`ProvisionCredentials`),
-     and disable LDAP / re-enable local auth (`ConfigureLdap` / `DisableLocalAccounts`).
+   - **Revert the BMC to its initial state** via the Metal3 APIs, in this order:
+     restore the initial credentials — the server's override, else the pool default
+     (`ProvisionCredentials`); disable LDAP / re-enable local auth (`ConfigureLdap` /
+     `DisableLocalAccounts`); and **last**, only after both have settled, revert the NIC
+     pin to DHCP (`PinNetwork`), the one step that can change the BMC's address.
      This is best-effort and runs **even for a published host being de-onboarded**, so
      the server returns to a cleanly re-onboardable state **with no manual BMC work** —
      restoring the BMC is the controller's job, never the operator's. Each reverted op
      is marked `RolledBack` in `status.mutationProgress`.
    - **Wait for BMO to report each revert settled** before deleting the BMH (BMO
      applies them asynchronously); on a bounded timeout record
-     `status.cleanupStatus: partial` (with the reason) and proceed.
+     `status.cleanupStatus: partial` (with the reason and the step) and proceed.
    - **Delete the BMH**, then the per-server ExternalSecret and its ESO-synced Secret.
+   - **Release or convert the per-BMC claim.** On a de-onboard, delete the claim when
+     the credential and LDAP reverts settled — even if the networking revert then failed
+     or timed out, since the BMC is already in its initial state. If either of those two
+     failed, convert the claim to `NeedsReset` instead (clear the owner, record the
+     failed step), so no request can re-onboard the BMC until the operator resets it and
+     deletes the claim. A retry-cleanup keeps the claim for the recreate, converting it
+     the same way after a credential or LDAP failure. See
+     [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server).
 5. Sets `status.cleanupStatus: completed` if every step succeeded, or `partial`
    if a best-effort step failed. `partial` is logged and recorded in
    `status.stateMessage` but **does not block** finalizer removal — cleanup never
@@ -1053,6 +1074,7 @@ RBAC table:
 - `Normal` on each state transition and on BMH creation (`BmhCreated`, with the BMH name).
 - `Warning` on every terminal failure (`AuthFailed`, `VendorMismatch`, `HwMismatch`, `Failed`), carrying the same detail as `status.stateMessage` — **never** credential values (see [Security Considerations](server-onboarding-service.md#4-security-considerations)).
 - `Warning` on best-effort cleanup that could not complete (`CleanupPartial`).
+- `Warning` while a server waits in `Pending` for its per-BMC claim (`BmcClaimed`, `NeedsBmcReset`).
 
 **Conditions and status** — the OnboardingRequest's `Validated` and `Onboarded`
 conditions, summary counts, and `status.servers` per-server list give the roll-up
@@ -1178,10 +1200,10 @@ reads and writes OnboardingRequest / OnboardingServer CRs through `HubClient`.
   `onboarding.openshift.io/hardening-complete`,
   `onboarding.openshift.io/hardening-failed`,
   `onboarding.openshift.io/deonboarding` annotation keys, the per-BMC
-  `needs-bmc-reset` durable record (an operator-owned CR or ConfigMap in the
-  operator namespace keyed by `bmcAddress` in RFC 5952 canonical form — the only
-  identifier available pre-inspection — so it survives both OnboardingServer and
-  OnboardingRequest deletion — see
+  claim record (an operator-owned CR or ConfigMap in the operator namespace, named
+  from `bmcAddress` in RFC 5952 canonical form — the only identifier available
+  pre-inspection — with an owner request UID and an `Owned` / `NeedsReset` state; it
+  survives both OnboardingServer and OnboardingRequest deletion — see
   [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)),
   and the server subcommand name)
 - `internal/hardwaremanager/controller/inventory.go` — `IncludeInInventory()`
@@ -1234,7 +1256,7 @@ The following must be in place before the onboarding service can be used. All ar
 
 | Prerequisite | Purpose | Configured by |
 |---|---|---|
-| **Location CR and OCloudSite CR** | Inventory hierarchy above the pool. Must exist in the O-Cloud manager namespace (`oran-o2ims` by default) before creating an OnboardingRequest; The OCloudSite's `metadata.name` must equal `oCloudSiteName`, and its `spec.globalLocationName` must name an existing Location. | Platform admin via `oc apply` or gitops|
+| **Location CR and OCloudSite CR** | Inventory hierarchy above the pool. Must exist in `oran-o2ims` before the OnboardingRequest. The OCloudSite's `metadata.name` must equal `oCloudSiteName`; its `spec.globalLocationName` must name an existing Location. | Platform admin via `oc apply` or GitOps |
 | **External Secrets Operator (ESO)** | Syncs vault secrets into K8s Secrets. Must be deployed on the hub cluster. | Platform admin / cluster setup |
 | **ClusterSecretStore CR** | Named `onboarding-vault` by default (configurable via `--secret-store-name` on the controller). Must be configured to connect to the external vault. All ExternalSecrets created by the onboarding controller reference this store. | Platform admin / security team |
 | **External vault** | Stores BMC credentials. Must contain: factory-default credentials (shared per vendor), an entry for each server whose initial credentials differ from them, per-server desired credentials (local mode, later phase), and LDAP bind/user credentials (LDAP mode). | Security team |
@@ -1257,7 +1279,7 @@ This section walks through the end-to-end onboarding process using a concrete ex
 Before creating the OnboardingRequest, the platform admin ensures:
 
 1. The Location and OCloudSite CRs exist in the O-Cloud manager namespace
-   (`oran-o2ims`). 
+   (`oran-o2ims`).
    `Location` is a namespaced CRD. The Location's identifier is its
    `metadata.name` (the `globalLocationId` returned by the O2 API is derived from
    it — there is no `globalLocationId` spec field). `LocationSpec` requires
@@ -1934,7 +1956,12 @@ each state in [section 2](server-onboarding-service.md#2-server-onboarding-state
    **de-onboarding** (entry removed / request deleted → restore BMC to pool defaults +
    delete BMH, incl. a published host; **blocked** while the BMH is allocated/
    provisioned; **retained** when the entry is still desired), `status.cleanupStatus`
-   set; retry-by-delete recreates the server as `Pending`;
+   set; retry-by-delete recreates the server as `Pending`; **per-BMC claim** — a second
+   request naming a claimed `bmcAddress` waits in `Pending` (`BmcClaimed`) while the
+   first request onboards or de-onboards it and proceeds once the claim is released, a
+   credential or LDAP restore failure converts the claim to `NeedsReset` and blocks a
+   brand-new request for that BMC until the claim is deleted, and a networking-only
+   revert failure or timeout releases the claim;
    **security guardrails** — a BMH whose rendered `bmc.address` host is not the
    declared `bmcAddress`, references a non-pool Secret, or flips cert verification
    against pool policy is rejected; and a **compromised-service-account test** (the

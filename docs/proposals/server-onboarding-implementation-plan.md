@@ -269,6 +269,13 @@ controller for live-cluster validation.
   address. `ApplyingHardwareProfile`, `PinningBmcAddress`, `UpdatingCredentials`,
   `ConfiguringLdap`, and `DisablingLocalAccounts` are added in later phases; v1
   admission rejects `hardwareProfileName` and `authMode: ldap` until then.
+- **Per-BMC claim** in `Pending`: atomically create the claim named from the
+  canonical `bmcAddress` before any other action, wait with `BmcClaimed` while another
+  request holds it, and release it at the end of de-onboarding (see
+  [Retrying a failed server](server-onboarding-service.md#retrying-a-failed-server)).
+  v1 needs it even without BMC mutation, so two requests cannot onboard the same BMC
+  into different pools at once; the `NeedsReset` conversion arrives with the first
+  restore steps (Phases 6–7).
 - Finalizer cleanup: delete a held BMH and per-server ExternalSecret/Secret on
   delete; **retain** a published BMH and its credentials **only while the server
   stays in `spec.servers`**; on **de-onboard** (entry removed or request deleted),
@@ -283,7 +290,8 @@ controller for live-cluster validation.
 
 **Tests.** envtest per [§11.2](server-onboarding-implementation.md#11-verification):
 mismatch deletes the held BMH and goes terminal; marker removal at `Publishing`;
-finalizer cleanup retaining published hosts; deleting-server regression test.
+finalizer cleanup retaining published hosts; a second request blocked on a claimed
+`bmcAddress` until the claim is released; deleting-server regression test.
 **On-cluster:** drive a server to `Completed` on a live cluster.
 
 **Exit criteria.** Basic-path state progression passes in envtest against a
@@ -370,12 +378,14 @@ via the Metal3 **BMC credentials provisioning API**
   `mutationProgress`/rollback to cover it, including **restoring the initial
   credentials on de-onboard** (the server's override, else the pool default — so a
   de-onboarded host accepts them again on re-onboarding, the controller's job, not
-  the operator's); the BMH-creation webhook
+  the operator's), reverting networking only after credentials, and converting the
+  per-BMC claim to `NeedsReset` when the credential restore fails; the BMH-creation webhook
   guard pins `bmc.address` host to the declared `bmcAddress` and restricts
   `credentialsName`.
 
 **Tests.** unit: credential-provisioning helper against a fake client. envtest:
-`UpdatingCredentials` transition and the point-of-no-return semantics; a
+`UpdatingCredentials` transition and the point-of-no-return semantics; a failed
+credential restore converting the claim to `NeedsReset` and blocking a new request; a
 compromised-service-account test. Integration: provision a real BMC via BMO.
 **Gated on OCPSTRAT-3519.**
 

@@ -1144,14 +1144,18 @@ OnboardingServer is deleted directly:
    pool default — **(b)** (LDAP mode) disable LDAP / re-enable local auth,
    and only **(c)** last, revert the BMC networking pin to DHCP — the single step that
    can change the BMC's address (releasing its static assignment lets the BMC take a new
-   DHCP lease). Doing the address-affecting revert last means any **partial** restore
-   that fails at (a) or (b) leaves the original static `bmcAddress` intact, so the
-   `needs-bmc-reset` record (keyed by the canonical `bmcAddress`) stays reachable for the
-   next request; the networking revert only runs once (a) and (b) have succeeded, i.e.
-   when no reset gate is needed. Restoring the BMC is the controller's responsibility;
-   failures are recorded (`cleanupStatus: partial`, with the reason and the step that
-   failed) but do not wedge teardown.
-4. **Delete the BMH** and the per-server ExternalSecret/Secret, then remove the
+   DHCP lease). Doing the address-affecting revert last means a **partial** restore
+   that fails at (a) or (b) leaves the BMC still statically pinned at its original
+   `bmcAddress` — the key of the server's [per-BMC claim](#retrying-a-failed-server),
+   which the finalizer then converts into a reset marker. The networking revert runs only
+   once (a) and (b) have succeeded, so a failure or timeout at (c) — even one that took
+   effect and moved the BMC to a new lease — leaves a BMC that is already on its initial
+   credentials with LDAP off and needs no reset. Restoring the BMC is the controller's
+   responsibility; failures are recorded (`cleanupStatus: partial`, with the reason and
+   the step that failed) but do not wedge teardown.
+4. **Delete the BMH** and the per-server ExternalSecret/Secret, **release the per-BMC
+   claim** — or, if (a) or (b) failed, convert it to `NeedsReset` (see
+   [Retrying a failed server](#retrying-a-failed-server)) — then remove the
    finalizer. The OnboardingServer stays visible (reporting de-onboarding progress in
    `status`) until its cleanup completes.
 
@@ -1398,7 +1402,8 @@ REST-layer mTLS.
 
 ```text
 Pending
-    │
+    │  Acquire the per-BMC claim. Wait here while another request holds it
+    │  (BmcClaimed) or a partial restore left it NeedsReset (NeedsBmcReset).
     ▼
 CreatingExternalSecrets
     │
@@ -1495,9 +1500,9 @@ the pool, in either of two equivalent ways:
   <name>`. The entry is still in `spec.servers`, so the controller recreates it as
   `Pending` and re-onboards. The finalizer first cleans up the **held** BMH (never
   published for a failed server) and restores the BMC; the recreate then starts clean
-  **unless the restore was only partial** — in that case the durable
-  `needs-bmc-reset` marker (below) holds the recreate until the operator resets the
-  BMC, since the OnboardingServer's own `cleanupStatus` is lost when the object is
+  **unless the restore was only partial** — in that case the per-BMC claim, converted
+  to `NeedsReset` (below), holds the recreate until the operator resets the BMC,
+  since the OnboardingServer's own `cleanupStatus` is lost when the object is
   deleted.
 
 The important change from a naive retry: **de-onboarding restores the BMC** (reverts
@@ -1513,33 +1518,64 @@ retry then created with the initial credentials **may** fail at `AuthFailed`
 (if credentials were not restored) — or, if credentials were restored but LDAP was not,
 authenticate and silently re-onboard with stale LDAP config still in place.
 The `OnboardingServer`'s `cleanupStatus` is **lost when that object is deleted** (direct
-delete, or the de-onboard that removes it), so the partial outcome must be recorded in
-durable state. It **cannot** live on the `OnboardingRequest`: a partial restore also
-happens during **request deletion** (de-onboarding the whole pool), and the request
-finalizer then deletes the request — losing the marker and letting a **brand-new
-request for the same BMC** re-onboard without the required reset. The partial outcome is
-therefore persisted to a resource that **outlives both the OnboardingServer and the
-OnboardingRequest**: a per-BMC **`needs-bmc-reset` record** (a small operator-owned CR —
-or a ConfigMap — in the operator namespace, carrying the attempted restore step). The
-record is **keyed by `bmcAddress` in RFC 5952 canonical form** — the same
-canonicalization the CR/BMH names use (so equivalent IPv6 spellings resolve to one key),
-and the only identifier available before the controller talks to the BMC. The request
-finalizer **writes the record before removing the request's finalizer**, so a partial
-restore is never dropped by request deletion. **Before onboarding any server** — on first
-onboarding and on every retry/recreate, regardless of which request owns it — the
-controller **checks for a `needs-bmc-reset` record matching the server's canonical
-`bmcAddress`**; if one is present it holds the server in a `Blocked`/`NeedsBmcReset` state
-and does **not** proceed. The operator resets the BMC out of band (reset credentials /
-disable LDAP) and **deletes the record** to confirm; only then does onboarding proceed.
-This keeps a partial restore from silently re-onboarding without the required reset,
-across request deletion and re-creation.
+delete, or the de-onboard that removes it), and the outcome **cannot** live on the
+`OnboardingRequest` either: a partial restore also happens during **request deletion**
+(de-onboarding the whole pool), and the request finalizer then deletes the request —
+which would let a **brand-new request for the same BMC** re-onboard without the required
+reset. The outcome is therefore kept on a resource that **outlives both**: the per-BMC
+claim.
 
-Keying on `bmcAddress` relies on the address being **stable** (the supported
-configuration: the DHCP→static pin reuses the same leased IP, backed by the durable
-per-MAC reservation prerequisite, and restore reverts networking last). The gate does not
-attempt to track a BMC whose address changes out from under it — that is outside the
-supported configuration and is an operator-recoverable condition, not a case the design
-tries to gate.
+**Per-BMC claim.** Every BMC that is being onboarded, is onboarded, or is being
+de-onboarded is covered by exactly one **BMC claim** — a small operator-owned record (a
+CR, or a ConfigMap) in the operator namespace. Its name is derived deterministically
+from `bmcAddress` in RFC 5952 canonical form — the same canonicalization the CR/BMH
+names use, so equivalent IPv6 spellings resolve to one claim, and the only identifier
+available before the controller talks to the BMC. Because the name is fixed, creating
+the claim is an atomic test-and-set: the API server accepts exactly one create and
+returns `AlreadyExists` to every other. A claim records an owner (the OnboardingRequest's
+UID) and a state, `Owned` or `NeedsReset`:
+
+- **Acquire, before any BMC-facing action.** In `Pending` — before
+  `CreatingExternalSecrets`, and so before the BMH exists — the controller creates the
+  claim with its request as owner. If the claim already exists:
+  - **owned by this request** (a recreated OnboardingServer, or a controller restart):
+    continue;
+  - **owned by another request**: the server stays in `Pending` with reason
+    `BmcClaimed` and requeues. This covers a request still onboarding the BMC in
+    another pool **and** a request still de-onboarding it, so a new request can never
+    touch a BMC while an earlier restore is unresolved — there is no window between a
+    restore starting and its outcome being recorded;
+  - **`NeedsReset`**: the server stays in `Pending` with reason `NeedsBmcReset`;
+  - **owned by a request that no longer exists** (its finalizer was bypassed, so the
+    BMC's state is unknown): treated as `NeedsReset`.
+- **Hold** it for as long as the request has the server, including across a retry: the
+  retry-cleanup of a server that is still desired keeps the claim for the recreate.
+- **Release or convert it at the end of de-onboarding.** After the restore, the
+  OnboardingServer finalizer **deletes** the claim if credentials and LDAP were
+  restored, or, if either step failed, **converts** it in place to `NeedsReset`
+  (clearing the owner and recording the failed step). The conversion updates an object
+  that already exists and is done before the OnboardingServer's finalizer is removed, so
+  it survives the deletion of the server and of the request. A retry-cleanup whose
+  restore is partial converts the claim the same way, so the recreate is held too.
+
+The operator resolves a `NeedsReset` claim by resetting the BMC out of band (reset
+credentials / disable LDAP) and **deleting the claim**; the next reconcile acquires a
+fresh claim and onboarding proceeds. Both reasons appear in `status.stateMessage` and as
+`Warning` events. The webhook does not try to enforce this at admission: as with
+`resourcePoolName` uniqueness, admission checks cannot be atomic under concurrent
+requests, so the atomic create is the authority.
+
+**Why `bmcAddress` is a sufficient key.** A `NeedsReset` claim exists only when the
+credential or LDAP restore failed, and then the networking revert — the only restore
+step that can move the BMC — never ran, because it runs last (see
+[Deletion semantics](#deletion-semantics)). The BMC is therefore still statically pinned
+at the `bmcAddress` the claim is keyed by, whether its DHCP address is backed by a
+per-MAC reservation or only an IPAM exclusion. A failure or timeout in the networking
+revert itself — even one that took effect and moved the BMC to a different lease —
+happens only after credentials and LDAP were restored, so that BMC needs no reset: the
+claim is released, `cleanupStatus` is `partial` with the reason, and a retry at the old
+or a new address starts from the BMC's initial state. The claim never needs to follow
+an address change.
 
 Fix the root cause first — bad initial-credentials/vault entry (`AuthFailed`), wrong
 hardware model (`VendorMismatch` / `HwMismatch`), or vault/ESO connectivity
@@ -1778,6 +1814,7 @@ Hub Cluster                               Remote Site
   | `clcm.openshift.io` | `hardwareprofiles` | get, list | Read the referenced `HardwareProfile` for the firmware/BIOS baseline (`ApplyingHardwareProfile`); only when `hardwareProfileName` is set |
   | `metal3.io` | `hostfirmwaresettings`, `hostfirmwarecomponents`, `hostupdatepolicies` | get, list, watch, create, update, patch, delete | Render the profile into servicing CRs on the held BMH and watch convergence (`ApplyingHardwareProfile`) |
   | `metal3.io` | `firmwareschemas` | get, list, watch | Read the BMH's `FirmwareSchema` to validate BIOS settings in the reused `HostFirmwareSettings` translation (`ApplyingHardwareProfile`); the grant every controller on this path already holds |
+  | (core) | `configmaps` (or the claim CR — kind TBD) | get, create, update, delete | **Namespace-scoped** to the operator namespace. Per-BMC claim: atomic `create` to acquire, `update` to convert to `NeedsReset`, `delete` to release. Read uncached, so no `list`/`watch` |
   | (core) | `events` | create, patch | Emit events on state transitions and failures |
   | `coordination.k8s.io` | `leases` | get, list, watch, create, update | Controller-runtime leader election |
 
