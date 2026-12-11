@@ -431,6 +431,7 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 	}
 
 	if c.enableWebhooks {
+		webhookhardwaremanagementv1.SetupHardwareAllocationWebhookWithManager(mgr, operatorNamespace)
 		if err = webhookprovisioningv1.SetupProvisioningRequestWebhookWithManager(mgr); err != nil {
 			logger.ErrorContext(
 				ctx,
