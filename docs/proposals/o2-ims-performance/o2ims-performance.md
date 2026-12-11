@@ -223,10 +223,8 @@ which is what lets us resolve an O2IMS resource scope to a Thanos selector.
 > secret in `open-cluster-management-observability`
 > (`internal/service/alarms/internal/alertmanager/config.go`, using
 > `ctlrutils.OpenClusterManagementObservabilityNamespace`). The Performance
-> service follows the same "read/augment, never restructure" philosophy —
-> reading metrics from Thanos Query, and (for PM-job alarms,
-> [§9.2.1](#921-pm-job-failure--o-cloud-alarm-clause-21726)) pushing alerts into
-> Alertmanager the same additive way the alarms service does.
+> service follows the same "read/augment, never restructure" philosophy, reading
+> metrics from Thanos Query (it does not push to or modify Alertmanager).
 
 ### 2.3 Hard constraint: do not change ACM Observability
 
@@ -1192,28 +1190,31 @@ Notification Reporting (NOTIFICATION only), .7 Job Update, .8 Subscription Query
 
 ### 9.2 Material items — design
 
-#### 9.2.1 PM-job failure → O-Cloud alarm (clause 2.1.7.2.6)
+#### 9.2.1 PM-job failure reporting (clause 2.1.7.2.6)
 
 When a job's status becomes `FAILED`/`DEGRADED` (Thanos unreachable, the
 managed-cluster collector reporting no data, or evaluation errors — §5.6), the
-Performance service raises a PM-job alarm (e.g. `PerformanceMeasurementJobFailed`,
-`PerformanceDataUnavailable`) by **pushing an alert into ACM Observability's
-Alertmanager** (`POST /api/v2/alerts`) rather than calling the alarms server
-directly. Alertmanager **cannot autonomously source** these — PM jobs are virtual
-(our DB) and have no Prometheus series to evaluate on a rule — but a pushed alert
-rides the **existing alarm workflow**: the O-RAN webhook receiver (and the alarms
-server's scheduled Alertmanager sync) carry it through the same
-`HandleAlerts`/converter path into an `AlarmEventRecord`. This avoids a bespoke
-cross-service ingestion endpoint. The service **keeps the alert active by
-re-posting on a heartbeat** and lets it **auto-resolve** (or posts a `resolved`
-alert) when the job returns to `RUNNING`. Infrastructure-level data-source
-outages (collector down) may also already surface through ACM's own alerts.
+failure is surfaced through mechanisms the API already provides. **The spec does
+not require an alarm** — clause 2.1.7.2.6 requires *notification* of the
+data-unavailable exception, and neither the Performance service definition
+(clause 2.1.7) nor the API (clause 3.7) mentions alarms:
 
-**Net-new work:** the PM-job `AlarmDefinition`(s) in the AlarmDictionary, and
-**label shaping** so the alarms-server converter resolves the correct O-Cloud
-object/`ObjectTypeID` and `AlarmDefinition` for a virtual PM-job alarm (the
-converter keys on `managed_cluster`). The service also needs write access to the
-ACM Alertmanager push API. No new inbound endpoint on the alarms server.
+- **Job `status`** — `GET /measurementJobs/{id}` reports `FAILED`/`DEGRADED`
+  ([§5.6](#56-state-and-status-model)).
+- **Subscription `DATA_UNAVAILABLE`** — subscribers are notified that the expected
+  data is missing, per the clause 2.1.7.2.6 exception handling
+  ([§9.2.3](#923-delivery-resilience-connection-loss-data-unavailable-storm-control-clause-21726)).
+
+Infrastructure-level data-source outages (collector/Thanos down) may also already
+surface through ACM's own alarms.
+
+**Out of scope (optional, post-MVP).** A *dedicated* O-Cloud alarm for PM-job
+failure is **not** part of the MVP: the spec does not require it, and routing a
+synthetic alert through the alarms converter (built for ACM hardware/CaaS alerts)
+would need label shaping, new `AlarmDefinition`s, and Alertmanager-accessor RBAC.
+If added later, the simplest path is a **direct call to the alarms server** that
+constructs the `AlarmEventRecord` (`objectClass`/`objectId`) itself, rather than an
+Alertmanager push.
 
 #### 9.2.2 Reporting processes: single structure, multiple via subscriptions
 
@@ -1235,8 +1236,8 @@ revisit if the IM stage-3 OpenAPI adopts an array.
   `SAMPLE` + `suppressRedundant`, only the latest value matters, which naturally
   bounds the burst.
 - **Data unavailable** (Thanos/collector down): empty/failed queries →
-  `DEGRADED`/`FAILED`, the report flags the gap, and the PM-job alarm
-  ([9.2.1](#921-pm-job-failure--o-cloud-alarm-clause-21726)) is raised.
+  `DEGRADED`/`FAILED`, and the report flags the gap as `DATA_UNAVAILABLE`
+  ([9.2.1](#921-pm-job-failure-reporting-clause-21726)).
 
 These land in **P4** (subscriptions), alongside the NOTIFICATION reporter.
 
@@ -1431,10 +1432,10 @@ demand is concrete.
 ### 10.7 Resilience
 
 Reuses the outbox retry/backoff/cursor; adds bounded retention and storm control
-on reconnect, and raises a PM-job/subscription alarm on delivery or data-
-unavailable failures — detailed in
+on reconnect, and reports delivery/data-unavailable failures via the job `status`
+and the subscription `DATA_UNAVAILABLE` contract — detailed in
 [§9.2.3](#923-delivery-resilience-connection-loss-data-unavailable-storm-control-clause-21726)
-and [§9.2.1](#921-pm-job-failure--o-cloud-alarm-clause-21726).
+and [§9.2.1](#921-pm-job-failure-reporting-clause-21726).
 
 ### 10.8 Testing
 
@@ -1498,8 +1499,8 @@ never has to infer a fault from raw silence:
   subscription has matching series", not to raw absence.
 - **Data unavailable** (the subscription *should* have data, but Thanos is
   unreachable or a collector reports no data): a fault, surfaced via the job
-  `status` (`DEGRADED`/`FAILED`) + a PM-job alarm
-  ([§9.2.1](#921-pm-job-failure--o-cloud-alarm-clause-21726)); partial data that
+  `status` (`DEGRADED`/`FAILED`) and the `DATA_UNAVAILABLE` report
+  ([§9.2.1](#921-pm-job-failure-reporting-clause-21726)); partial data that
   *is* sent is flagged `isSuspect`.
 
 #### 10.9.3 Callback safety
