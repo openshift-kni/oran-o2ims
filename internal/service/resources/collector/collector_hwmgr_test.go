@@ -15,12 +15,14 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/watch"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	metal3v1alpha1 "github.com/metal3-io/baremetal-operator/apis/metal3.io/v1alpha1"
 	hwmgmtv1alpha1 "github.com/openshift-kni/oran-o2ims/api/hardwaremanagement/v1alpha1"
 	inventoryv1alpha1 "github.com/openshift-kni/oran-o2ims/api/inventory/v1alpha1"
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
+	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
 	hwmgrcontroller "github.com/openshift-kni/oran-o2ims/internal/hardwaremanager/controller"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/async"
 	"github.com/openshift-kni/oran-o2ims/internal/service/resources/db/models"
@@ -34,7 +36,10 @@ func newTestScheme() *runtime.Scheme {
 	return scheme
 }
 
-const testNamespace = "test-ns"
+const (
+	testNamespace         = "test-ns"
+	testOperatorNamespace = "operator-ns"
+)
 
 func newTestBMH(name, poolName string, state metal3v1alpha1.ProvisioningState) *metal3v1alpha1.BareMetalHost {
 	bmh := &metal3v1alpha1.BareMetalHost{
@@ -102,7 +107,8 @@ var _ = Describe("HardwareDataSource", func() {
 	BeforeEach(func() {
 		cloudID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 		ds = &HardwareDataSource{
-			cloudID: cloudID,
+			cloudID:   cloudID,
+			namespace: testOperatorNamespace,
 		}
 	})
 
@@ -313,7 +319,7 @@ var _ = Describe("HardwareDataSource", func() {
 			node := &hwmgmtv1alpha1.AllocatedNode{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-node",
-					Namespace: testNamespace,
+					Namespace: testOperatorNamespace,
 				},
 				Spec: hwmgmtv1alpha1.AllocatedNodeSpec{
 					HwMgrNodeId: "an-bmh",
@@ -335,7 +341,7 @@ var _ = Describe("HardwareDataSource", func() {
 			node := &hwmgmtv1alpha1.AllocatedNode{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "orphan-node",
-					Namespace: testNamespace,
+					Namespace: testOperatorNamespace,
 				},
 				Spec: hwmgmtv1alpha1.AllocatedNodeSpec{
 					HwMgrNodeId: "missing-bmh",
@@ -349,9 +355,108 @@ var _ = Describe("HardwareDataSource", func() {
 			Expect(eventCh).To(BeEmpty())
 		})
 
+		It("reads the allocated node for a BMH from the operator namespace", func() {
+			bmh := newTestBMH("allocated-bmh", "test-pool", metal3v1alpha1.StateProvisioned)
+			bmh.Labels[ctlrutils.AllocatedNodeLabel] = "allocated-node"
+			hwdata := newTestHardwareData("allocated-bmh")
+			pool := newTestResourcePool("test-pool")
+			node := &hwmgmtv1alpha1.AllocatedNode{
+				ObjectMeta: metav1.ObjectMeta{Name: "allocated-node", Namespace: testOperatorNamespace},
+				Spec:       hwmgmtv1alpha1.AllocatedNodeSpec{HwMgrNodeId: "allocated-bmh", HwMgrNodeNs: testNamespace},
+				Status:     hwmgmtv1alpha1.AllocatedNodeStatus{HwProfile: "operator-profile"},
+			}
+			decoy := &hwmgmtv1alpha1.AllocatedNode{
+				ObjectMeta: metav1.ObjectMeta{Name: "allocated-node", Namespace: testNamespace},
+				Spec:       hwmgmtv1alpha1.AllocatedNodeSpec{HwMgrNodeId: "allocated-bmh", HwMgrNodeNs: testNamespace},
+				Status:     hwmgmtv1alpha1.AllocatedNodeStatus{HwProfile: "tenant-profile"},
+			}
+
+			scheme := newTestScheme()
+			ds.hubClient = fake.NewClientBuilder().WithScheme(scheme).
+				WithObjects(bmh, hwdata, pool, node, decoy).WithStatusSubresource(node, decoy).Build()
+
+			key, err := ds.HandleAsyncEvent(ctx, bmh, async.Updated)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(key).ToNot(Equal(uuid.Nil))
+			Expect(eventCh).To(HaveLen(2))
+			<-eventCh
+			resEvent := <-eventCh
+			res, isRes := resEvent.Object.(models.Resource)
+			Expect(isRes).To(BeTrue())
+			Expect(res.Extensions[hwProfileExtension]).To(Equal("operator-profile"))
+		})
+
+		DescribeTable("ignores an allocated node that references a different BMH",
+			func(nodeBMH, nodeBMHNamespace string) {
+				bmh := newTestBMH("labeled-bmh", "test-pool", metal3v1alpha1.StateProvisioned)
+				bmh.Labels[ctlrutils.AllocatedNodeLabel] = "other-host-node"
+				hwdata := newTestHardwareData("labeled-bmh")
+				pool := newTestResourcePool("test-pool")
+				node := &hwmgmtv1alpha1.AllocatedNode{
+					ObjectMeta: metav1.ObjectMeta{Name: "other-host-node", Namespace: testOperatorNamespace},
+					Spec:       hwmgmtv1alpha1.AllocatedNodeSpec{HwMgrNodeId: nodeBMH, HwMgrNodeNs: nodeBMHNamespace},
+					Status:     hwmgmtv1alpha1.AllocatedNodeStatus{HwProfile: "other-host-profile"},
+				}
+
+				scheme := newTestScheme()
+				ds.hubClient = fake.NewClientBuilder().WithScheme(scheme).
+					WithObjects(bmh, hwdata, pool, node).WithStatusSubresource(node).Build()
+
+				key, err := ds.HandleAsyncEvent(ctx, bmh, async.Updated)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(key).ToNot(Equal(uuid.Nil))
+				Expect(eventCh).To(HaveLen(2))
+				<-eventCh
+				resEvent := <-eventCh
+				res, isRes := resEvent.Object.(models.Resource)
+				Expect(isRes).To(BeTrue())
+				Expect(res.Extensions[hwProfileExtension]).To(BeEmpty())
+			},
+			Entry("different BMH name", "other-bmh", testNamespace),
+			Entry("different BMH namespace", "labeled-bmh", "other-namespace"),
+		)
+
 		It("returns error for unknown object type", func() {
 			_, err := ds.HandleAsyncEvent(ctx, "not-a-k8s-object", async.Updated)
 			Expect(err).To(HaveOccurred())
+		})
+	})
+
+	Describe("allocatedNodeListWatch", func() {
+		It("lists and watches AllocatedNodes in the operator namespace only", func() {
+			ctx := context.Background()
+			operatorNode := &hwmgmtv1alpha1.AllocatedNode{
+				ObjectMeta: metav1.ObjectMeta{Name: "operator-node", Namespace: testOperatorNamespace},
+			}
+			tenantNode := &hwmgmtv1alpha1.AllocatedNode{
+				ObjectMeta: metav1.ObjectMeta{Name: "tenant-node", Namespace: "tenant"},
+			}
+			fakeClient := fake.NewClientBuilder().WithScheme(newTestScheme()).
+				WithObjects(operatorNode, tenantNode).Build()
+			ds.hubClient = fakeClient
+			listWatch := ds.allocatedNodeListWatch()
+
+			obj, err := listWatch.ListWithContextFunc(ctx, metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			list, ok := obj.(*hwmgmtv1alpha1.AllocatedNodeList)
+			Expect(ok).To(BeTrue())
+			Expect(list.Items).To(HaveLen(1))
+			Expect(list.Items[0].Name).To(Equal("operator-node"))
+
+			w, err := listWatch.WatchFuncWithContext(ctx, metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			defer w.Stop()
+			Expect(fakeClient.Create(ctx, &hwmgmtv1alpha1.AllocatedNode{
+				ObjectMeta: metav1.ObjectMeta{Name: "late-tenant-node", Namespace: "tenant"},
+			})).To(Succeed())
+			Expect(fakeClient.Create(ctx, &hwmgmtv1alpha1.AllocatedNode{
+				ObjectMeta: metav1.ObjectMeta{Name: "late-operator-node", Namespace: testOperatorNamespace},
+			})).To(Succeed())
+			var event watch.Event
+			Eventually(w.ResultChan()).Should(Receive(&event))
+			node, ok := event.Object.(*hwmgmtv1alpha1.AllocatedNode)
+			Expect(ok).To(BeTrue())
+			Expect(node.Name).To(Equal("late-operator-node"))
 		})
 	})
 
