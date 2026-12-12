@@ -508,15 +508,18 @@ func controllerManagerCacheOptions(operatorNamespace string) cache.Options {
 		Namespaces: map[string]cache.Config{operatorNamespace: {}},
 	}
 	return cache.Options{ByObject: map[client.Object]cache.ByObject{
-		&appsv1.Deployment{}:            operatorScoped,
-		&batchv1.Job{}:                  operatorScoped,
-		&corev1.PersistentVolumeClaim{}: operatorScoped,
-		&corev1.Pod{}:                   operatorScoped,
-		&corev1.Service{}:               operatorScoped,
-		&corev1.ServiceAccount{}:        operatorScoped,
-		&inventoryv1alpha1.Inventory{}:  operatorScoped,
-		&networkingv1.Ingress{}:         operatorScoped,
-		&networkingv1.NetworkPolicy{}:   operatorScoped,
+		&appsv1.Deployment{}:              operatorScoped,
+		&batchv1.Job{}:                    operatorScoped,
+		&corev1.PersistentVolumeClaim{}:   operatorScoped,
+		&corev1.Pod{}:                     operatorScoped,
+		&corev1.Service{}:                 operatorScoped,
+		&corev1.ServiceAccount{}:          operatorScoped,
+		&inventoryv1alpha1.Inventory{}:    operatorScoped,
+		&inventoryv1alpha1.Location{}:     operatorScoped,
+		&inventoryv1alpha1.OCloudSite{}:   operatorScoped,
+		&inventoryv1alpha1.ResourcePool{}: operatorScoped,
+		&networkingv1.Ingress{}:           operatorScoped,
+		&networkingv1.NetworkPolicy{}:     operatorScoped,
 	}}
 }
 

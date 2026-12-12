@@ -34,19 +34,24 @@ type ResourcePoolDataSource struct {
 	dataSourceID      uuid.UUID
 	cloudID           uuid.UUID
 	hubClient         client.WithWatch
+	namespace         string
 	generationID      atomic.Int32
 	AsyncChangeEvents chan<- *async.AsyncChangeEvent
 }
 
 // NewResourcePoolDataSource creates a new instance of a ResourcePoolDataSource.
-func NewResourcePoolDataSource(cloudID uuid.UUID, hubClient client.WithWatch) (*ResourcePoolDataSource, error) {
+func NewResourcePoolDataSource(cloudID uuid.UUID, hubClient client.WithWatch, namespace string) (*ResourcePoolDataSource, error) {
 	if hubClient == nil {
 		return nil, fmt.Errorf("hubClient is required")
+	}
+	if namespace == "" {
+		return nil, fmt.Errorf("namespace is required")
 	}
 
 	return &ResourcePoolDataSource{
 		cloudID:   cloudID,
 		hubClient: hubClient,
+		namespace: namespace,
 	}, nil
 }
 
@@ -94,29 +99,11 @@ func (d *ResourcePoolDataSource) Watch(ctx context.Context) error {
 	}()
 
 	// Create a Reflector to watch ResourcePool objects
-	lister := cache.ListWatch{
-		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
-			var resourcePoolList inventoryv1alpha1.ResourcePoolList
-			err := d.hubClient.List(ctx, &resourcePoolList, &client.ListOptions{Raw: &options})
-			if err != nil {
-				return nil, fmt.Errorf("error listing resourcepools: %w", err)
-			}
-			return &resourcePoolList, nil
-		},
-		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
-			var resourcePoolList inventoryv1alpha1.ResourcePoolList
-			w, err := d.hubClient.Watch(ctx, &resourcePoolList, &client.ListOptions{Raw: &options})
-			if err != nil {
-				return nil, fmt.Errorf("error watching resourcepools: %w", err)
-			}
-			return w, nil
-		},
-		DisableChunking: false,
-	}
+	lister := d.listWatch()
 
 	// Start the Reflector
 	store := async.NewReflectorStore(&inventoryv1alpha1.ResourcePool{})
-	reflector := cache.NewNamedReflector(resourcePoolReflectorName, &lister, &inventoryv1alpha1.ResourcePool{}, store, time.Duration(0))
+	reflector := cache.NewNamedReflector(resourcePoolReflectorName, lister, &inventoryv1alpha1.ResourcePool{}, store, time.Duration(0))
 	slog.InfoContext(ctx, "starting resourcepool reflector")
 	go reflector.Run(stopCh)
 
@@ -125,6 +112,28 @@ func (d *ResourcePoolDataSource) Watch(ctx context.Context) error {
 	go store.Receive(ctx, d)
 
 	return nil
+}
+
+func (d *ResourcePoolDataSource) listWatch() *cache.ListWatch {
+	return &cache.ListWatch{
+		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
+			var resourcePoolList inventoryv1alpha1.ResourcePoolList
+			err := d.hubClient.List(ctx, &resourcePoolList, &client.ListOptions{Namespace: d.namespace, Raw: &options})
+			if err != nil {
+				return nil, fmt.Errorf("error listing resourcepools: %w", err)
+			}
+			return &resourcePoolList, nil
+		},
+		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
+			var resourcePoolList inventoryv1alpha1.ResourcePoolList
+			w, err := d.hubClient.Watch(ctx, &resourcePoolList, &client.ListOptions{Namespace: d.namespace, Raw: &options})
+			if err != nil {
+				return nil, fmt.Errorf("error watching resourcepools: %w", err)
+			}
+			return w, nil
+		},
+		DisableChunking: false,
+	}
 }
 
 // HandleAsyncEvent handles an add/update/delete event received from the Reflector.
@@ -166,6 +175,11 @@ func (d *ResourcePoolDataSource) HandleSyncComplete(ctx context.Context, objectT
 
 // handleResourcePoolWatchEvent handles an async event received for a ResourcePool CR
 func (d *ResourcePoolDataSource) handleResourcePoolWatchEvent(ctx context.Context, pool *inventoryv1alpha1.ResourcePool, eventType async.AsyncEventType) (uuid.UUID, error) {
+	if pool.Namespace != d.namespace {
+		slog.DebugContext(ctx, "Ignoring ResourcePool outside the operator namespace", slog.String("namespace", pool.Namespace))
+		return uuid.Nil, nil
+	}
+
 	slog.DebugContext(ctx, "handleResourcePoolWatchEvent received", slog.String("name", pool.Name), slog.String("type", eventType.String()))
 
 	// If CR is not ready (e.g., validation failed, parent missing), treat as deletion

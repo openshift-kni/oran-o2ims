@@ -22,15 +22,20 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	inventoryv1alpha1 "github.com/openshift-kni/oran-o2ims/api/inventory/v1alpha1"
 )
 
-func TestControllerManagerCacheScopesSeedResources(t *testing.T) {
+func TestControllerManagerCacheScopesNamespacedResources(t *testing.T) {
 	for _, tc := range []struct {
 		kind, resource string
 		groupVersion   schema.GroupVersion
 		list           client.ObjectList
 	}{
 		{"Job", "jobs", batchv1.SchemeGroupVersion, &batchv1.JobList{}},
+		{"Location", "locations", inventoryv1alpha1.GroupVersion, &inventoryv1alpha1.LocationList{}},
+		{"OCloudSite", "ocloudsites", inventoryv1alpha1.GroupVersion, &inventoryv1alpha1.OCloudSiteList{}},
+		{"ResourcePool", "resourcepools", inventoryv1alpha1.GroupVersion, &inventoryv1alpha1.ResourcePoolList{}},
 		{"Pod", "pods", corev1.SchemeGroupVersion, &corev1.PodList{}},
 		{"PersistentVolumeClaim", "persistentvolumeclaims", corev1.SchemeGroupVersion, &corev1.PersistentVolumeClaimList{}},
 	} {
