@@ -49,30 +49,12 @@ var CurrentVersion = "1.2.0"
 
 // GetAllVersions handles an API request to fetch all versions
 func (r *ProvisioningServer) GetAllVersions(ctx context.Context, request api.GetAllVersionsRequestObject) (api.GetAllVersionsResponseObject, error) {
-	// We currently only support a single version
-	versions := []common.APIVersion{
-		{
-			Version: &CurrentVersion,
-		},
-	}
-	return api.GetAllVersions200JSONResponse(common.APIVersions{
-		ApiVersions: &versions,
-		UriPrefix:   &baseURL,
-	}), nil
+	return api.GetAllVersions200JSONResponse(commonapi.Versions(CurrentVersion, baseURL)), nil
 }
 
 // GetMinorVersions handles an API request to fetch minor versions
 func (r *ProvisioningServer) GetMinorVersions(ctx context.Context, request api.GetMinorVersionsRequestObject) (api.GetMinorVersionsResponseObject, error) {
-	// We currently only support a single version
-	versions := []common.APIVersion{
-		{
-			Version: &CurrentVersion,
-		},
-	}
-	return api.GetMinorVersions200JSONResponse(common.APIVersions{
-		ApiVersions: &versions,
-		UriPrefix:   &baseURL,
-	}), nil
+	return api.GetMinorVersions200JSONResponse(commonapi.Versions(CurrentVersion, baseURL)), nil
 }
 
 // GetProvisioningRequests handles an API request to fetch provisioning requests
