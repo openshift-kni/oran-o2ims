@@ -35,6 +35,7 @@ func newTestScheme() *runtime.Scheme {
 }
 
 const testNamespace = "test-ns"
+const testOperatorNamespace = "oran-o2ims"
 
 func newTestBMH(name, poolName string, state metal3v1alpha1.ProvisioningState) *metal3v1alpha1.BareMetalHost {
 	bmh := &metal3v1alpha1.BareMetalHost{
@@ -102,7 +103,8 @@ var _ = Describe("HardwareDataSource", func() {
 	BeforeEach(func() {
 		cloudID = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 		ds = &HardwareDataSource{
-			cloudID: cloudID,
+			cloudID:   cloudID,
+			namespace: testOperatorNamespace,
 		}
 	})
 

@@ -237,15 +237,7 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme: scheme,
-		Cache: cache.Options{
-			ByObject: map[client.Object]cache.ByObject{
-				&networkingv1.NetworkPolicy{}: {
-					Namespaces: map[string]cache.Config{
-						operatorNamespace: {},
-					},
-				},
-			},
-		},
+		Cache:  controllerManagerCacheOptions(operatorNamespace),
 		Metrics: metricsserver.Options{
 			SecureServing:  c.metricsCertDir != "",
 			CertDir:        c.metricsCertDir,
@@ -459,6 +451,19 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 	case <-ctx.Done():
 		return exit.Error(0)
 	}
+}
+
+func controllerManagerCacheOptions(operatorNamespace string) cache.Options {
+	operatorScoped := cache.ByObject{
+		Namespaces: map[string]cache.Config{operatorNamespace: {}},
+	}
+	return cache.Options{ByObject: map[client.Object]cache.ByObject{
+		&inventoryv1alpha1.Inventory{}:    operatorScoped,
+		&inventoryv1alpha1.Location{}:     operatorScoped,
+		&inventoryv1alpha1.OCloudSite{}:   operatorScoped,
+		&inventoryv1alpha1.ResourcePool{}: operatorScoped,
+		&networkingv1.NetworkPolicy{}:     operatorScoped,
+	}}
 }
 
 // Names of command line flags:

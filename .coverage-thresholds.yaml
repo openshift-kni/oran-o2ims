@@ -1,3 +1,4 @@
+---
 # Code coverage thresholds per package (statement-weighted).
 # These are minimum coverage percentages that must be maintained.
 # The check-coverage.sh script will fail if any package drops below its threshold.
@@ -9,6 +10,7 @@ overall: 51
 # Per-package minimum thresholds
 packages:
   api/provisioning/v1alpha1: 65
+  internal/cmd/operator: 16
   internal/hardwaremanager/utils: 5
   internal/hardwaremanager/controller: 63
   internal: 16

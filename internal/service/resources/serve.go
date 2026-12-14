@@ -141,23 +141,24 @@ func Serve(config *api.ResourceServerConfig) error {
 		return fmt.Errorf("failed to create hub client: %w", err)
 	}
 
-	// Create data sources
-	hardwareDS, err := collector.NewHardwareDataSource(hubClient, cloudID, globalCloudID)
+	// Create data sources for the operator namespace.
+	operatorNamespace := ctlrutils.GetEnvOrDefault(constants.DefaultNamespaceEnvName, constants.DefaultNamespace)
+	hardwareDS, err := collector.NewHardwareDataSource(hubClient, operatorNamespace, cloudID, globalCloudID)
 	if err != nil {
 		return fmt.Errorf("failed to create hardware data source: %w", err)
 	}
 
-	locationDS, err := collector.NewLocationDataSource(cloudID, hubClient)
+	locationDS, err := collector.NewLocationDataSource(cloudID, hubClient, operatorNamespace)
 	if err != nil {
 		return fmt.Errorf("failed to create location data source: %w", err)
 	}
 
-	oCloudSiteDS, err := collector.NewOCloudSiteDataSource(cloudID, hubClient)
+	oCloudSiteDS, err := collector.NewOCloudSiteDataSource(cloudID, hubClient, operatorNamespace)
 	if err != nil {
 		return fmt.Errorf("failed to create ocloud site data source: %w", err)
 	}
 
-	resourcePoolDS, err := collector.NewResourcePoolDataSource(cloudID, hubClient)
+	resourcePoolDS, err := collector.NewResourcePoolDataSource(cloudID, hubClient, operatorNamespace)
 	if err != nil {
 		return fmt.Errorf("failed to create resource pool data source: %w", err)
 	}
