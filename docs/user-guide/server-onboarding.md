@@ -106,9 +106,10 @@ fields:
 
 The infrastructure hierarchy defines the geographic and organizational
 structure of your O-Cloud deployment using Location, OCloudSite, and
-ResourcePool CRs. These CRs are created once in the `oran-o2ims` namespace
-and are shared across all servers. They must be created before onboarding
-servers.
+ResourcePool CRs. Create these CRs in the namespace where O-Cloud Manager is
+installed (`oran-o2ims` in these examples). The operator reconciles and collects
+these CRs only from its installation namespace. They are shared across all
+servers and must be created before onboarding servers.
 
 ### Location CRs
 

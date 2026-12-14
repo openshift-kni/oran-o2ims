@@ -34,19 +34,24 @@ type OCloudSiteDataSource struct {
 	dataSourceID      uuid.UUID
 	cloudID           uuid.UUID
 	hubClient         client.WithWatch
+	namespace         string
 	generationID      atomic.Int32
 	AsyncChangeEvents chan<- *async.AsyncChangeEvent
 }
 
 // NewOCloudSiteDataSource creates a new instance of an OCloudSiteDataSource.
-func NewOCloudSiteDataSource(cloudID uuid.UUID, hubClient client.WithWatch) (*OCloudSiteDataSource, error) {
+func NewOCloudSiteDataSource(cloudID uuid.UUID, hubClient client.WithWatch, namespace string) (*OCloudSiteDataSource, error) {
 	if hubClient == nil {
 		return nil, fmt.Errorf("hubClient is required")
+	}
+	if namespace == "" {
+		return nil, fmt.Errorf("namespace is required")
 	}
 
 	return &OCloudSiteDataSource{
 		cloudID:   cloudID,
 		hubClient: hubClient,
+		namespace: namespace,
 	}, nil
 }
 
@@ -94,29 +99,11 @@ func (d *OCloudSiteDataSource) Watch(ctx context.Context) error {
 	}()
 
 	// Create a Reflector to watch OCloudSite objects
-	lister := cache.ListWatch{
-		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
-			var oCloudSiteList inventoryv1alpha1.OCloudSiteList
-			err := d.hubClient.List(ctx, &oCloudSiteList, &client.ListOptions{Raw: &options})
-			if err != nil {
-				return nil, fmt.Errorf("error listing ocloudsites: %w", err)
-			}
-			return &oCloudSiteList, nil
-		},
-		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
-			var oCloudSiteList inventoryv1alpha1.OCloudSiteList
-			w, err := d.hubClient.Watch(ctx, &oCloudSiteList, &client.ListOptions{Raw: &options})
-			if err != nil {
-				return nil, fmt.Errorf("error watching ocloudsites: %w", err)
-			}
-			return w, nil
-		},
-		DisableChunking: false,
-	}
+	lister := d.listWatch()
 
 	// Start the Reflector
 	store := async.NewReflectorStore(&inventoryv1alpha1.OCloudSite{})
-	reflector := cache.NewNamedReflector(oCloudSiteReflectorName, &lister, &inventoryv1alpha1.OCloudSite{}, store, time.Duration(0))
+	reflector := cache.NewNamedReflector(oCloudSiteReflectorName, lister, &inventoryv1alpha1.OCloudSite{}, store, time.Duration(0))
 	slog.InfoContext(ctx, "starting ocloudsite reflector")
 	go reflector.Run(stopCh)
 
@@ -125,6 +112,28 @@ func (d *OCloudSiteDataSource) Watch(ctx context.Context) error {
 	go store.Receive(ctx, d)
 
 	return nil
+}
+
+func (d *OCloudSiteDataSource) listWatch() *cache.ListWatch {
+	return &cache.ListWatch{
+		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
+			var oCloudSiteList inventoryv1alpha1.OCloudSiteList
+			err := d.hubClient.List(ctx, &oCloudSiteList, &client.ListOptions{Namespace: d.namespace, Raw: &options})
+			if err != nil {
+				return nil, fmt.Errorf("error listing ocloudsites: %w", err)
+			}
+			return &oCloudSiteList, nil
+		},
+		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
+			var oCloudSiteList inventoryv1alpha1.OCloudSiteList
+			w, err := d.hubClient.Watch(ctx, &oCloudSiteList, &client.ListOptions{Namespace: d.namespace, Raw: &options})
+			if err != nil {
+				return nil, fmt.Errorf("error watching ocloudsites: %w", err)
+			}
+			return w, nil
+		},
+		DisableChunking: false,
+	}
 }
 
 // HandleAsyncEvent handles an add/update/delete event received from the Reflector.
@@ -166,6 +175,11 @@ func (d *OCloudSiteDataSource) HandleSyncComplete(ctx context.Context, objectTyp
 
 // handleOCloudSiteWatchEvent handles an async event received for an OCloudSite CR
 func (d *OCloudSiteDataSource) handleOCloudSiteWatchEvent(ctx context.Context, site *inventoryv1alpha1.OCloudSite, eventType async.AsyncEventType) (uuid.UUID, error) {
+	if site.Namespace != d.namespace {
+		slog.DebugContext(ctx, "Ignoring OCloudSite outside the operator namespace", slog.String("namespace", site.Namespace))
+		return uuid.Nil, nil
+	}
+
 	slog.DebugContext(ctx, "handleOCloudSiteWatchEvent received", slog.String("name", site.Name), slog.String("type", eventType.String()))
 
 	// If CR is not ready (e.g., validation failed, parent missing), treat as deletion

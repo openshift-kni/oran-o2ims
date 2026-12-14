@@ -52,6 +52,7 @@ type HardwareDataSource struct {
 	cloudID           uuid.UUID
 	globalCloudID     uuid.UUID
 	hubClient         client.WithWatch
+	namespace         string
 	AsyncChangeEvents chan<- *async.AsyncChangeEvent
 }
 
@@ -80,15 +81,19 @@ const (
 
 // NewHardwareDataSource creates a hardware inventory data source that watches
 // BMH, HardwareData, and AllocatedNode CRs for changes.
-func NewHardwareDataSource(hubClient client.WithWatch, cloudID, globalCloudID uuid.UUID) (DataSource, error) {
+func NewHardwareDataSource(hubClient client.WithWatch, namespace string, cloudID, globalCloudID uuid.UUID) (DataSource, error) {
 	if hubClient == nil {
 		return nil, fmt.Errorf("hubClient is required")
+	}
+	if namespace == "" {
+		return nil, fmt.Errorf("namespace is required")
 	}
 
 	return &HardwareDataSource{
 		cloudID:       cloudID,
 		globalCloudID: globalCloudID,
 		hubClient:     hubClient,
+		namespace:     namespace,
 	}, nil
 }
 
@@ -446,7 +451,7 @@ func (d *HardwareDataSource) findAllocatedNodeForBMH(ctx context.Context, bmh *m
 // getPoolNameToUID builds a map of ResourcePool name → UID.
 func (d *HardwareDataSource) getPoolNameToUID(ctx context.Context) (map[string]string, error) {
 	var poolList inventoryv1alpha1.ResourcePoolList
-	if err := d.hubClient.List(ctx, &poolList); err != nil {
+	if err := d.hubClient.List(ctx, &poolList, client.InNamespace(d.namespace)); err != nil {
 		return nil, fmt.Errorf("failed to list ResourcePools: %w", err)
 	}
 	result := make(map[string]string, len(poolList.Items))
