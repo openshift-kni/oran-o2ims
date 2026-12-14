@@ -497,6 +497,9 @@ func controllerManagerCacheOptions(operatorNamespace string) cache.Options {
 		&hwmgmtv1alpha1.AllocatedNode{}:         operatorScoped,
 		&hwmgmtv1alpha1.NodeAllocationRequest{}: operatorScoped,
 		&inventoryv1alpha1.Inventory{}:          operatorScoped,
+		&inventoryv1alpha1.Location{}:           operatorScoped,
+		&inventoryv1alpha1.OCloudSite{}:         operatorScoped,
+		&inventoryv1alpha1.ResourcePool{}:       operatorScoped,
 		&networkingv1.Ingress{}:                 operatorScoped,
 		&networkingv1.NetworkPolicy{}:           operatorScoped,
 	}}

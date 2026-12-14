@@ -375,7 +375,7 @@ var _ = Describe("LocationDataSource Watch", Label("envtest"), func() {
 		eventChannel = make(chan *async.AsyncChangeEvent, 10)
 
 		var err error
-		ds, err = collector.NewLocationDataSource(testCloudID, newWatchClient())
+		ds, err = collector.NewLocationDataSource(testCloudID, newWatchClient(), testNamespace)
 		Expect(err).ToNot(HaveOccurred())
 
 		// Initialize the data source

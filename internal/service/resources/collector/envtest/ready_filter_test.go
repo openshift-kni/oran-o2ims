@@ -42,7 +42,7 @@ var _ = Describe("Ready Status Filtering", Label("envtest"), func() {
 			eventChannel = make(chan *async.AsyncChangeEvent, 10)
 
 			var err error
-			ds, err = collector.NewLocationDataSource(testCloudID, newWatchClient())
+			ds, err = collector.NewLocationDataSource(testCloudID, newWatchClient(), testNamespace)
 			Expect(err).ToNot(HaveOccurred())
 
 			ds.Init(testDSID, 0, eventChannel)
@@ -310,7 +310,7 @@ var _ = Describe("Ready Status Filtering", Label("envtest"), func() {
 			eventChannel = make(chan *async.AsyncChangeEvent, 10)
 
 			var err error
-			ds, err = collector.NewOCloudSiteDataSource(testCloudID, newWatchClient())
+			ds, err = collector.NewOCloudSiteDataSource(testCloudID, newWatchClient(), testNamespace)
 			Expect(err).ToNot(HaveOccurred())
 
 			ds.Init(testDSID, 0, eventChannel)
@@ -529,7 +529,7 @@ var _ = Describe("Ready Status Filtering", Label("envtest"), func() {
 			eventChannel = make(chan *async.AsyncChangeEvent, 10)
 
 			var err error
-			ds, err = collector.NewResourcePoolDataSource(testCloudID, newWatchClient())
+			ds, err = collector.NewResourcePoolDataSource(testCloudID, newWatchClient(), testNamespace)
 			Expect(err).ToNot(HaveOccurred())
 
 			ds.Init(testDSID, 0, eventChannel)
