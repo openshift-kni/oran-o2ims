@@ -28,6 +28,10 @@ func GetClusterTemplateRef(ctx context.Context, c client.Client, r *provisioning
 	}
 	clusterTemplate, err := GetClusterTemplate(ctx, c, reference)
 	if err != nil {
+		if apierrors.IsNotFound(err) {
+			// A missing referenced template is invalid provisioning input.
+			return nil, fmt.Errorf("invalid ClusterTemplate reference: %w", apierrors.NewBadRequest(err.Error()))
+		}
 		return nil, err
 	}
 	validated := meta.FindStatusCondition(clusterTemplate.Status.Conditions,

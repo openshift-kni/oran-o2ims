@@ -35,7 +35,7 @@ func TestClusterTemplateAdmissionErrorsIncludeNamespace(t *testing.T) {
 		reason metav1.StatusReason
 		code   int32
 	}{
-		{name: "not found", err: apierrors.NewNotFound(resource, name), reason: metav1.StatusReasonNotFound, code: http.StatusNotFound},
+		{name: "not found", err: apierrors.NewNotFound(resource, name), reason: metav1.StatusReasonBadRequest, code: http.StatusBadRequest},
 		{name: "forbidden", err: apierrors.NewForbidden(resource, name, fmt.Errorf("access denied")), reason: metav1.StatusReasonForbidden, code: http.StatusForbidden},
 	} {
 		for _, operation := range []admissionv1.Operation{admissionv1.Create, admissionv1.Update} {
@@ -68,7 +68,12 @@ func TestClusterTemplateAdmissionErrorsIncludeNamespace(t *testing.T) {
 				g.Expect(response.Result.Reason).To(Equal(tc.reason))
 				g.Expect(response.Result.Code).To(Equal(tc.code))
 				g.Expect(response.Result.Message).To(ContainSubstring(namespace + "/" + name))
-				g.Expect(response.Result.Details.Name).To(Equal(name))
+				if tc.reason == metav1.StatusReasonBadRequest {
+					g.Expect(response.Result.Details).To(BeNil())
+				} else {
+					g.Expect(response.Result.Details).ToNot(BeNil())
+					g.Expect(response.Result.Details.Name).To(Equal(name))
+				}
 			})
 		}
 	}

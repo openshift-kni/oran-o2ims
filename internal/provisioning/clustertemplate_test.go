@@ -100,11 +100,12 @@ var _ = Describe("GetClusterTemplateRef", func() {
 		Expect(gets).To(Equal([]client.ObjectKey{{Namespace: ctNamespace, Name: tName + "." + tVersion}}))
 	})
 
-	It("returns not found when the template exists only in another namespace", func() {
+	It("rejects the reference when the template exists only in another namespace", func() {
 		pr.Spec.TemplateName = "different-templates~" + tName
 		got, err := GetClusterTemplateRef(context.Background(), fakeClient, pr)
 		Expect(err).To(HaveOccurred())
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		Expect(apierrors.IsBadRequest(err)).To(BeTrue())
+		Expect(apierrors.IsNotFound(err)).To(BeFalse())
 		Expect(err.Error()).To(ContainSubstring("different-templates/" + ct.Name))
 		Expect(got).To(BeNil())
 	})
@@ -113,7 +114,8 @@ var _ = Describe("GetClusterTemplateRef", func() {
 		pr.Spec.TemplateVersion = "v2"
 		got, err := GetClusterTemplateRef(context.Background(), fakeClient, pr)
 		Expect(err).To(HaveOccurred())
-		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+		Expect(apierrors.IsBadRequest(err)).To(BeTrue())
+		Expect(apierrors.IsNotFound(err)).To(BeFalse())
 		Expect(got).To(BeNil())
 	})
 
