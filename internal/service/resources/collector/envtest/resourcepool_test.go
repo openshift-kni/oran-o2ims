@@ -40,7 +40,7 @@ var _ = Describe("ResourcePoolDataSource Watch", Label("envtest"), func() {
 		eventChannel = make(chan *async.AsyncChangeEvent, 10)
 
 		var err error
-		ds, err = collector.NewResourcePoolDataSource(testCloudID, newWatchClient())
+		ds, err = collector.NewResourcePoolDataSource(testCloudID, newWatchClient(), testNamespace)
 		Expect(err).ToNot(HaveOccurred())
 
 		// Initialize the data source
