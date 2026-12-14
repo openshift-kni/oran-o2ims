@@ -35,19 +35,24 @@ type LocationDataSource struct {
 	dataSourceID      uuid.UUID
 	cloudID           uuid.UUID
 	hubClient         client.WithWatch
+	namespace         string
 	generationID      atomic.Int32
 	AsyncChangeEvents chan<- *async.AsyncChangeEvent
 }
 
 // NewLocationDataSource creates a new instance of a LocationDataSource.
-func NewLocationDataSource(cloudID uuid.UUID, hubClient client.WithWatch) (*LocationDataSource, error) {
+func NewLocationDataSource(cloudID uuid.UUID, hubClient client.WithWatch, namespace string) (*LocationDataSource, error) {
 	if hubClient == nil {
 		return nil, fmt.Errorf("hubClient is required")
+	}
+	if namespace == "" {
+		return nil, fmt.Errorf("namespace is required")
 	}
 
 	return &LocationDataSource{
 		cloudID:   cloudID,
 		hubClient: hubClient,
+		namespace: namespace,
 	}, nil
 }
 
@@ -95,29 +100,11 @@ func (d *LocationDataSource) Watch(ctx context.Context) error {
 	}()
 
 	// Create a Reflector to watch Location objects
-	lister := cache.ListWatch{
-		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
-			var locationList inventoryv1alpha1.LocationList
-			err := d.hubClient.List(ctx, &locationList, &client.ListOptions{Raw: &options})
-			if err != nil {
-				return nil, fmt.Errorf("error listing locations: %w", err)
-			}
-			return &locationList, nil
-		},
-		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
-			var locationList inventoryv1alpha1.LocationList
-			w, err := d.hubClient.Watch(ctx, &locationList, &client.ListOptions{Raw: &options})
-			if err != nil {
-				return nil, fmt.Errorf("error watching locations: %w", err)
-			}
-			return w, nil
-		},
-		DisableChunking: false,
-	}
+	lister := d.listWatch()
 
 	// Start the Reflector
 	store := async.NewReflectorStore(&inventoryv1alpha1.Location{})
-	reflector := cache.NewNamedReflector(locationReflectorName, &lister, &inventoryv1alpha1.Location{}, store, time.Duration(0))
+	reflector := cache.NewNamedReflector(locationReflectorName, lister, &inventoryv1alpha1.Location{}, store, time.Duration(0))
 	slog.InfoContext(ctx, "starting location reflector")
 	go reflector.Run(stopCh)
 
@@ -126,6 +113,28 @@ func (d *LocationDataSource) Watch(ctx context.Context) error {
 	go store.Receive(ctx, d)
 
 	return nil
+}
+
+func (d *LocationDataSource) listWatch() *cache.ListWatch {
+	return &cache.ListWatch{
+		ListWithContextFunc: func(ctx context.Context, options metav1.ListOptions) (runtime.Object, error) {
+			var locationList inventoryv1alpha1.LocationList
+			err := d.hubClient.List(ctx, &locationList, &client.ListOptions{Namespace: d.namespace, Raw: &options})
+			if err != nil {
+				return nil, fmt.Errorf("error listing locations: %w", err)
+			}
+			return &locationList, nil
+		},
+		WatchFuncWithContext: func(ctx context.Context, options metav1.ListOptions) (watch.Interface, error) {
+			var locationList inventoryv1alpha1.LocationList
+			w, err := d.hubClient.Watch(ctx, &locationList, &client.ListOptions{Namespace: d.namespace, Raw: &options})
+			if err != nil {
+				return nil, fmt.Errorf("error watching locations: %w", err)
+			}
+			return w, nil
+		},
+		DisableChunking: false,
+	}
 }
 
 // HandleAsyncEvent handles an add/update/delete event received from the Reflector.
@@ -167,6 +176,11 @@ func (d *LocationDataSource) HandleSyncComplete(ctx context.Context, objectType 
 
 // handleLocationWatchEvent handles an async event received for a Location CR
 func (d *LocationDataSource) handleLocationWatchEvent(ctx context.Context, location *inventoryv1alpha1.Location, eventType async.AsyncEventType) (uuid.UUID, error) {
+	if location.Namespace != d.namespace {
+		slog.DebugContext(ctx, "Ignoring Location outside the operator namespace", slog.String("namespace", location.Namespace))
+		return uuid.Nil, nil
+	}
+
 	slog.DebugContext(ctx, "handleLocationWatchEvent received", slog.String("name", location.Name), slog.String("type", eventType.String()))
 
 	// If CR is not ready (e.g., validation failed, parent missing), treat as deletion
