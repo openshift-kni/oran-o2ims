@@ -26,3 +26,6 @@ updates:
     oapi-codegen:
      patterns: ["github.com/oapi-codegen/*"]
      update-types: ["major", "minor", "patch"]
+    pgx:
+     patterns: ["github.com/pashagolub/pgxmock/v6", "github.com/jackc/pgx/v5", "github.com/stephenafamo/bob"]
+     update-types: ["major", "minor", "patch"]

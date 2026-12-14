@@ -15,7 +15,6 @@ package runtime
 
 import (
 	"encoding"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -191,19 +190,36 @@ func BindStyledParameterWithOptions(style string, paramName string, value string
 		return bindSplitPartsToDestinationArray(parts, dest)
 	}
 
-	// For primitive types, only label and matrix styles need prefix stripping
-	// via splitStyledParameter. Simple and form styles can bind the raw value
-	// directly — splitting on commas would incorrectly reject primitive values
-	// that contain commas (see https://github.com/oapi-codegen/runtime/issues/114).
-	if style == "label" || style == "matrix" {
-		parts, err := splitStyledParameter(style, opts.Explode, false, paramName, value)
-		if err != nil {
-			return fmt.Errorf("error splitting parameter '%s': %w", paramName, err)
+	// For primitive types, only label and matrix styles carry a prefix that
+	// has to be stripped. The value is never split: a scalar's value is data,
+	// so a delimiter inside it (which the encoder percent-escapes and the
+	// router decodes before we see it) must survive binding. Splitting here
+	// rejected valid values such as "big,red" or "big.red", see
+	// https://github.com/oapi-codegen/runtime/issues/114 and
+	// https://github.com/oapi-codegen/runtime/issues/175.
+	switch style {
+	case "label":
+		// Both exploded and non-exploded labels are ".value".
+		if !strings.HasPrefix(value, ".") {
+			return fmt.Errorf("error splitting parameter '%s': invalid format for label parameter '%s', should start with '.'", paramName, paramName)
 		}
-		if len(parts) != 1 {
-			return fmt.Errorf("parameter '%s': expected single value, got %d parts", paramName, len(parts))
+		value = value[1:]
+	case "matrix":
+		// Both exploded and non-exploded matrix scalars are ";name=value".
+		prefix := ";" + paramName + "="
+		if opts.Explode {
+			// The exploded splitter has always tolerated a missing "name="
+			// on a value, so only the leading ';' is required here.
+			if !strings.HasPrefix(value, ";") {
+				return fmt.Errorf("error splitting parameter '%s': invalid format for matrix parameter '%s', should start with ';'", paramName, paramName)
+			}
+			value = strings.TrimPrefix(value[1:], paramName+"=")
+		} else {
+			if !strings.HasPrefix(value, prefix) {
+				return fmt.Errorf("error splitting parameter '%s': expected parameter '%s' to start with %s", paramName, paramName, prefix)
+			}
+			value = strings.TrimPrefix(value, prefix)
 		}
-		value = parts[0]
 	}
 	return BindStringToObjectWithOptions(value, dest, BindStringToObjectOptions{
 		Type:   opts.Type,
@@ -363,7 +379,7 @@ func bindSplitPartsToDestinationStruct(paramName string, parts []string, explode
 		}
 	}
 	jsonParam := "{" + strings.Join(fields, ",") + "}"
-	err := json.Unmarshal([]byte(jsonParam), dest)
+	err := JSONUnmarshal([]byte(jsonParam), dest)
 	if err != nil {
 		return fmt.Errorf("error binding parameter %s fields: %w", paramName, err)
 	}
@@ -515,11 +531,15 @@ func BindQueryParameterWithOptions(style string, explode bool, required bool, pa
 				// try to bind field by field.
 				var fieldsPresent bool
 				fieldsPresent, err = bindParamsToExplodedObject(paramName, queryParams, output)
-				// If no fields were set, and there is no error, we will not fall
-				// through to assign the destination. An absent required
-				// parameter is an error, matching the slice and primitive cases
-				// above; this also covers scalar struct types such as
-				// types.Date and time.Time.
+				// A field which is present but can't be bound is an error,
+				// and must not be mistaken for an absent parameter.
+				if err != nil {
+					return err
+				}
+				// If no fields were set, we will not fall through to assign
+				// the destination. An absent required parameter is an error,
+				// matching the slice and primitive cases above; this also
+				// covers scalar struct types such as types.Date and time.Time.
 				if !fieldsPresent {
 					if required {
 						return &RequiredParameterError{ParamName: paramName}
@@ -762,6 +782,11 @@ func BindRawQueryParameter(style string, explode bool, required bool, paramName 
 			case reflect.Struct:
 				var fieldsPresent bool
 				fieldsPresent, err = bindParamsToExplodedObject(paramName, queryParams, output)
+				// A field which is present but can't be bound is an error,
+				// and must not be mistaken for an absent parameter.
+				if err != nil {
+					return err
+				}
 				// An absent required parameter is an error, matching the slice
 				// and primitive cases above; this also covers scalar struct
 				// types such as types.Date and time.Time.
@@ -927,6 +952,17 @@ func bindParamsToExplodedObject(paramName string, values url.Values, dest interf
 		// At this point, we look up field name in the parameter list.
 		fieldVal, found := values[fieldName]
 		if found {
+			// An array property of an exploded object is serialized the same
+			// way as a top level exploded array: the property name repeats
+			// once per element.
+			if isExplodedObjectArrayField(fieldT.Type) {
+				err := bindExplodedObjectArrayField(fieldVal, v.Field(i))
+				if err != nil {
+					return false, fmt.Errorf("could not bind query arg '%s' to request object: %s'", paramName, err)
+				}
+				fieldsPresent = true
+				continue
+			}
 			if len(fieldVal) != 1 {
 				return false, fmt.Errorf("field '%s' specified multiple times for param '%s'", fieldName, paramName)
 			}
@@ -938,6 +974,43 @@ func bindParamsToExplodedObject(paramName string, values url.Values, dest interf
 		}
 	}
 	return fieldsPresent, nil
+}
+
+// isExplodedObjectArrayField reports whether a field of an exploded object
+// binds as an array, taking one element from each occurrence of its name in
+// the query string. That is any slice, or pointer to a slice, apart from the
+// ones which bind from a single string: byte slices, and types which do their
+// own parsing via Binder or encoding.TextUnmarshaler.
+func isExplodedObjectArrayField(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Slice || isByteSlice(t) {
+		return false
+	}
+	pt := reflect.PointerTo(t)
+	return !pt.Implements(reflect.TypeFor[Binder]()) &&
+		!pt.Implements(reflect.TypeFor[encoding.TextUnmarshaler]())
+}
+
+// bindExplodedObjectArrayField binds one query string value per element into
+// field, which must satisfy isExplodedObjectArrayField. A nil pointer field
+// is allocated, and the field is left untouched on error.
+func bindExplodedObjectArrayField(values []string, field reflect.Value) error {
+	t := field.Type()
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	slice := reflect.New(t)
+	if err := bindSplitPartsToDestinationArray(values, slice.Interface()); err != nil {
+		return err
+	}
+	if field.Kind() == reflect.Pointer {
+		field.Set(slice)
+	} else {
+		field.Set(slice.Elem())
+	}
+	return nil
 }
 
 // indirect

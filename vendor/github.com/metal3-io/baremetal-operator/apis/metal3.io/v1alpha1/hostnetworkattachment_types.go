@@ -22,8 +22,10 @@ import (
 // HostNetworkAttachmentRef references a HostNetworkAttachment for interface configuration.
 type HostNetworkAttachmentRef struct {
 	// Name of the HostNetworkAttachment resource
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
-	Name string `json:"name,omitempty"`
+	Name string `json:"name"`
 
 	// Namespace of the HostNetworkAttachment (defaults to BMH namespace)
 	// +optional
@@ -74,8 +76,8 @@ type HostNetworkAttachmentSpec struct {
 }
 
 // HostNetworkAttachment defines switchport configuration for BMH network interfaces.
-// Spec fields are mutable when no BMH references the attachment, immutable when in use.
 // +kubebuilder:object:root=true
+// +kubebuilder:resource:shortName=hna
 // +kubebuilder:subresource:status
 // +kubebuilder:printcolumn:name="Mode",type="string",JSONPath=".spec.mode",description="Switchport mode"
 // +kubebuilder:printcolumn:name="Native VLAN",type="integer",JSONPath=".spec.nativeVLAN",description="Native VLAN ID"

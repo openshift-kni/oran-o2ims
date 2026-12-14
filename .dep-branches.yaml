@@ -1,3 +1,4 @@
+---
 # Target branches for pseudo-version (non-semver) go.mod dependencies.
 # These dependencies use commit-pinned versions (v0.0.0-<timestamp>-<hash>)
 # that dependabot cannot track. This file maps each module to the branch
@@ -31,9 +32,11 @@ dependencies:
     repo: stolostron/multicluster-observability-operator
 
   - module: github.com/stolostron/siteconfig
-    branch: release-2.17
+    # Use the HostNetworkAttachment merge until both dependencies have official releases.
+    branch: 81383f045fbb48f40d51720502a3d10756cb49bb
     repo: stolostron/siteconfig
     alignWith:
+      - github.com/metal3-io/baremetal-operator/apis
       - github.com/openshift/hive/apis
       - github.com/openshift/assisted-service/api
       - github.com/openshift/assisted-service/models
