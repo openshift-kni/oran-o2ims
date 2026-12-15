@@ -42,7 +42,10 @@ change-history: "#appendix-b-document-version-history"
       - [5.2.1.7 Dictionary REST contract](#5217-dictionary-rest-contract)
       - [5.2.1.8 Event identity, storage, and coverage](#5218-event-identity-storage-and-coverage)
     - [5.2.2 Purge Alarms + Task Operations (M-11, M-12, M-13)](#522-purge-alarms--task-operations-m-11-m-12-m-13)
-      - [5.2.2.1 DB Schema additions: purge + task operations (M-11, M-12, M-13)](#5221-db-schema-additions-purge--task-operations-m-11-m-12-m-13)
+      - [5.2.2.1 Purge request forms](#5221-purge-request-forms)
+      - [5.2.2.2 Firing alarms when IDs and a time window are combined](#5222-firing-alarms-when-ids-and-a-time-window-are-combined)
+      - [5.2.2.3 Async task model](#5223-async-task-model)
+      - [5.2.2.4 DB Schema additions: purge + task operations (M-11, M-12, M-13)](#5224-db-schema-additions-purge--task-operations-m-11-m-12-m-13)
 - [6. Phased Implementation](#6-phased-implementation)
 - [7. Verification Plan](#7-verification-plan)
 - [Appendix A: Spec Reference Mapping](#appendix-a-spec-reference-mapping)
@@ -302,8 +305,8 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 > **Implementation note:** Several fields are marked `P=M` (mandatory) with
 > cardinality `0..1`. This is standard O-RAN convention: `P=M` means the JSON
 > key must always be present in the serialized response; cardinality `0..1`
-> means the value may be null (e.g., `alarmClearedTime` is null until the
-> alarm clears). Serialize these fields as `null` when the value is absent,
+> means the value may be null (e.g., `alarmAcknowledgeTime` before
+> acknowledgement). Serialize these fields as `null` when the value is absent,
 > not by omitting the key.
 
 Changes required from our current implementation:
@@ -767,17 +770,107 @@ reviewed mapping.
 > `202 Accepted` with a `Location` header pointing at a Task Operation Occurrence
 > that the consumer then polls via `GET /taskOperations/{id}`.
 
-**Data types (spec §3.3.6.2.6–7):**
+**Alarm lifecycle at a glance.** The service tracks the source alert's
+condition, consumer acknowledgement, and clearing as follows:
 
-- `PurgeRequest`: `alarmRecordId: string[]` (0..N) and/or `purgeConditions
-  {startWindowTime?, endWindowTime}`, where both window bounds are measured
-  against **`alarmClearedTime`**. At least one of `alarmRecordId` /
-  `purgeConditions` must be present; when both are given, apply the **intersection**
-  (purge conditions scoped to the listed records).
-- `TaskOperationInfo`: `id`, `operationState {PROCESSING | COMPLETED | FAILED |
-  ROLLED_BACK}`, `stateEnteredTime`, `startTime`, `operation {PURGE}`,
-  `operationParams` (the originating `PurgeRequest`), `error` (ProblemDetails;
-  present when `operationState == FAILED`).
+| Concept | Meaning | What updates it in this implementation | V13 client view |
+|---------|---------|----------------------------------------|-----------------|
+| Status | Whether the source alert is active: internal `alarm_event_record.alarm_status` is `firing` or `resolved`. | Copy each Alertmanager alert's `status`. A nonempty full sync can mark a missing alert `resolved`. | No v13 `alarmStatus` field. |
+| Acknowledge | A consumer acknowledges the alarm record; the source alert can still be firing. | A consumer PATCH sets `alarm_event_record.alarm_acknowledged` and its acknowledgement time. | `alarmAcknowledged`, `alarmAcknowledgeTime`, and an `ACKNOWLEDGE` notification. |
+| Clear | Monitoring no longer reports the alert as active; the record remains. | Alertmanager sends `resolved`, or a nonempty full sync finds the alert absent. The service sets clear time and severity `CLEARED`. | `alarmClearedTime`, `perceivedSeverity = CLEARED` (5), and a `CLEAR` notification. |
+
+The configured webhook sets `send_resolved: true`. The alarms service uses each
+`alerts[]` entry's `status`; it does not use the webhook's top-level `status`
+for the individual alarm record.
+
+A typical alarm occurrence follows these steps:
+
+1. **Fire (`NEW`).** The alarms service receives a firing alert and creates an
+   `alarm_event_record` with `alarm_event_record.alarm_status = 'firing'`,
+   `alarm_event_record.alarm_acknowledged = false`, and `alarmRaisedTime` set.
+2. **Change (`CHANGE`, optional).** While the alert is firing, a change to a
+   tracked attribute of an unacknowledged record can update it and produce a
+   `CHANGE` notification. The alert remains `firing`.
+3. **Acknowledge (`ACKNOWLEDGE`, optional).** A consumer may acknowledge the
+   record. This sets `alarm_event_record.alarm_acknowledged` and its
+   acknowledgement time, but neither stops the source alert nor sets
+   `alarmClearedTime`. Acknowledgement is not required before clearing.
+4. **Clear (`CLEAR`).** When the source alert resolves, the alarms service sets
+   `alarm_event_record.alarm_status = 'resolved'` and `alarmClearedTime`, and
+   produces a `CLEAR` notification. This happens whether or not the alarm was
+   acknowledged. The resolved record remains until retention or purge removes
+   it; clearing and purging are separate actions.
+
+The `NEW`, `CHANGE`, `ACKNOWLEDGE`, and `CLEAR` are v13 notification event types
+(§3.3.5.1.2), not values of `alarm_event_record.alarm_status` available via subscriptions. V13 defines
+consumer acknowledgement and manual clearing as distinct service operations
+(§2.1.3.1.2.2–3). Both use `PATCH` on an individual Alarm Record, with each
+request limited to one modification type (§3.3.4.3.3.4). The public
+`AlarmEventRecord` fields are specified in §3.3.6.2.2,
+Table 3.3.6.2.2-1.
+
+> **Clear and purge are separate.** Current catalog definitions use
+> `AUTOMATIC` clearing: the alarms service clears their event records when the
+> source alert resolves, and the records remain until retention or purge. The
+> existing `PATCH /alarms/{id}` route accepts acknowledgement but returns `409`
+> for a client request to clear an alarm (`perceivedSeverity: 5`).
+> `POST /alarms/purge` is proposed in PR 4 and is not available yet. Once
+> implemented, it will delete eligible resolved records or hide acknowledged
+> firing records; purge does not clear the source alert.
+
+This is new M-13 behavior: PR 4 adds `purged` and `purged_at` columns to
+`alarm_event_record`. For an acknowledged firing alarm, the purge worker sets
+them instead of deleting the row. Alarm GETs hide the row, the outbox trigger
+prevents new outbox entries for it, and Alertmanager sync preserves the flag. Normal
+retention removes the row after the alert resolves. `purged` is not another
+`alarm_status` value.
+
+**V13 data-type contract (spec §3.3.6.2.6, Table 3.3.6.2.6-1, and
+§3.3.6.2.7, Table 3.3.6.2.7-1).** The spec marks each attribute below `P=M`;
+its cardinality and conditional rules determine when it appears in a request
+or response.
+
+| Type and attribute | V13 type | Card. | PR 4 behavior |
+|--------------------|----------|-------|---------------|
+| `PurgeRequest.alarmRecordId` | String | 0..N | Optional list of alarm record IDs; the OpenAPI draft uses UUID-formatted strings. |
+| `PurgeRequest.purgeConditions` | Structure | 0..1 | Optional time window; intersects `alarmRecordId` when both are supplied. |
+| `purgeConditions.startWindowTime` | DateTime | 0..1 | Optional lower bound on `alarmClearedTime`. |
+| `purgeConditions.endWindowTime` | DateTime | 1 within `purgeConditions` | Required upper bound on `alarmClearedTime` when a window is supplied. |
+| `TaskOperationInfo.id` | Identifier | 1 | Task ID contained in the `Location` URI. |
+| `TaskOperationInfo.operationState` | Enum | 1 | `PROCESSING`, `COMPLETED`, or `FAILED`; v13 also permits `ROLLED_BACK`, which this workflow does not produce. |
+| `TaskOperationInfo.stateEnteredTime` | DateTime | 1 | Update when the task enters each state. |
+| `TaskOperationInfo.startTime` | DateTime | 1 | Set when the task is accepted and enters `PROCESSING`. |
+| `TaskOperationInfo.operation` | Enum | 1 | `PURGE`. |
+| `TaskOperationInfo.operationParams` | Object | 0..1 | Original `PurgeRequest`; required on individual GET, selectable on list GET. |
+| `TaskOperationInfo.error` | ProblemDetails | 0..1 | Required when `FAILED` unless excluded by a field selector; an individual GET includes it. |
+
+V13 requires at least one of `alarmRecordId` or `purgeConditions`; when both
+are present, the selectors intersect. Both window bounds refer to
+`alarmClearedTime`. For an end-only window, v13 considers alarms cleared
+"older than" `endWindowTime`. This proposal uses the half-open interval
+**`[startWindowTime, endWindowTime)`**:
+`startWindowTime <= alarmClearedTime < endWindowTime`. If the start is omitted,
+use `alarmClearedTime < endWindowTime`. V13 does not specify the inclusivity
+of a two-sided window. The half-open interval, resolved-status filter, global
+`409` serialization, and soft-purge storage are implementation policies
+detailed below. See [Purge request forms](#5221-purge-request-forms) for the
+selector cases.
+
+**Window example.** For a 10:00–11:00 window,
+`10:00 <= alarmClearedTime < 11:00` includes an alarm cleared at 10:00 but
+excludes one cleared at 11:00.
+
+**Invalid window.** If `startWindowTime` is later than `endWindowTime` (for
+example, 11:00 followed by 10:00 on the same day), reject the POST with
+`400 Bad Request` and `ProblemDetails` before creating a task; no alarm is
+purged, even if the request also lists alarm IDs. V13 §3.3.4.7.3.1,
+Table 3.3.4.7.3.1-2 does not prescribe a response for reversed bounds but
+permits common 4xx/5xx errors. Its referenced
+[ETSI GS NFV-SOL 013 v3.3.1 §6.4](https://www.etsi.org/deliver/etsi_gs/NFV-SOL/001_099/013/03.03.01_60/gs_NFV-SOL013v030301p.pdf#page=18)
+defines `400` with `ProblemDetails` for invalid client input. Using `400` for
+this case is this proposal's validation choice.
+
+##### 5.2.2.1 Purge request forms
 
 **Eligibility — authoritative source: O-RAN.WG6.ORCH-USE-CASES R003-v10.00,
 clause 3.7.13** ([download id=672](https://specifications.o-ran.org/download?id=672)):
@@ -791,6 +884,65 @@ Mapped to our schema:
 - **Never eligible:** `alarm_status = 'firing'` AND `alarm_acknowledged = false`
 - A request naming only non-existent/ineligible records is a **no-op success**
   (3.7.13 "no alarms matching the request" exception), not an error.
+
+| Request | Current proposal |
+|---------|------------------|
+| IDs only | Delete resolved alarms; mark acknowledged firing alarms as purged and hide them; leave unacknowledged firing alarms untouched. Missing or ineligible IDs yield a successful no-op. |
+| Time window only | Require `endWindowTime` (start optional). Select resolved alarms whose `alarmClearedTime` is in `[startWindowTime, endWindowTime)`; without a start, require `alarmClearedTime < endWindowTime`. |
+| IDs and time window | Select listed IDs that are resolved and whose `alarmClearedTime` matches the window. See [Firing alarms when IDs and a time window are combined](#5222-firing-alarms-when-ids-and-a-time-window-are-combined). |
+| Neither selector, or a window without an end | Reject the request with `400 Bad Request` before creating a task. |
+| Start later than end | Reject the request with `400 Bad Request` before creating a task, even when IDs are supplied. |
+
+##### 5.2.2.2 Firing alarms when IDs and a time window are combined
+
+An ID and time-window purge selects only records with:
+
+1. An ID listed in `alarmRecordId`.
+2. `alarm_status = 'resolved'`.
+3. `alarmClearedTime` within the requested window.
+
+V13 §3.3.6.2.6 measures the window against the time the alarm was cleared; it
+does not explicitly require a `resolved` status check. This proposal adds the
+check so a provisional `endsAt` copied from a firing webhook cannot count as a
+clear time. An acknowledged firing alarm can be soft-purged by an IDs-only
+request, but a combined request cannot select it: its ID satisfies condition 1
+while its firing status fails condition 2. A valid combined request still
+processes any other eligible alarms in the intersection. If none match, the
+task completes successfully without changing any alarm. The `202` response
+body is empty and `TaskOperationInfo` has no per-alarm result field;
+`COMPLETED` means the request was processed, not that every listed ID was
+purged.
+
+V13 §3.3.6.2.2 describes `alarmClearedTime` as the time the alarm was cleared
+and requires it when the record has been cleared; it does not explicitly
+require null while firing. The webhook converter currently copies any nonzero
+Alertmanager `endsAt` into `alarm_cleared_time`, even for a firing alert. The
+periodic API sync converter omits `EndsAt` for firing alerts, so a firing row
+may have a provisional timestamp or null. Purge does not change either
+converter. The `resolved` filter above excludes firing alarms from time-window
+purges in both cases.
+
+Example:
+
+> Suppose a firing webhook for alert A arrives
+> at 10:00 with `endsAt = 10:30`; the converter stores 10:30 in
+> `alarm_cleared_time`. A resolves at 10:10, but its resolved webhook is missed.
+> At 10:12, a full Alertmanager API sync returns another alert but not A, so
+> `ResolveStaleAlarmEventCaaSRecord` marks A `resolved`. Its current
+> `CASE WHEN alarm_cleared_time IS NULL` logic preserves 10:30. A purge window
+> of `[10:00, 10:15)` would then miss A, although the service detected its
+> resolution at 10:12.
+
+To fix that scenario:
+
+Change the stale resolver to set `alarm_cleared_time` to the detection time
+whenever it transitions a firing record to resolved, even if the column already
+contains a timestamp. Without a resolved alert, the exact source clear time is
+unavailable. Add a repository unit test that asserts the generated `UPDATE`
+assigns the detection time unconditionally, so a nonnull provisional timestamp
+cannot be retained. Checking only the bound time would miss the current `CASE
+WHEN alarm_cleared_time IS NULL` behavior. A resolved webhook or API alert that
+supplies `endsAt` still uses that value through the normal upsert.
 
 **Resurrection problem and suppression (M-13).**
 `alarm_event_record` is a projection continuously reconciled from Alertmanager
@@ -811,10 +963,11 @@ without resurrection, purge is split by state:
   because the row still exists, the next sync's upsert takes the `ON CONFLICT
   DoUpdate` branch (not INSERT), so no spurious `NEW` is emitted and the
   acknowledgement is preserved. The row is excluded from the Alarm List
-  (`GET /alarms`; `GET /alarms/{id}` → `404`), its outbox notifications are
-  suppressed (`manage_alarm_event` BEFORE trigger: `IF NEW.purged THEN
-  should_create_data_change_event := FALSE`), and it is reclaimed by normal
-  retention once the alert finally clears upstream.
+  (`GET /alarms`; `GET /alarms/{id}` → `404`). The `manage_alarm_event` BEFORE
+  trigger sets `should_create_data_change_event := FALSE` when `NEW.purged`,
+  preventing new outbox entries; snapshots queued before the purge may still
+  be delivered. Normal retention reclaims the row after the alert clears and
+  the retention period expires.
 
 > **Alternative considered — tombstone table.** A separate
 > `alarm_purge_tombstone (fingerprint, alarm_raised_time)` with a `NOT EXISTS`
@@ -823,20 +976,27 @@ without resurrection, purge is split by state:
 > firing alert cannot have its storage reclaimed anyway (it would be resent), so
 > soft-purge is both simpler and more honest about what is reclaimable.
 
-**Async task model (spec §3.3.4.7–3.3.4.9):**
+##### 5.2.2.3 Async task model
 
-1. `PurgeAlarms` handler validates the body (oneOf present; `endWindowTime`
-   required when `purgeConditions` is set), atomically creates a `task_operation`
-   row in state `PROCESSING`, starts a background worker, and returns `202` with
+The task model follows v13 §§3.3.4.7–3.3.4.9:
+
+1. `PurgeAlarms` handler validates the body (at least one selector present;
+   `endWindowTime` required when `purgeConditions` is set; start cannot be later
+   than end).
+   Invalid requests return `400` before task creation. For valid requests, it
+   atomically creates a `task_operation` row in state `PROCESSING`, starts a
+   background worker, and returns `202` with
    `Location: {baseURL}/taskOperations/{id}`.
 2. **Worker** runs under `AlarmsServer.Wg` (graceful-shutdown drain) holding a
    **session-scoped advisory lock** `pg_advisory_lock(hash(task_id))` so only one
    replica executes a given task; on success → `COMPLETED`, on error → `FAILED`
    with populated `error`.
-3. **Concurrency / 409:** a `UNIQUE` partial index on `(operation) WHERE
-   operation_state = 'PROCESSING'` guarantees at most one active purge; a
-   concurrent accept hits a unique violation → `409 Conflict` ("another task
-   operation is ongoing on the affected resources", spec §3.3.4.7.3.1).
+3. **Concurrency / 409:** only one purge task may be `PROCESSING` at a time.
+   The `UNIQUE` partial index on `(operation) WHERE operation_state =
+   'PROCESSING'` enforces this service-wide limit. While a purge is processing,
+   every new purge request returns `409 Conflict`, even if it selects unrelated
+   alarms. This proposal uses a global serialization policy; spec §3.3.4.7.3.1
+   describes an ongoing task on the affected resources as a typical conflict.
 4. **Restart recovery:** on startup — and periodically via the retention ticker —
    scan `PROCESSING` tasks and, for each, `pg_try_advisory_lock(hash(task_id))`.
    If acquired, no replica is running it, so **resume** it (purge is idempotent:
@@ -864,7 +1024,9 @@ individual reads).
 The monitoring `reader-role` already grants `get` on
 `/O2ims_infrastructureMonitoring/*` (a wildcard, unlike the enumerated inventory
 paths), so both **`GET /taskOperations`** and **`GET /taskOperations/{id}`** are
-already covered — no change required, though they may be enumerated for clarity.
+already covered for readers. A caller with only the `o2ims-maintainer` group
+cannot use that reader grant to poll a purge task it created. Grant those two
+GET paths to `maintainer-role` as well.
 **`POST /alarms/purge`** is *not* covered today: `reader-role`'s wildcard is
 `get`-only and `maintainer-role`'s `/alarms/*` rule grants only `patch`. HTTP
 `POST` maps to the `create` verb (as `CreateSubscription` does), so a new,
@@ -877,33 +1039,45 @@ owns alarm mutations via `PatchAlarm`):
   - /O2ims_infrastructureMonitoring/v2/alarms/purge
   verbs:
   - create
+- nonResourceURLs:
+  - /O2ims_infrastructureMonitoring/v2/taskOperations
+  - /O2ims_infrastructureMonitoring/v2/taskOperations/*
+  verbs:
+  - get
 ```
 
 `admin-role` inherits this through role aggregation. No change is needed in
 `oran_o2ims_oauth_role_bindings.yaml` (maintainer-role is already bound). In
-`openapi.yaml`, annotate `security` as `role:o2ims-admin` + `role:o2ims-maintainer`
-for purge (matching `PatchAlarm`), and `role:o2ims-admin` + `role:o2ims-reader`
-for the task-operation GETs (matching `GetAlarms`).
+`openapi.yaml`, annotate `security` as `role:o2ims-admin` and
+`role:o2ims-maintainer` for purge (matching `PatchAlarm`). For task-operation
+GETs, list `role:o2ims-admin`, `role:o2ims-reader`, and
+`role:o2ims-maintainer` so the creator can poll.
 
-##### 5.2.2.1 DB Schema additions: purge + task operations (M-11, M-12, M-13)
+##### 5.2.2.4 DB Schema additions: purge + task operations (M-11, M-12, M-13)
 
 **`alarm_event_record`** — add soft-purge state (modify the existing
 `000002_create_alarm_event_record_table` baseline in place, per AGENTS.md):
 
 | Column | Type | Nullable | Change |
 |--------|------|----------|--------|
-| `purged` | BOOLEAN NOT NULL DEFAULT FALSE | NO | **Add** — soft-purge flag for acknowledged-active alarms; excluded from Alarm List and from outbox |
+| `purged` | BOOLEAN NOT NULL DEFAULT FALSE | NO | **Add** — soft-purge flag for acknowledged-active alarms; hidden from Alarm GETs and suppresses new outbox entries |
 | `purged_at` | TIMESTAMPTZ | YES | **Add** — when the row was soft-purged (observability) |
 
 Associated changes: `GET /alarms` and `GET /alarms/{id}` filter `purged = false`;
-the upsert `DoUpdate` SET list must **not** reset `purged`; the
-`manage_alarm_event` BEFORE trigger suppresses the outbox when `NEW.purged`.
+the upsert `DoUpdate` SET list must **not** reset `purged` or `purged_at`. In the
+`manage_alarm_event` BEFORE trigger, set `should_create_data_change_event` to
+`FALSE` for `NEW.purged` after the existing event-type logic, before returning
+`NEW`, so a later `CLEAR` cannot queue another notification. This prevents new
+outbox entries for purged rows.
 
 **`task_operation`** — add to the existing
 `000002_create_alarm_event_record_table` baseline in place, alongside the
 soft-purge columns above (per AGENTS.md: modify existing baselines, do not add a
 new numbered migration file). Put the `CREATE TABLE` and its index in the
-`000002` up file and the matching `DROP TABLE` in the `000002` down file:
+`000002` up file and the matching `DROP TABLE` in the `000002` down file. In the
+down file, drop both alarm-event triggers before `alarm_event_record`; the
+current file drops one afterward. Leave `data_change_event` to the `000001`
+down migration, which owns that table.
 
 ```sql
 CREATE TABLE IF NOT EXISTS task_operation (
@@ -921,6 +1095,10 @@ CREATE TABLE IF NOT EXISTS task_operation (
 CREATE UNIQUE INDEX one_active_purge
     ON task_operation ((operation)) WHERE operation_state = 'PROCESSING';
 ```
+
+Creating a task sets `start_time` and `state_entered_time` as it enters
+`PROCESSING`. Each later state transition updates `state_entered_time`; a
+transition to `FAILED` writes the `error` object in the same database update.
 
 #### DB Schema: alarm_event_record (M-1, M-9)
 
@@ -977,7 +1155,7 @@ are handled in the OpenAPI spec and serialization layer, not the schema.
 | `internal/service/alarms/internal/db/models/alarm_subscription.go` | Add EventFilter field | [M-2](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/models/converters.go` | Update converters for new fields and v2 naming | [M-1](#52-gap-assessment), [M-9](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/repo/` | Subscription update and queries | [M-2](#52-gap-assessment), [M-3](#52-gap-assessment) |
-| `internal/alertmanager/converter.go` | Populate objectClass when creating records | [M-1](#52-gap-assessment) |
+| `internal/service/alarms/internal/alertmanager/converter.go` | Populate objectClass when creating records | [M-1](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/infrastructure.go` | Expose objectClass in client interface | [M-1](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/clusterserver.go` | Derive objectClass from resource type | [M-1](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/resourceserver.go` | Derive objectClass from resource type | [M-1](#52-gap-assessment) |
@@ -985,15 +1163,16 @@ are handled in the OpenAPI spec and serialization layer, not the schema.
 | `config/rbac/oran_o2ims_user_roles.yaml` | Update monitoring endpoint paths for v2 | [M-7](#52-gap-assessment) |
 | `config/rbac/oran_o2ims_oauth_role_bindings.yaml` | Update monitoring bindings for v2 | [M-7](#52-gap-assessment) |
 | `internal/service/alarms/cmd/serve.go` | Update base path if hardcoded | [M-7](#52-gap-assessment) |
-| `internal/service/alarms/api/openapi.yaml` | Add `/alarms/purge`, `/taskOperations[/{id}]` paths; `PurgeRequest`, `TaskOperationInfo` schemas; `405` for unsupported methods | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
-| `internal/service/alarms/internal/db/migrations/000002_*` | Add `purged`, `purged_at` columns; suppress outbox when purged in `manage_alarm_event` | [M-13](#52-gap-assessment) |
-| `internal/service/alarms/internal/db/migrations/000002_*` | Add `task_operation` table + `one_active_purge` partial unique index to the existing baseline (up); matching `DROP TABLE` in down | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
+| `internal/service/alarms/api/openapi.yaml` | Add purge and task routes and schemas; allow maintainer to poll tasks; router returns `405` for unsupported methods | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/migrations/000002_*` | Add `purged`, `purged_at`; suppress new outbox entries for purged rows; correct down-file trigger order | [M-13](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/migrations/000002_*` | Add `task_operation` and `one_active_purge` in up; drop the task table in down and leave `data_change_event` to `000001` | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/models/` | New `TaskOperation` model; `Purged`/`PurgedAt` on `AlarmEventRecord` | [M-11](#52-gap-assessment), [M-13](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/repo/` | `PurgeAlarmEventRecords` (hybrid delete/soft-purge, eligibility predicate); task CRUD + state transitions; regenerate mock | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment), [M-13](#52-gap-assessment) |
-| `internal/service/alarms/internal/db/repo/alarms_repository.go` | Exclude `purged` from `GetAlarmEventRecords`/`GetAlarmEventRecord`; do not reset `purged` in upsert `DoUpdate` | [M-13](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/repo/alarms_repository.go` | Hide `purged` in both alarm GETs; preserve `purged`/`purged_at` on upsert; replace provisional clear time on stale resolution | [M-11](#52-gap-assessment), [M-13](#52-gap-assessment) |
 | `internal/service/alarms/api/server.go` | New handlers: `PurgeAlarms`, `GetTaskOperations`, `GetTaskOperation`; async worker + advisory lock | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
 | `internal/service/alarms/serve.go` | Startup restart-recovery + terminal-state reaping of task operations | [M-11](#52-gap-assessment) |
-| `config/rbac/oran_o2ims_user_roles.yaml` | Add `create` on `/alarms/purge` to maintainer-role; task GETs already covered by reader wildcard (DD-004) | [M-11](#52-gap-assessment) |
+| `config/rbac/oran_o2ims_user_roles.yaml` | Grant maintainer `create` on `/alarms/purge` and `get` on both task routes; reader task GETs use its existing wildcard | [M-11](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/repo/alarms_repository_test.go`, `internal/service/alarms/api/server_test.go`, `internal/service/alarms/serve_test.go` | Extend focused unit tests for repository, handler, worker, and recovery behavior | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment), [M-13](#52-gap-assessment) |
 | `docs/proposals/o2ims-v13-assets/probable-cause-mapping-review.yaml` (proposed manifests), two payload schemas, and deployment configuration | Validate and install the cause-registry and alert-mapping ConfigMaps in `oran-o2ims` | [M-14](#52-gap-assessment) |
 | Cluster collector and resources alarm listener | Validate the ConfigMap pair, map each alert name to one code, write it to the existing definition JSONB field, and build dictionary `probableCauses` (always including `"0"`) | [M-14](#52-gap-assessment) |
 | Cluster and resources ConfigMap watchers / REST dictionary caches | Reread and validate the pair on either change, retry failed reconciliation, and invalidate REST cache entries after successful updates | [M-14](#52-gap-assessment) |
@@ -1073,14 +1252,23 @@ resources under the current (v2) monitoring path:
 
 | Item | Change |
 |------|--------|
-| OpenAPI | Add `/alarms/purge` (POST), `/taskOperations` (GET), `/taskOperations/{id}` (GET); `PurgeRequest` + `TaskOperationInfo` schemas; `405` for all other methods |
+| OpenAPI | Add `/alarms/purge` (POST), `/taskOperations` (GET), `/taskOperations/{id}` (GET); `PurgeRequest` + `TaskOperationInfo` schemas; `405` for all other methods. See [Appendix C](#appendix-c-pr-4-openapi-draft-purge--task-operations). |
 | DB migrations | `purged`/`purged_at` on `alarm_event_record` plus the new `task_operation` table + `one_active_purge` index, all folded into the existing `000002` baseline (up + down), per AGENTS.md |
 | Repo | `PurgeAlarmEventRecords` (hybrid hard-delete inactive / soft-purge acked-active; eligibility predicate per 3.7.13); task CRUD + state transitions |
 | Server | `PurgeAlarms` (202 + Location, 409 conflict, validation), `GetTaskOperations`, `GetTaskOperation`; background worker under advisory lock |
-| Sync path | Exclude `purged` rows from Alarm List; preserve `purged` across upsert; suppress outbox for purged rows |
+| Sync path | Exclude `purged` rows from Alarm List; preserve `purged` across upsert; suppress new outbox entries for purged rows; set detection time when a stale firing alert resolves |
 | Lifecycle | Startup restart-recovery (resume orphaned PROCESSING tasks) + terminal-state reaping, folded into the retention ticker |
-| RBAC | Add `alarms/purge` + `taskOperations` paths; restrict purge beyond reader-role |
-| Tests | Repo (eligibility, hard vs soft purge, no-resurrection, advisory-lock single-runner), server (202/409/validation/404), worker (COMPLETED/FAILED), restart recovery |
+| RBAC | Grant maintainer POST purge and GET task status; keep reader GET through its existing Monitoring wildcard |
+| Unit tests | Follow the existing Ginkgo/Gomega style with `pgxmock` for repository SQL, mocked repositories for server and worker behavior, and `httptest` for HTTP handlers. |
+| Envtest | Run `make test-envtest` as a regression check. PR 4 adds no Kubernetes API watches or reconciliation behavior requiring new envtest cases. |
+
+Unit cases cover ID and window eligibility, including the firing ID + window
+intersection and `[start, end)` boundaries; invalid windows; hard deletion
+versus soft purge; suppression preserved across Alertmanager upsert; and the
+stale resolver's unconditional clear-time update. Server cases cover `202`,
+`400`, global `409`, and `404` responses. Worker cases cover `COMPLETED` and
+`FAILED` states, advisory-lock contention, and restart recovery. These
+development checks do not require a deployed operator.
 
 ### PR 5: probableCauseId Population
 
@@ -1225,7 +1413,8 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
   `405` for undefined methods on a defined path, matching the rest of the file.
 - `anyOf` is the closest OpenAPI 3.0 expression of "at least one of
   `alarmRecordId`/`purgeConditions`"; intersection semantics and the
-  `endWindowTime`-required rule are enforced in the handler.
+  `endWindowTime`-required and window-ordering rules are enforced in the
+  handler. A reversed window returns `400` before task creation.
 - `202` carries no body, only the `Location` header (spec §3.3.4.7.3.1).
 - `operationParams`/`error` use sibling `$ref` + `description`; if oapi-codegen
   rejects `$ref` siblings, wrap each in `allOf`.
@@ -1266,7 +1455,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
                 type: string
                 format: uri
         '400':
-          description: Bad request
+          description: Invalid purge request, including a reversed time window.
           content:
             application/problem+json:
               schema:
@@ -1284,7 +1473,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
               schema:
                 $ref: '../../common/api/openapi.yaml#/components/schemas/ProblemDetails'
         '409':
-          description: Conflict — another purge task operation is already in progress.
+          description: Conflict — a purge task is already processing; only one purge may process at a time, regardless of the alarms selected.
           content:
             application/problem+json:
               schema:
@@ -1304,6 +1493,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
       - oauth2:
         - role:o2ims-admin
         - role:o2ims-reader
+        - role:o2ims-maintainer
       tags:
       - taskOperations
       parameters:
@@ -1353,6 +1543,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
       - oauth2:
         - role:o2ims-admin
         - role:o2ims-reader
+        - role:o2ims-maintainer
       tags:
       - taskOperations
       parameters:
@@ -1369,7 +1560,12 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TaskOperationInfo'
+                # V13 §3.3.6.2.7 requires operationParams on individual reads;
+                # list field selection may omit it.
+                allOf:
+                - $ref: '#/components/schemas/TaskOperationInfo'
+                - type: object
+                  required: [operationParams]
         '400':
           description: Bad request
           content:
@@ -1410,7 +1606,9 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
       description: >-
         Identifies the AlarmEventRecord(s) to purge. At least one of
         alarmRecordId or purgeConditions must be provided; if both are provided,
-        the purge conditions are applied only to the listed records (intersection).
+        the purge conditions are applied only to the listed records
+        (intersection). A time window selects only resolved alarms, so it
+        excludes an acknowledged firing alarm even if its ID is listed.
       anyOf:
       - required: [alarmRecordId]
       - required: [purgeConditions]
@@ -1424,8 +1622,12 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
         purgeConditions:
           type: object
           description: >-
-            Time window for inactive/acknowledged alarms to be purged. Times
-            refer to the alarmClearedTime of the AlarmEventRecord.
+            Time window over the alarmClearedTime of the AlarmEventRecord.
+            Only resolved alarms match this selector. This implementation uses
+            [startWindowTime,
+            endWindowTime): the start is inclusive and the end is exclusive.
+            A start later than the end is rejected with 400 Bad Request before
+            a task is created.
           required:
           - endWindowTime
           properties:
@@ -1433,14 +1635,15 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
               type: string
               format: date-time
               description: >-
-                Start of the window. If omitted, all cleared alarms older than
-                endWindowTime are considered.
+                Inclusive start of the window. If omitted, all cleared alarms
+                older than endWindowTime are considered.
             endWindowTime:
               type: string
               format: date-time
               description: >-
-                End of the window. If only this is provided, all cleared alarms
-                older than this time are considered.
+                Exclusive end of the window. An alarm cleared exactly at this
+                time does not match. If only this is provided, all cleared
+                alarms older than this time are considered.
 
     TaskOperationInfo:
       type: object
