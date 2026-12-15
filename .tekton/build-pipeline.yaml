@@ -333,7 +333,7 @@ spec:
             value: source-build-oci-ta
           - name: bundle
             value: >-
-              quay.io/konflux-ci/tekton-catalog/task-source-build-oci-ta:0.4.0@sha256:94c11afdd5c1dd1fb200ae6f530b579fb298bdb5ac39be9ba515476827cf8b61
+              quay.io/konflux-ci/tekton-catalog/task-source-build-oci-ta:0.4.0@sha256:3d91df297ab09a1a15220cf122cc06b979eb447a9d1b600eb9faf64efe72ec03
           - name: kind
             value: task
         resolver: bundles
