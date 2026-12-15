@@ -25,7 +25,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/equality"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -169,19 +168,19 @@ func (r *ProvisioningRequest) ValidateTemplateInputMatchesSchema(
 	schemaProperties, ok := templateParamSchema["properties"]
 	if !ok {
 		return fmt.Errorf(
-			"missing keyword 'properties' in the schema from ClusterTemplate (%s)", clusterTemplate.Name)
+			"missing keyword 'properties' in the schema from ClusterTemplate (%s)", client.ObjectKeyFromObject(clusterTemplate).String())
 	}
 	clusterInstanceSubSchema, ok := schemaProperties.(map[string]any)[constants.TemplateParamClusterInstance]
 	if !ok {
 		return fmt.Errorf(
 			"missing required property '%s' in the schema from ClusterTemplate (%s)",
-			constants.TemplateParamClusterInstance, clusterTemplate.Name)
+			constants.TemplateParamClusterInstance, client.ObjectKeyFromObject(clusterTemplate).String())
 	}
 	policyTemplateSubSchema, ok := schemaProperties.(map[string]any)[constants.TemplateParamPolicyConfig]
 	if !ok {
 		return fmt.Errorf(
 			"missing required property '%s' in the schema from ClusterTemplate (%s)",
-			constants.TemplateParamPolicyConfig, clusterTemplate.Name)
+			constants.TemplateParamPolicyConfig, client.ObjectKeyFromObject(clusterTemplate).String())
 	}
 
 	// The ClusterInstance, PolicyTemplate, and HwMgmt parameters have their own specific
@@ -203,7 +202,7 @@ func (r *ProvisioningRequest) ValidateTemplateInputMatchesSchema(
 	if err != nil {
 		return fmt.Errorf(
 			"spec.templateParameters does not match the schema defined in ClusterTemplate (%s) spec.templateParameterSchema: %w",
-			clusterTemplate.Name, err)
+			client.ObjectKeyFromObject(clusterTemplate).String(), err)
 	}
 
 	return nil
@@ -244,39 +243,10 @@ func (r *ProvisioningRequest) ValidateClusterInstanceInputMatchesSchema(
 	if err != nil {
 		return nil, fmt.Errorf(
 			"spec.templateParameters.%s does not match the schema defined in ClusterTemplate (%s) spec.templateParameterSchema.%s: %w",
-			constants.TemplateParamClusterInstance, clusterTemplate.Name, constants.TemplateParamClusterInstance, err)
+			constants.TemplateParamClusterInstance, client.ObjectKeyFromObject(clusterTemplate).String(), constants.TemplateParamClusterInstance, err)
 	}
 
 	return clusterInstanceMatchingInput, nil
-}
-
-func (r *ProvisioningRequest) GetClusterTemplateRef(ctx context.Context, client client.Client) (*ClusterTemplate, error) {
-	// Check the clusterTemplateRef references an existing template in the same namespace
-	// as the current provisioningRequest.
-	clusterTemplateRefName := fmt.Sprintf("%s.%s", r.Spec.TemplateName, r.Spec.TemplateVersion)
-	clusterTemplates := &ClusterTemplateList{}
-
-	// Get the one clusterTemplate that's valid.
-	err := client.List(ctx, clusterTemplates)
-	// If there was an error in trying to get the ClusterTemplate, return it.
-	if err != nil {
-		return nil, fmt.Errorf("failed to get ClusterTemplate: %w", err)
-	}
-	for _, ct := range clusterTemplates.Items {
-		if ct.Name == clusterTemplateRefName {
-			validatedCond := meta.FindStatusCondition(
-				ct.Status.Conditions,
-				string(CTconditionTypes.Validated))
-			if validatedCond != nil && validatedCond.Status == metav1.ConditionTrue {
-				return &ct, nil
-			}
-		}
-	}
-
-	// If the referenced ClusterTemplate does not exist, log and return an appropriate error.
-	return nil, fmt.Errorf(
-		"a valid ClusterTemplate (%s) does not exist in any namespace",
-		clusterTemplateRefName)
 }
 
 // FindClusterInstanceImmutableFieldUpdates identifies updates made to immutable fields

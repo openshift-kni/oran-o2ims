@@ -44,10 +44,17 @@ The [CRD](../../config/crd/bases/clcm.openshift.io_provisioningrequests.yaml)'s 
 
 - name: Defines a human-readable name for the Provisioning Request.
 - description: A brief description of the Provisioning Request.
-- templateName: Specifies the base name of the referenced ClusterTemplate.
+- templateName: Specifies the ClusterTemplate namespace and base name in the required `namespace~name` format.
 - templateVersion: Specifies the version of the referenced ClusterTemplate.
 - templateParameters: Provides the input data that conforms to the OpenAPI v3 schema defined in the referenced ClusterTemplate.
 - extensions(FFS): A set of key-value pairs extending the cluster's configuration.
+
+For example, `templateName: sno-ran-du-v4-20-15~sno-ran-du` with
+`templateVersion: v4-20-15-1` selects the ClusterTemplate
+`sno-ran-du.v4-20-15-1` in namespace `sno-ran-du-v4-20-15`.
+Both parts of `templateName` are required and must be separated by a single `~`.
+Requests with an invalid reference are rejected with a message explaining the
+required `namespace~name` format. ProvisioningRequests themselves are cluster-scoped.
 
 The status of the provisioning process is tracked via the following `status.conditions`:
 
@@ -442,7 +449,7 @@ curl -sk -X POST \
   "provisioningRequestId": "123e4567-e89b-12d3-a456-426614174000",
   "name": "sno1-request",
   "description": "provision sno1",
-  "templateName": "sno-ran-du",
+  "templateName": "sno-ran-du-v4-18-5~sno-ran-du",
   "templateVersion": "v4.18.5-v1",
   "templateParameters": {
     "nodeClusterName": "sno1",
@@ -517,7 +524,7 @@ curl -sk -X PUT \
   "provisioningRequestId": "123e4567-e89b-12d3-a456-426614174000",
   "name": "sno1-request",
   "description": "provision sno1",
-  "templateName": "sno-ran-du",
+  "templateName": "sno-ran-du-v4-18-5~sno-ran-du",
   "templateVersion": "v4.18.5-v2",
   "templateParameters": {
     "nodeClusterName": "sno1",

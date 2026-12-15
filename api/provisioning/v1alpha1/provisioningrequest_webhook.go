@@ -323,7 +323,7 @@ func (v *provisioningRequestValidator) getSupportedClusterTemplate(ctx context.C
 		return nil, err
 	}
 	if seedGeneration {
-		return nil, fmt.Errorf("%s (ClusterTemplate %q)", SeedGenerationUnsupportedMessage, clusterTemplate.Name)
+		return nil, fmt.Errorf("%s (ClusterTemplate %q)", SeedGenerationUnsupportedMessage, client.ObjectKeyFromObject(clusterTemplate))
 	}
 	return clusterTemplate, nil
 }

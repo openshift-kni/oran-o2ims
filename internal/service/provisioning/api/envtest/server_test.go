@@ -44,7 +44,7 @@ var _ = Describe("ProvisioningServer", Label("envtest"), func() {
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
 				Name:               "test",
 				Description:        "test provisioning request",
-				TemplateName:       "test-template",
+				TemplateName:       "templates~test-template",
 				TemplateVersion:    "v1.0.0",
 				TemplateParameters: runtime.RawExtension{Raw: templateParamsBytes},
 			},
@@ -187,7 +187,7 @@ var _ = Describe("ProvisioningServer", Label("envtest"), func() {
 					ProvisioningRequestId: prUUID,
 					Name:                  "test",
 					Description:           "test description",
-					TemplateName:          "template",
+					TemplateName:          "templates~template",
 					TemplateVersion:       "v1.0.0",
 					TemplateParameters:    map[string]interface{}{"key": "value"},
 				}
@@ -446,7 +446,7 @@ var _ = Describe("ProvisioningServer", Label("envtest"), func() {
 				ProvisioningRequestId: id,
 				Name:                  name,
 				Description:           description,
-				TemplateName:          "test-template",
+				TemplateName:          "templates~test-template",
 				TemplateVersion:       "v1.0.0",
 				TemplateParameters:    templateParams,
 			}
@@ -521,7 +521,7 @@ var _ = Describe("ProvisioningServer", Label("envtest"), func() {
 				ProvisioningRequestId: prUUID,
 				Name:                  "test",
 				Description:           "test description",
-				TemplateName:          "template",
+				TemplateName:          "templates~template",
 				TemplateVersion:       "v1.0.0",
 				TemplateParameters:    map[string]interface{}{"key": "value"},
 			}

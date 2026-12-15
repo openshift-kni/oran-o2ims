@@ -32,7 +32,6 @@ import (
 	hwmgmtv1alpha1 "github.com/openshift-kni/oran-o2ims/api/hardwaremanagement/v1alpha1"
 	provisioningv1alpha1 "github.com/openshift-kni/oran-o2ims/api/provisioning/v1alpha1"
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
-	provisioningcontrollers "github.com/openshift-kni/oran-o2ims/internal/controllers"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
 	"github.com/openshift-kni/oran-o2ims/internal/spokeclient"
 	testutils "github.com/openshift-kni/oran-o2ims/test/utils"
@@ -301,7 +300,7 @@ var _ = Describe("MNO Standard ClusterVersion Upgrade", Ordered, Label("mno-cv-u
 		for _, ver := range []string{ctVersion1, ctVersion2, ctVersion3, ctVersion4, ctVersion5} {
 			Expect(client.IgnoreNotFound(K8SClient.Delete(testCtx, &provisioningv1alpha1.ClusterTemplate{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      provisioningcontrollers.GetClusterTemplateRefName(ctName, ver),
+					Name:      fmt.Sprintf("%s.%s", ctName, ver),
 					Namespace: ctNamespace,
 				}}))).To(Succeed())
 		}
@@ -1137,7 +1136,7 @@ func createUpgradeCT(ctx context.Context, k8SClient client.Client,
 		filepath.Join(cvUpgradeResourceDir, "ct-std-du-v1.yaml"))
 	Expect(err).ToNot(HaveOccurred())
 
-	baseCT.Name = provisioningcontrollers.GetClusterTemplateRefName(ctName, version)
+	baseCT.Name = fmt.Sprintf("%s.%s", ctName, version)
 	baseCT.Spec.Version = version
 	baseCT.Spec.Release = release
 	baseCT.Spec.TemplateDefaults.ClusterInstanceDefaults = ciDefaultsCMName

@@ -87,10 +87,6 @@ const (
 	timedOutMessage = "timed out"
 )
 
-func GetClusterTemplateRefName(name, version string) string {
-	return fmt.Sprintf("%s.%s", name, version)
-}
-
 //+kubebuilder:rbac:groups=clcm.openshift.io,resources=provisioningrequests,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=clcm.openshift.io,resources=provisioningrequests/status,verbs=get;update;patch
 //+kubebuilder:rbac:groups=clcm.openshift.io,resources=provisioningrequests/finalizers,verbs=update

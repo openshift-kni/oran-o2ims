@@ -81,7 +81,7 @@ metadata:
 spec:
   description: Provisioning request for basic SNO with sample ACM policies
   name: Dev-main-SNO-Provisioning-sno-ran-du-1
-  templateName: sno-ran-du
+  templateName: sno-ran-du-v4-Y-Z~sno-ran-du
   templateVersion: v1
   templateParameters:
     clusterInstanceParameters:
@@ -107,7 +107,7 @@ metadata:
 spec:
   description: Provisioning request for basic SNO with sample ACM policies
   name: Dev-main-SNO-Provisioning-sno-ran-du-1
-  templateName: sno-ran-du
+  templateName: sno-ran-du-v4-Y-Z~sno-ran-du
   templateVersion: v1
   templateParameters:
     clusterInstanceParameters:
@@ -144,7 +144,7 @@ metadata:
 spec:
   description: Provisioning request for basic SNO with sample ACM policies
   name: Dev-main-SNO-Provisioning-sno-ran-du-1
-  templateName: sno-ran-du
+  templateName: sno-ran-du-v4-Y-Z~sno-ran-du
   templateVersion: v1
   templateParameters:
     nodeClusterName: sno-ran-du-1
@@ -269,7 +269,7 @@ The following steps need to be taken:
     * Add the newly created files to their corresponding kustomization.yaml.
     * All the resources from above are created on the hub cluster.
 3. The SMO selects the new `ClusterTemplate` CR for the `ProvisioningRequest`:
-    * `spec.templateName` remains `sno-ran-du`, `spec.templateVersion` is updated from `v4-Y-Z-1` to `v4-Y-Z-2`
+    * `spec.templateName` remains `sno-ran-du-v4-Y-Z~sno-ran-du`, `spec.templateVersion` is updated from `v4-Y-Z-1` to `v4-Y-Z-2`
 4. The O-Cloud Manager detects the change:
     * It updates the `ClusterInstance` with the new annotation.
 5. The siteconfig operator detects the change to the `ClusterInstance` CR:
@@ -300,7 +300,7 @@ For updating a manifest in an existing ACM PolicyGenerator, the following steps 
     * All the resources created from above are created on the hub cluster, including the `v2` policies and the new ClusterTemplate is validated.
     * The new policies are not yet applied to the cluster because the `ManagedCluster` still has the old `sno-ran-du-policy: "v1"` label.
 3. The SMO selects the new ClusterTemplate CR for the ProvisioningRequest:
-    * `spec.templateName` remains `sno-ran-du`, `spec.templateVersion` is updated from `v4-Y-Z-2` to `v4-Y-Z-3`
+    * `spec.templateName` remains `sno-ran-du-v4-Y-Z~sno-ran-du`, `spec.templateVersion` is updated from `v4-Y-Z-2` to `v4-Y-Z-3`
 4. The O-Cloud Manager detects the change:
     * It updates the ClusterInstance with the new `sno-ran-du-policy: "v2"` ManagedCluster label.
     * The siteconfig operator applies the new label to the ManagedCluster.

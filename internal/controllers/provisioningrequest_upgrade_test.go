@@ -122,7 +122,7 @@ var _ = Describe("mergeAndValidateUpgradeData", func() {
 		pr := &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: "merge-test-pr", Namespace: "test-ns"},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "test-template",
+				TemplateName:    "test-ns~test-template",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"test"}}`),
@@ -861,7 +861,7 @@ var _ = Describe("prepareIBGU", func() {
 		pr := &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: "prepare-cluster", Namespace: "test-ns"},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "test-template",
+				TemplateName:    "test-ns~test-template",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{"clusterInstanceParameters":{"clusterName":"prepare-cluster"}}`),
@@ -1240,7 +1240,7 @@ var _ = Describe("handleUpgrade", func() {
 		pr = &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-pr"},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:       "test-template",
+				TemplateName:       "test-ns~test-template",
 				TemplateVersion:    "v1.0.0",
 				TemplateParameters: runtime.RawExtension{Raw: []byte(`{}`)},
 			},

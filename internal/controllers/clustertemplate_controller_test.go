@@ -119,7 +119,7 @@ var _ = Describe("ClusterTemplateReconciler", func() {
 		Expect(err).ToNot(HaveOccurred())
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -152,7 +152,7 @@ var _ = Describe("ClusterTemplateReconciler", func() {
 	It("should skip reconciliation while the ClusterTemplate is being deleted", func() {
 		req := reconcile.Request{
 			NamespacedName: types.NamespacedName{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 		}
@@ -173,7 +173,14 @@ var _ = Describe("ClusterTemplateReconciler", func() {
 		Expect(updatedClusterTemplate.Status.Conditions).To(BeEmpty())
 	})
 
-	It("should not requeue a valid ClusterTemplate", func() {
+	DescribeTable("validates a ClusterTemplate independently of other namespaces", func(duplicate bool) {
+		if duplicate {
+			other := &provisioningv1alpha1.ClusterTemplate{}
+			Expect(c.Get(ctx, client.ObjectKey{Namespace: ctNamespace, Name: tName + "." + tVersion}, other)).To(Succeed())
+			other.Namespace = "other-templates"
+			other.ResourceVersion = ""
+			Expect(c.Create(ctx, other)).To(Succeed())
+		}
 		// Create valid ConfigMaps and ClusterTemplate
 		cms := []*corev1.ConfigMap{
 			{
@@ -229,7 +236,7 @@ clustertemplate-a-policy-v1-defaultHugepagesSize: "1G"`,
 
 		req := reconcile.Request{
 			NamespacedName: types.NamespacedName{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 		}
@@ -248,12 +255,15 @@ clustertemplate-a-policy-v1-defaultHugepagesSize: "1G"`,
 		Expect(conditions[0].Status).To(Equal(metav1.ConditionTrue))
 		Expect(conditions[0].Reason).To(Equal(string(provisioningv1alpha1.CTconditionReasons.Completed)))
 		Expect(conditions[0].Message).To(Equal("The cluster template validation succeeded"))
-	})
+	},
+		Entry("a unique template", false),
+		Entry("the same name and version in another namespace", true),
+	)
 
 	It("should requeue an invalid ClusterTemplate", func() {
 		req := reconcile.Request{
 			NamespacedName: types.NamespacedName{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 		}
@@ -542,7 +552,7 @@ var _ = Describe("validateClusterTemplateCR", func() {
 		ctx = context.Background()
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -986,7 +996,7 @@ var _ = Describe("validateClusterInstanceDefaults", func() {
 			logger: slog.Default(),
 			object: &provisioningv1alpha1.ClusterTemplate{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      GetClusterTemplateRefName(tName, tVersion),
+					Name:      getClusterTemplateRefName(tName, tVersion),
 					Namespace: namespace,
 				},
 				Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -1263,128 +1273,11 @@ var _ = Describe("validateClusterInstanceDefaultsFormat", func() {
 	})
 })
 
-var _ = Describe("Validate Cluster Instance Name", func() {
-	var (
-		c            client.Client
-		ctx          context.Context
-		tName        = "cluster-template-a"
-		tVersion     = "v1.0.0"
-		ctNamespace  = "cluster-template-a"
-		ciDefaultsCm = "clusterinstance-ci-defaults"
-		ptDefaultsCm = "policytemplate-ci-defaults"
-	)
-
-	BeforeEach(func() {
-		ctx = context.Background()
-		c = fakeclient.GetFakeClientFromObjects()
-	})
-
-	It("should validate a cluster template name", func() {
-		// Create a valid cluster template
-		ct := &provisioningv1alpha1.ClusterTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
-				Namespace: ctNamespace,
-			},
-			Spec: provisioningv1alpha1.ClusterTemplateSpec{
-				Name:    tName,
-				Version: tVersion,
-				TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
-					ClusterInstanceDefaults: ciDefaultsCm,
-					PolicyTemplateDefaults:  ptDefaultsCm,
-					HwMgmtDefaults: provisioningv1alpha1.HwMgmtDefaults{
-						NodeGroupData: []hwmgmtv1alpha1.NodeGroupData{
-							{Name: "controller", Role: "master", HwProfile: "profile-64G"},
-						},
-					},
-				},
-			},
-		}
-		Expect(c.Create(ctx, ct)).To(Succeed())
-		err := validateName(
-			c, "myClusterInstance", "v11", "myClusterInstance.v11", "namespace1")
-		Expect(err).ToNot(HaveOccurred())
-	})
-
-	It("should validate a cluster template name, if a cluster template with a different name exists", func() {
-		// Create a valid cluster template
-		ct1 := &provisioningv1alpha1.ClusterTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
-				Namespace: ctNamespace,
-			},
-			Spec: provisioningv1alpha1.ClusterTemplateSpec{
-				Name:    tName,
-				Version: tVersion,
-				TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
-					ClusterInstanceDefaults: ciDefaultsCm,
-					PolicyTemplateDefaults:  ptDefaultsCm,
-					HwMgmtDefaults: provisioningv1alpha1.HwMgmtDefaults{
-						NodeGroupData: []hwmgmtv1alpha1.NodeGroupData{
-							{Name: "controller", Role: "master", HwProfile: "profile-64G"},
-						},
-					},
-				},
-			},
-		}
-		ct2 := &provisioningv1alpha1.ClusterTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
-				Namespace: "namespace1",
-			},
-			Spec: provisioningv1alpha1.ClusterTemplateSpec{
-				Name:    tName,
-				Version: tVersion,
-				TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
-					ClusterInstanceDefaults: ciDefaultsCm,
-					PolicyTemplateDefaults:  ptDefaultsCm,
-					HwMgmtDefaults: provisioningv1alpha1.HwMgmtDefaults{
-						NodeGroupData: []hwmgmtv1alpha1.NodeGroupData{
-							{Name: "controller", Role: "master", HwProfile: "profile-64G"},
-						},
-					},
-				},
-			},
-		}
-		Expect(c.Create(ctx, ct1)).To(Succeed())
-		Expect(c.Create(ctx, ct2)).To(Succeed())
-		err := validateName(
-			c, "myClusterInstance", "v11", "myClusterInstance.v11", "namespace1")
-		Expect(err).ToNot(HaveOccurred())
-	})
-
-	It("should fail cluster template validation if metadata name is incorrect", func() {
-		err := validateName(
-			c, "cluster-template-a", "v1", "cluster-template-a.v1", "cluster-template-a")
-		Expect(err).ToNot(HaveOccurred())
-	})
-
-	It("should fail cluster template validation if a cluster template with a same name"+
-		" but in a different namespace exists", func() {
-		// Create a valid cluster template
-		ct := &provisioningv1alpha1.ClusterTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
-				Namespace: ctNamespace,
-			},
-			Spec: provisioningv1alpha1.ClusterTemplateSpec{
-				Name:    tName,
-				Version: tVersion,
-				TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
-					ClusterInstanceDefaults: ciDefaultsCm,
-					PolicyTemplateDefaults:  ptDefaultsCm,
-					HwMgmtDefaults: provisioningv1alpha1.HwMgmtDefaults{
-						NodeGroupData: []hwmgmtv1alpha1.NodeGroupData{
-							{Name: "controller", Role: "master", HwProfile: "profile-64G"},
-						},
-					},
-				},
-			},
-		}
-		Expect(c.Create(ctx, ct)).To(Succeed())
-		err := validateName(
-			c, "cluster-template-a", "v1.0.0", "cluster-template-a.v1.0.0", "cluster-template-b")
-		Expect(err).To(HaveOccurred())
+var _ = Describe("Validate ClusterTemplate metadata name", func() {
+	It("requires the base name and version to match metadata.name", func() {
+		Expect(validateName("template", "v1", client.ObjectKey{Namespace: "templates", Name: "template.v1"})).To(Succeed())
+		Expect(validateName("template", "v1", client.ObjectKey{Namespace: "templates", Name: "different.v1"})).To(MatchError(ContainSubstring("templates/different.v1")))
+		Expect(validateName("template", "v1", client.ObjectKey{Namespace: "templates", Name: "template.v2"})).To(HaveOccurred())
 	})
 })
 
@@ -1409,7 +1302,7 @@ var _ = Describe("Validate Cluster Instance TemplateID", func() {
 		// Create a valid cluster template
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -1439,7 +1332,7 @@ var _ = Describe("Validate Cluster Instance TemplateID", func() {
 		// Create a valid cluster template
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -1465,7 +1358,7 @@ var _ = Describe("Validate Cluster Instance TemplateID", func() {
 		// Create a valid cluster template
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -1509,7 +1402,7 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 			args: args{
 				object: &provisioningv1alpha1.ClusterTemplate{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: GetClusterTemplateRefName(tName, tVersion),
+						Name: getClusterTemplateRefName(tName, tVersion), Namespace: "templates",
 					},
 					Spec: provisioningv1alpha1.ClusterTemplateSpec{
 						TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
@@ -1550,7 +1443,7 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 			args: args{
 				object: &provisioningv1alpha1.ClusterTemplate{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: GetClusterTemplateRefName(tName, tVersion),
+						Name: getClusterTemplateRefName(tName, tVersion), Namespace: "templates",
 					},
 					Spec: provisioningv1alpha1.ClusterTemplateSpec{
 						TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
@@ -1591,7 +1484,7 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 			args: args{
 				object: &provisioningv1alpha1.ClusterTemplate{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: GetClusterTemplateRefName(tName, tVersion),
+						Name: getClusterTemplateRefName(tName, tVersion), Namespace: "templates",
 					},
 					Spec: provisioningv1alpha1.ClusterTemplateSpec{
 						TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
@@ -1620,14 +1513,14 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 				},
 			},
 			wantErr: true,
-			errText: "failed to validate ClusterTemplate: cluster-template-a.v1.0.0. The following entries are present but have a unexpected type: clusterInstanceParameters (expected = object actual= string).",
+			errText: "failed to validate ClusterTemplate: templates/cluster-template-a.v1.0.0. The following entries are present but have a unexpected type: clusterInstanceParameters (expected = object actual= string).",
 		},
 		{
 			name: "missing parameter and bad type",
 			args: args{
 				object: &provisioningv1alpha1.ClusterTemplate{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: GetClusterTemplateRefName(tName, tVersion),
+						Name: getClusterTemplateRefName(tName, tVersion), Namespace: "templates",
 					},
 					Spec: provisioningv1alpha1.ClusterTemplateSpec{
 						TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
@@ -1655,14 +1548,14 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 				},
 			},
 			wantErr: true,
-			errText: "failed to validate ClusterTemplate: cluster-template-a.v1.0.0. The following mandatory fields are missing: nodeClusterName.",
+			errText: "failed to validate ClusterTemplate: templates/cluster-template-a.v1.0.0. The following mandatory fields are missing: nodeClusterName.",
 		},
 		{
 			name: "missing parameter still listed in required",
 			args: args{
 				object: &provisioningv1alpha1.ClusterTemplate{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: GetClusterTemplateRefName(tName, tVersion),
+						Name: getClusterTemplateRefName(tName, tVersion), Namespace: "templates",
 					},
 					Spec: provisioningv1alpha1.ClusterTemplateSpec{
 						TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
@@ -1690,14 +1583,14 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 				},
 			},
 			wantErr: true,
-			errText: "failed to validate ClusterTemplate: cluster-template-a.v1.0.0. The following mandatory fields are missing: clusterInstanceParameters.",
+			errText: "failed to validate ClusterTemplate: templates/cluster-template-a.v1.0.0. The following mandatory fields are missing: clusterInstanceParameters.",
 		},
 		{
 			name: "missing parameter and bad type, and missing required entry",
 			args: args{
 				object: &provisioningv1alpha1.ClusterTemplate{
 					ObjectMeta: metav1.ObjectMeta{
-						Name: GetClusterTemplateRefName(tName, tVersion),
+						Name: getClusterTemplateRefName(tName, tVersion), Namespace: "templates",
 					},
 					Spec: provisioningv1alpha1.ClusterTemplateSpec{
 						TemplateDefaults: provisioningv1alpha1.TemplateDefaults{
@@ -1724,7 +1617,7 @@ func Test_validateTemplateParameterSchema(t *testing.T) {
 				},
 			},
 			wantErr: true,
-			errText: "failed to validate ClusterTemplate: cluster-template-a.v1.0.0. The following mandatory fields are missing: nodeClusterName.",
+			errText: "failed to validate ClusterTemplate: templates/cluster-template-a.v1.0.0. The following mandatory fields are missing: nodeClusterName.",
 		},
 	}
 	for _, tt := range tests {
@@ -1824,7 +1717,7 @@ var _ = Describe("validateUpgradeDefaults", func() {
 	BeforeEach(func() {
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: "default",
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{

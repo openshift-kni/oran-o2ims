@@ -7,7 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 package v1alpha1
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,8 +18,6 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/yaml"
 )
 
@@ -469,107 +466,6 @@ nodes:
 	})
 })
 
-var _ = Describe("GetClusterTemplateRef", func() {
-	var (
-		ctx          context.Context
-		fakeClient   client.Client
-		pr           *ProvisioningRequest
-		tName        = "clustertemplate-a"
-		tVersion     = "v1.0.0"
-		ctNamespace  = "clustertemplate-a-v4-16"
-		ciDefaultsCm = "clusterinstance-defaults-v1"
-		ptDefaultsCm = "policytemplate-defaults-v1"
-		crName       = "cluster-1"
-	)
-
-	BeforeEach(func() {
-		ctx = context.Background()
-
-		// Define the provisioning request.
-		pr = &ProvisioningRequest{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:       crName,
-				Finalizers: []string{},
-			},
-			Spec: ProvisioningRequestSpec{
-				TemplateName:    tName,
-				TemplateVersion: tVersion,
-			},
-		}
-
-		fakeClient = fake.NewClientBuilder().WithScheme(s).WithRuntimeObjects(pr).Build()
-	})
-
-	It("returns error if the referred ClusterTemplate is missing", func() {
-		// Define the cluster template.
-		ct := &ClusterTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "other-cluster-template-name.v1.0.0",
-				Namespace: ctNamespace,
-			},
-			Spec: ClusterTemplateSpec{
-				Name:       "other-cluster-template-name",
-				Version:    "v1.0.0",
-				TemplateID: "57b39bda-ac56-4143-9b10-d1a71517d04f",
-				TemplateDefaults: TemplateDefaults{
-					ClusterInstanceDefaults: ciDefaultsCm,
-					PolicyTemplateDefaults:  ptDefaultsCm,
-				},
-				TemplateParameterSchema: runtime.RawExtension{},
-			},
-		}
-
-		Expect(fakeClient.Create(ctx, ct)).To(Succeed())
-
-		retCt, err := pr.GetClusterTemplateRef(context.TODO(), fakeClient)
-		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring(
-			fmt.Sprintf(
-				"a valid ClusterTemplate (%s) does not exist in any namespace",
-				fmt.Sprintf("%s.%s", tName, tVersion))))
-		Expect(retCt).To(Equal((*ClusterTemplate)(nil)))
-	})
-
-	It("returns the referred ClusterTemplate if it exists", func() {
-		// Define the cluster template.
-		ctName := fmt.Sprintf("%s.%s", tName, tVersion)
-		ct := &ClusterTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      ctName,
-				Namespace: ctNamespace,
-			},
-			Spec: ClusterTemplateSpec{
-				Name:       tName,
-				Version:    tVersion,
-				TemplateID: "57b39bda-ac56-4143-9b10-d1a71517d04f",
-				TemplateDefaults: TemplateDefaults{
-					ClusterInstanceDefaults: ciDefaultsCm,
-					PolicyTemplateDefaults:  ptDefaultsCm,
-				},
-				TemplateParameterSchema: runtime.RawExtension{},
-			},
-			Status: ClusterTemplateStatus{
-				Conditions: []metav1.Condition{
-					{
-						Reason: "Completed",
-						Type:   "ClusterTemplateValidated",
-						Status: metav1.ConditionTrue,
-					},
-				},
-			},
-		}
-
-		Expect(fakeClient.Create(ctx, ct)).To(Succeed())
-
-		retCt, err := pr.GetClusterTemplateRef(context.TODO(), fakeClient)
-		Expect(err).ToNot(HaveOccurred())
-		Expect(retCt.Name).To(Equal(ctName))
-		Expect(retCt.Namespace).To(Equal(ctNamespace))
-		Expect(retCt.Spec.TemplateDefaults.ClusterInstanceDefaults).To(Equal(ciDefaultsCm))
-		Expect(retCt.Spec.TemplateDefaults.PolicyTemplateDefaults).To(Equal(ptDefaultsCm))
-	})
-})
-
 const testTemplate = `{
 	"properties": {
 	  "nodeClusterName": {
@@ -857,7 +753,7 @@ func TestValidateActiveUpgradeUpdateEquivalentEmptyInputs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			oldPr := &ProvisioningRequest{
 				Spec: ProvisioningRequestSpec{
-					TemplateName:       "template",
+					TemplateName:       "default~template",
 					TemplateVersion:    "v1",
 					TemplateParameters: runtime.RawExtension{Raw: []byte(tt.oldRaw)},
 				},
@@ -884,7 +780,7 @@ var _ = Describe("active upgrade input validation", func() {
 		clusterTemplate = &ClusterTemplate{}
 		oldPr = &ProvisioningRequest{
 			Spec: ProvisioningRequestSpec{
-				TemplateName:    "clustertemplate-a",
+				TemplateName:    "default~clustertemplate-a",
 				TemplateVersion: "v1.0.1",
 				TemplateParameters: runtime.RawExtension{Raw: []byte(`{
   "upgradeParameters": {
