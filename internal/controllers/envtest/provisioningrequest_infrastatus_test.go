@@ -33,7 +33,7 @@ var _ = Describe("InfrastructureResourceStatuses", Label("envtest"), func() {
 				Name: name,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "cluster-template",
+				TemplateName:    "templates~cluster-template",
 				TemplateVersion: "v1",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{}`),

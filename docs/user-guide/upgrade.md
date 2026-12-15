@@ -76,12 +76,13 @@ policies:
    `templateParameterSchema` in the new ClusterTemplate version, update
    `templateParameters` to match the new schema. See the example below.
 3. Wait for the GitOps repo to be synced to the hub cluster.
-4. Update the ProvisioningRequest to reference the new ClusterTemplate. This triggers the
-   image-based upgrade.
+4. Update the ProvisioningRequest to reference the new ClusterTemplate. Set
+   `spec.templateName` to `<namespace>~<name>` for the new template and set
+   `spec.templateVersion` to its version. This triggers the image-based upgrade.
 
 ```console
 oc patch provisioningrequests.clcm.openshift.io <name> --type merge \
-  -p '{"spec":{"templateName":"sno-ran-du","templateVersion":"v4-Y-Z+1-1"}}'
+  -p '{"spec":{"templateName":"sno-ran-du-v4-Y-Z+1~sno-ran-du","templateVersion":"v4-Y-Z+1-1"}}'
 ```
 
 ### Example ClusterTemplate and upgrade defaults for the new release
@@ -190,7 +191,7 @@ kind: ProvisioningRequest
 metadata:
   name: cluster-name
 spec:
-  templateName: sno-ran-du
+  templateName: sno-ran-du-v4-Y-Z+1~sno-ran-du
   templateVersion: v4-Y-Z+1-1
   templateParameters:
     nodeClusterName: cluster-name
@@ -263,7 +264,7 @@ handle rollback and cleanup. To retry after the rollback or abort completes:
 
    ```console
    oc patch provisioningrequests.clcm.openshift.io <name> --type merge \
-     -p '{"spec":{"templateName":"sno-ran-du","templateVersion":"v4-Y-Z-1"}}'
+     -p '{"spec":{"templateName":"sno-ran-du-v4-Y-Z~sno-ran-du","templateVersion":"v4-Y-Z-1"}}'
    ```
 
 3. Once the ProvisioningRequest returns to `fulfilled`, update it again to the new
@@ -271,5 +272,5 @@ handle rollback and cleanup. To retry after the rollback or abort completes:
 
    ```console
    oc patch provisioningrequests.clcm.openshift.io <name> --type merge \
-     -p '{"spec":{"templateName":"sno-ran-du","templateVersion":"v4-Y-Z+1-1"}}'
+     -p '{"spec":{"templateName":"sno-ran-du-v4-Y-Z+1~sno-ran-du","templateVersion":"v4-Y-Z+1-1"}}'
    ```

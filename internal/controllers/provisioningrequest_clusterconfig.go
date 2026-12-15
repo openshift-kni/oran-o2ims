@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/openshift-kni/oran-o2ims/internal/validation"
+
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -32,11 +34,15 @@ func (t *provisioningRequestReconcilerTask) handleClusterPolicyConfiguration(ctx
 	if t.object.Status.Extensions.ClusterDetails == nil {
 		return false, fmt.Errorf("status.clusterDetails is empty")
 	}
+	reference, err := validation.ParseClusterTemplateReference(t.object.Spec.TemplateName, t.object.Spec.TemplateVersion)
+	if err != nil {
+		return false, fmt.Errorf("invalid ClusterTemplate reference: %w", err)
+	}
 
 	// List all the root policies in ztp-<ctNamespace>.
 	rootPolicies := &policiesv1.PolicyList{}
 	listOpts := []client.ListOption{
-		client.InNamespace(fmt.Sprintf("ztp-%s", t.ctDetails.namespace)),
+		client.InNamespace(fmt.Sprintf("ztp-%s", reference.Namespace)),
 	}
 	if err := t.client.List(ctx, rootPolicies, listOpts...); err != nil {
 		return false, fmt.Errorf("failed to list root Policies: %w", err)
@@ -48,11 +54,10 @@ func (t *provisioningRequestReconcilerTask) handleClusterPolicyConfiguration(ctx
 	//   we do not derive an expected set and consider the current present child policies only.
 	// - Store each policy's intended remediation to drive requeue/timeout decisions.
 	expectedChildPolicies := map[string]string{}
-	clusterTemplateRef := fmt.Sprintf("%s.%s", t.object.Spec.TemplateName, t.object.Spec.TemplateVersion)
 	for _, rootPolicy := range rootPolicies.Items {
-		if ctlrutils.RootPolicyMatchesClusterTemplate(rootPolicy.GetAnnotations(), clusterTemplateRef) {
+		if ctlrutils.RootPolicyMatchesClusterTemplate(rootPolicy.GetAnnotations(), reference.Name) {
 			t.logger.DebugContext(ctx, fmt.Sprintf("Detected matching root policy (%s in %s) for ClusterTemplate (%s)",
-				rootPolicy.GetName(), rootPolicy.GetNamespace(), clusterTemplateRef))
+				rootPolicy.GetName(), rootPolicy.GetNamespace(), reference.Name))
 			childPolicyName := fmt.Sprintf("%s.%s", rootPolicy.GetNamespace(), rootPolicy.GetName())
 			expectedChildPolicies[childPolicyName] = strings.ToLower(string(rootPolicy.Spec.RemediationAction))
 		}

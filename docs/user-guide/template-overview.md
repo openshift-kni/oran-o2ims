@@ -57,7 +57,15 @@ Complete examples of ClusterTemplate are available under the GitOps sample conte
 
 ### Template name
 
-The `metadata.name` of the ClusterTemplate CR must follow the format `<name.version>` and **must be unique across all namespaces**. The combination of name and version uniquely identifies a template.
+The `metadata.name` of the ClusterTemplate CR must follow the format `<name>.<version>`
+and must be unique within its namespace. The namespace, name, and version together
+identify a template.
+
+A ProvisioningRequest references the template with `spec.templateName` in the
+required `namespace~name` format and a separate `spec.templateVersion`. For example,
+`spec.templateName: sno-ran-du-v4-20-15~sno-ran-du` and
+`spec.templateVersion: v4-20-15-1` select the ClusterTemplate named
+`sno-ran-du.v4-20-15-1` in namespace `sno-ran-du-v4-20-15`.
 
 ### Template schema
 
@@ -339,7 +347,7 @@ Complete examples of PolicyTemplate defaults:
 
 When a ClusterTemplate is created, O-Cloud Manager validates the following to ensure:
 
-- The name is unique across all namespaces.
+- The metadata name matches `<spec.name>.<spec.version>`.
 - All referenced ConfigMaps and resources exist.
 - The required parameters are present in the schema.
 
@@ -383,23 +391,35 @@ curl -ks -H "Authorization: Bearer ${MY_TOKEN}" \
   "${BASE_URL}/managedInfrastructureTemplates" | jq
 ```
 
+The returned `name` uses `namespace~name` and can be copied directly into
+ProvisioningRequest `spec.templateName`. Copy `version` into `spec.templateVersion`.
+Join the returned `name` and `version` with a dot to construct the
+`managedInfrastructureTemplateId` used by the template and defaults endpoints.
+For example, `sno-ran-du-v4-20-15~sno-ran-du` and `v4-20-15-1` produce
+`sno-ran-du-v4-20-15~sno-ran-du.v4-20-15-1`. These values follow the
+[SNO sample](../samples/git-setup/clustertemplates/version_4.Y.Z/sno-ran-du/sno-ran-du-v4-Y-Z-1.yaml)
+with `4.Y.Z` set to `4.20.15`.
+
+The `artifactResourceId` is the template's UUID (`spec.templateId`), used to
+correlate provisioned resources with the template.
+
 #### Filter template by name and version
 
 ```console
 curl -ks -H "Authorization: Bearer ${MY_TOKEN}" \
-  "${BASE_URL}/managedInfrastructureTemplates?filter=(eq,version,v4-18-5-v1)%3b(eq,name,sno-ran-du)" | jq
+  "${BASE_URL}/managedInfrastructureTemplates?filter=(eq,version,v4-20-15-1)%3b(eq,name,sno-ran-du-v4-20-15~sno-ran-du)" | jq
 ```
 
 #### Get a specific template by `managedInfrastructureTemplateId`
 
 ```console
 curl -ks -H "Authorization: Bearer ${MY_TOKEN}" \
-  "${BASE_URL}/managedInfrastructureTemplates/sno-ran-du.v4-18-5-v1" | jq
+  "${BASE_URL}/managedInfrastructureTemplates/sno-ran-du-v4-20-15~sno-ran-du.v4-20-15-1" | jq
 ```
 
 #### Get a specific template defaults by `managedInfrastructureTemplateId`
 
 ```console
 curl -ks -H "Authorization: Bearer ${MY_TOKEN}" \
-  "${BASE_URL}/managedInfrastructureTemplates/sno-ran-du.v4-18-5-v1/defaults" | jq
+  "${BASE_URL}/managedInfrastructureTemplates/sno-ran-du-v4-20-15~sno-ran-du.v4-20-15-1/defaults" | jq
 ```

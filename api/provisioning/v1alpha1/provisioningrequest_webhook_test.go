@@ -45,7 +45,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 			},
 			Spec: ProvisioningRequestSpec{
 				Name:            "cluster-1",
-				TemplateName:    "clustertemplate-a",
+				TemplateName:    "default~clustertemplate-a",
 				TemplateVersion: "v1.0.1",
 				TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 					"oCloudSiteId": "local-123",
@@ -59,6 +59,24 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 		// Copy the old PR to serve as a base for new PR
 		newPr = oldPr.DeepCopy()
 	})
+
+	DescribeTable("requires a namespaced ClusterTemplate reference on create and update",
+		func(reference string) {
+			newPr.Spec.TemplateName = reference
+			_, err := validator.ValidateCreate(ctx, newPr)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("spec.templateName must use the required namespace~name format"))
+
+			_, err = validator.ValidateUpdate(ctx, oldPr, newPr)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("spec.templateName must use the required namespace~name format"))
+		},
+		Entry("missing namespace and separator", "clustertemplate-a"),
+		Entry("empty namespace", "~clustertemplate-a"),
+		Entry("empty template base name", "default~"),
+		Entry("multiple separators", "default~clustertemplate~a"),
+		Entry("invalid namespace", "invalid.namespace~clustertemplate-a"),
+	)
 
 	Describe("ValidateUpdate", func() {
 		const (
@@ -97,7 +115,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 
 		Context("when spec.templateName or spec.templateVersion is changed", func() {
 			BeforeEach(func() {
-				newPr.Spec.TemplateName = testClusterTemplateB
+				newPr.Spec.TemplateName = "default~" + testClusterTemplateB
 				newPr.Spec.TemplateVersion = testVersionB
 			})
 
@@ -202,7 +220,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-1",
-						TemplateName:    "clustertemplate-a",
+						TemplateName:    "default~clustertemplate-a",
 						TemplateVersion: "v1.0.1",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 					"oCloudSiteId": "local-123",
@@ -759,7 +777,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 			It("should reject spec changes when hardware provisioning has timed out", func() {
 				// clustertemplate-b is already created in BeforeEach
 				// Try to change TemplateName (a hardware provisioning-related field)
-				newPr.Spec.TemplateName = testClusterTemplateB
+				newPr.Spec.TemplateName = "default~" + testClusterTemplateB
 				newPr.Spec.TemplateVersion = testVersionB
 
 				_, err := validator.ValidateUpdate(ctx, oldPr, newPr)
@@ -805,7 +823,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 
 				// clustertemplate-b is already created in BeforeEach
 				// Try to change TemplateName and TemplateVersion
-				newPr.Spec.TemplateName = testClusterTemplateB
+				newPr.Spec.TemplateName = "default~" + testClusterTemplateB
 				newPr.Spec.TemplateVersion = testVersionB
 
 				_, err := validator.ValidateUpdate(ctx, oldPr, newPr)
@@ -851,7 +869,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-1",
-						TemplateName:    "clustertemplate-a",
+						TemplateName:    "default~clustertemplate-a",
 						TemplateVersion: "v1.0.1",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -910,7 +928,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-1",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -946,7 +964,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-2",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -973,7 +991,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-4",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -995,7 +1013,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-5",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -1020,7 +1038,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-7",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -1044,7 +1062,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-8",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -1069,7 +1087,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-6",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
@@ -1096,7 +1114,7 @@ var _ = Describe("ProvisioningRequestValidator", func() {
 					},
 					Spec: ProvisioningRequestSpec{
 						Name:            "cluster-hw-3",
-						TemplateName:    "clustertemplate-hw",
+						TemplateName:    "default~clustertemplate-hw",
 						TemplateVersion: "v1.0.0",
 						TemplateParameters: runtime.RawExtension{Raw: []byte(`{
 							"oCloudSiteId": "local-123",
