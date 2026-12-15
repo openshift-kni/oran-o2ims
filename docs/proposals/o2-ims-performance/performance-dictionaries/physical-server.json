@@ -1,0 +1,100 @@
+{
+  "format": "oran-o2ims-performance-dictionary-draft/v1",
+  "status": "DRAFT_REQUIRES_VALIDATION",
+  "performanceDictionaryId": "dd72c74c-0efa-5e98-9ab9-f66abe5b507e",
+  "measureObjectClass": "oran.o2ims.resource.Resource",
+  "inventoryResourceTypeId": null,
+  "standardsValidation": {
+    "wg10DictionarySchema": "NOT_VALIDATED",
+    "collectionMethods": "INCOMPLETE",
+    "publishable": false
+  },
+  "source": {
+    "file": "allowlists.yaml",
+    "files": [
+      "allowlists.yaml",
+      "observability-metrics-custom-allowlist.yaml"
+    ],
+    "configMapName": "observability-metrics-allowlist",
+    "namespace": "open-cluster-management-observability",
+    "resourceVersion": "27155623",
+    "parsedDataSha256": "c43ce1fc1a2c2f97db613d80cee5e05ed1580b075f51f17f0fcb0860b4c437d2",
+    "effectiveDataSha256": "bea9149ddbc7169cf570fa8aba3759c066ca9186e6cb4159fcc65f55738196f2",
+    "customAllowlistIncluded": true,
+    "customAllowlist": {
+      "file": "observability-metrics-custom-allowlist.yaml",
+      "configMapName": "observability-metrics-custom-allowlist",
+      "namespace": "open-cluster-management-observability",
+      "metricCount": 7,
+      "clusterApplicationStatus": "NOT_VERIFIED"
+    },
+    "liveMetadataIncluded": false,
+    "liveSeriesIncluded": false
+  },
+  "performanceMeasureDefinitions": [
+    {
+      "performanceMeasureDefinitionId": "41baf5ef-9401-591c-a440-c747c33a7cbb",
+      "performanceMeasureId": 3275390139,
+      "measurementName": "baremetal_drive_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "Drive health/status code reported by the Ironic exporter for a physical server; retain per-drive and sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "ea6331ad-a34e-5194-9e11-b4d03c9ce0c8",
+      "performanceMeasureId": 1016914120,
+      "measurementName": "baremetal_fan_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "Fan health/status code reported by the Ironic exporter for a physical server; retain per-fan and sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "880efbe3-0e27-5fd6-b190-0360b8d8fcf2",
+      "performanceMeasureId": 3101228274,
+      "measurementName": "baremetal_last_payload_timestamp_seconds",
+      "collectionMethod": null,
+      "measurementUnit": "seconds",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "Unix timestamp in seconds of the latest exported payload for a physical server; this value describes telemetry freshness, not power or utilization."
+    },
+    {
+      "performanceMeasureDefinitionId": "6ff9bd5b-db10-5ce6-8aee-d483c8576f73",
+      "performanceMeasureId": 3361173363,
+      "measurementName": "baremetal_power_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "Power health/status code reported by the Ironic exporter for a physical server; this is not a measurement of power draw in watts."
+    },
+    {
+      "performanceMeasureDefinitionId": "0172aa76-22b7-51fa-ade7-d1fbc71cc13e",
+      "performanceMeasureId": 3340550462,
+      "measurementName": "baremetal_temp_cpu_celsius",
+      "collectionMethod": null,
+      "measurementUnit": "celsius",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "CPU temperature reported by the Ironic exporter for a physical server; retain the individual sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "b7c5cf97-fd0b-5cce-a550-72044cbb52fb",
+      "performanceMeasureId": 1287344891,
+      "measurementName": "baremetal_temp_systemboard_celsius",
+      "collectionMethod": null,
+      "measurementUnit": "celsius",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "System-board temperature reported by the Ironic exporter for a physical server; retain the individual sensor labels."
+    },
+    {
+      "performanceMeasureDefinitionId": "59e3c516-481a-54d4-9dc8-d9767f63511c",
+      "performanceMeasureId": 2137215260,
+      "measurementName": "baremetal_temperature_status",
+      "collectionMethod": null,
+      "measurementUnit": "status",
+      "measureObjectClass": "oran.o2ims.resource.Resource",
+      "description": "Temperature health/status code reported by the Ironic exporter for a physical server; retain individual sensor labels."
+    }
+  ],
+  "contentSha256": "ea27fc48c463723079eded962590ef26ad8b56c44f09eb7d73fb7cdbda32bb00"
+}
