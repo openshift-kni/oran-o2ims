@@ -121,7 +121,7 @@ func (t *provisioningRequestReconcilerTask) validateClusterInstanceInputMatchesS
 	if err != nil {
 		return typederrors.NewInputError(
 			"the provided %s does not match the schema from ClusterTemplate (%s): %w",
-			constants.TemplateParamClusterInstance, clusterTemplate.Name, err)
+			constants.TemplateParamClusterInstance, client.ObjectKeyFromObject(clusterTemplate).String(), err)
 	}
 	clusterInstanceMatchingInputMap := clusterInstanceMatchingInput.(map[string]any)
 
@@ -200,7 +200,7 @@ func (t *provisioningRequestReconcilerTask) validatePolicyTemplateInputMatchesSc
 	if err != nil {
 		return typederrors.NewInputError(
 			"spec.templateParameters.%s does not match the schema defined in ClusterTemplate (%s) spec.templateParameterSchema.%s: %w",
-			constants.TemplateParamPolicyConfig, clusterTemplate.Name, constants.TemplateParamPolicyConfig, err)
+			constants.TemplateParamPolicyConfig, client.ObjectKeyFromObject(clusterTemplate).String(), constants.TemplateParamPolicyConfig, err)
 	}
 
 	t.clusterInput.policyTemplateData = mergedPolicyTemplateData
@@ -233,7 +233,7 @@ func (t *provisioningRequestReconcilerTask) validateAndMergeHwMgmtInput(
 		if !provisioningv1alpha1.SchemaDefinesHwMgmtParameters(clusterTemplate) {
 			return typederrors.NewInputError(
 				"templateParameters.%s is not defined in ClusterTemplate %q spec.templateParameterSchema",
-				constants.TemplateParamHwMgmt, clusterTemplate.Name)
+				constants.TemplateParamHwMgmt, client.ObjectKeyFromObject(clusterTemplate).String())
 		}
 
 		// Validate the raw hwMgmtParameters input against the CT's hwMgmt subschema
@@ -243,7 +243,7 @@ func (t *provisioningRequestReconcilerTask) validateAndMergeHwMgmtInput(
 			if err := provisioningv1alpha1.ValidateJsonAgainstJsonSchema(hwMgmtSubSchema, hwMgmtParams); err != nil {
 				return typederrors.NewInputError(
 					"templateParameters.%s does not match the schema defined in ClusterTemplate (%s): %s",
-					constants.TemplateParamHwMgmt, clusterTemplate.Name, err.Error())
+					constants.TemplateParamHwMgmt, client.ObjectKeyFromObject(clusterTemplate).String(), err.Error())
 			}
 		}
 

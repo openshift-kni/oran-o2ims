@@ -25,7 +25,6 @@ import (
 	hwmgmtv1alpha1 "github.com/openshift-kni/oran-o2ims/api/hardwaremanagement/v1alpha1"
 	provisioningv1alpha1 "github.com/openshift-kni/oran-o2ims/api/provisioning/v1alpha1"
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
-	provisioningcontrollers "github.com/openshift-kni/oran-o2ims/internal/controllers"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
 	hwmgrcontrollers "github.com/openshift-kni/oran-o2ims/internal/hardwaremanager/controller"
 	testutils "github.com/openshift-kni/oran-o2ims/test/utils"
@@ -220,7 +219,7 @@ defaultHugepagesSize: "1G"`,
 	// Define the cluster templates.
 	ctIncomplete = &provisioningv1alpha1.ClusterTemplate{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      provisioningcontrollers.GetClusterTemplateRefName(tName, tVersion1),
+			Name:      fmt.Sprintf("%s.%s", tName, tVersion1),
 			Namespace: ctNamespace,
 		},
 		Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -251,7 +250,7 @@ defaultHugepagesSize: "1G"`,
 	}
 	ctComplete = &provisioningv1alpha1.ClusterTemplate{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      provisioningcontrollers.GetClusterTemplateRefName(tName, tVersion2),
+			Name:      fmt.Sprintf("%s.%s", tName, tVersion2),
 			Namespace: ctNamespace,
 		},
 		Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -295,7 +294,7 @@ defaultHugepagesSize: "1G"`,
 		Spec: provisioningv1alpha1.ProvisioningRequestSpec{
 			Name:            "test",
 			Description:     "description",
-			TemplateName:    tName,
+			TemplateName:    ctNamespace + "~" + tName,
 			TemplateVersion: tVersion1,
 		},
 	}

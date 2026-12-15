@@ -126,7 +126,7 @@ var _ = Describe("handleRenderClusterInstance", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),
@@ -137,7 +137,7 @@ var _ = Describe("handleRenderClusterInstance", func() {
 		// Define the cluster template.
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -268,7 +268,7 @@ var _ = Describe("handleClusterInstallation", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),
@@ -279,7 +279,7 @@ var _ = Describe("handleClusterInstallation", func() {
 		// Define the cluster template.
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{

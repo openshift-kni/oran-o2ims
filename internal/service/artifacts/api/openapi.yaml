@@ -313,12 +313,14 @@ components:
     managedInfrastructureTemplateId:
       name: managedInfrastructureTemplateId
       description: |
-        Unique identifier of a managed infrastructure template.
+        ClusterTemplate identifier in the required namespace~name.version format.
+        The component after ~ is the ClusterTemplate metadata.name.
+        Construct this identifier by joining the returned name and version with a dot.
       in: path
       required: true
       schema:
         type: string
-      example: name.version
+      example: sno-ran-du-v4-20-15~sno-ran-du.v4-20-15-1
 
   schemas:
     ManagedInfrastructureTemplateDefaults:
@@ -344,7 +346,7 @@ components:
           example: "fa242779-dfef-414e-b2b1-3b75d6f6b65d"
         version:
           type: string
-          example: "v4-17-3-1"
+          example: "v4-20-15-1"
         description:
           type: string
           description: Details about the current managed infrastructure template.
@@ -377,8 +379,12 @@ components:
           }
         name:
           type: string
-          description: Human readable description of managed infrastructure template
-          example: sno-ran-du
+          description: |
+            ClusterTemplate namespace and base name in the required namespace~name format.
+            Use this value as ProvisioningRequest templateName. Append a dot and version
+            to construct the managedInfrastructureTemplateId for template and defaults reads.
+          pattern: '^[^~]+~[^~]+$'
+          example: sno-ran-du-v4-20-15~sno-ran-du
         characteristics:
           type: object
           additionalProperties:

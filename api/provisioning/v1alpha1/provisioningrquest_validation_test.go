@@ -445,7 +445,7 @@ var _ = Describe("GetClusterTemplateRef", func() {
 				Finalizers: []string{},
 			},
 			Spec: ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 			},
 		}
@@ -478,8 +478,8 @@ var _ = Describe("GetClusterTemplateRef", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring(
 			fmt.Sprintf(
-				"a valid ClusterTemplate (%s) does not exist in any namespace",
-				fmt.Sprintf("%s.%s", tName, tVersion))))
+				"invalid ClusterTemplate reference: failed to get ClusterTemplate %s/%s.%s",
+				ctNamespace, tName, tVersion)))
 		Expect(retCt).To(Equal((*ClusterTemplate)(nil)))
 	})
 
