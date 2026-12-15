@@ -1,0 +1,33 @@
+# JSON Schema for the parsed data.alert-mappings.yaml ConfigMap value.
+# Reject duplicate YAML keys before validation. After validating both payloads,
+# check that every alert mapping and the default code exist in the cause registry.
+---
+$schema: https://json-schema.org/draft/2020-12/schema
+title: O2IMS alert-name probable-cause mapping payload
+type: object
+additionalProperties: false
+required: [schemaVersion, mapping]
+properties:
+  schemaVersion:
+    const: 1
+  mapping:
+    type: object
+    additionalProperties: false
+    required: [defaultProbableCauseCode, alertMappings]
+    properties:
+      defaultProbableCauseCode:
+        const: '0'
+      alertMappings:
+        description: >-
+          Required map. An explicit empty map selects all-Indeterminate mode;
+          omitting the map is invalid.
+        type: object
+        minProperties: 0
+        propertyNames:
+          minLength: 1
+        additionalProperties:
+          $ref: '#/$defs/code'
+$defs:
+  code:
+    type: string
+    pattern: '^(0|[1-9][0-9]*)$'
