@@ -1,0 +1,145 @@
+/*
+SPDX-FileCopyrightText: Red Hat
+
+SPDX-License-Identifier: Apache-2.0
+*/
+
+package v1alpha1
+
+import (
+	"context"
+	"fmt"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+)
+
+var _ = Describe("GetClusterTemplateRef", func() {
+	const (
+		tName       = "clustertemplate-a"
+		tVersion    = "v1.0.0"
+		ctNamespace = "clustertemplate-a-v4-16"
+	)
+	var (
+		fakeClient client.Client
+		pr         *ProvisioningRequest
+		ct         *ClusterTemplate
+		gets       []client.ObjectKey
+	)
+
+	BeforeEach(func() {
+		gets = nil
+		pr = &ProvisioningRequest{
+			Spec: ProvisioningRequestSpec{
+				TemplateName:    ctNamespace + "~" + tName,
+				TemplateVersion: tVersion,
+			},
+		}
+		ct = &ClusterTemplate{
+			ObjectMeta: metav1.ObjectMeta{Name: tName + "." + tVersion, Namespace: ctNamespace},
+			Spec: ClusterTemplateSpec{
+				Name: tName, Version: tVersion,
+				TemplateDefaults: TemplateDefaults{
+					ClusterInstanceDefaults: "clusterinstance-defaults-v1",
+					PolicyTemplateDefaults:  "policytemplate-defaults-v1",
+				},
+			},
+			Status: ClusterTemplateStatus{
+				Conditions: []metav1.Condition{{
+					Type: string(CTconditionTypes.Validated), Status: metav1.ConditionTrue,
+				}},
+			},
+		}
+		fakeClient = fake.NewClientBuilder().WithScheme(s).WithObjects(ct).
+			WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					gets = append(gets, key)
+					return c.Get(ctx, key, obj, opts...)
+				},
+				List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
+					return fmt.Errorf("unexpected list during ClusterTemplate lookup")
+				},
+			}).Build()
+	})
+
+	It("gets the exact namespaced resource without listing ClusterTemplates", func() {
+		other := ct.DeepCopy()
+		other.Namespace = "other-templates"
+		other.ResourceVersion = ""
+		other.Spec.TemplateDefaults.ClusterInstanceDefaults = "unrelated-defaults"
+		Expect(fakeClient.Create(context.Background(), other)).To(Succeed())
+
+		got, err := pr.GetClusterTemplateRef(context.Background(), fakeClient)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(got.Namespace).To(Equal(ctNamespace))
+		Expect(got.Name).To(Equal(ct.Name))
+		Expect(got.Spec).To(Equal(ct.Spec))
+		Expect(gets).To(Equal([]client.ObjectKey{{Namespace: ctNamespace, Name: tName + "." + tVersion}}))
+	})
+
+	It("rejects the reference when the template exists only in another namespace", func() {
+		pr.Spec.TemplateName = "different-templates~" + tName
+		got, err := pr.GetClusterTemplateRef(context.Background(), fakeClient)
+		Expect(err).To(HaveOccurred())
+		Expect(apierrors.IsBadRequest(err)).To(BeTrue())
+		Expect(apierrors.IsNotFound(err)).To(BeFalse())
+		Expect(err.Error()).To(ContainSubstring("different-templates/" + ct.Name))
+		Expect(got).To(BeNil())
+	})
+
+	It("looks up the requested version only", func() {
+		pr.Spec.TemplateVersion = "v2"
+		got, err := pr.GetClusterTemplateRef(context.Background(), fakeClient)
+		Expect(err).To(HaveOccurred())
+		Expect(apierrors.IsBadRequest(err)).To(BeTrue())
+		Expect(apierrors.IsNotFound(err)).To(BeFalse())
+		Expect(got).To(BeNil())
+	})
+
+	DescribeTable("requires the selected ClusterTemplate to be validated",
+		func(conditions []metav1.Condition) {
+			ct.Status.Conditions = conditions
+			other := ct.DeepCopy()
+			other.Namespace = "other-templates"
+			other.Status.Conditions = []metav1.Condition{{
+				Type: string(CTconditionTypes.Validated), Status: metav1.ConditionTrue,
+			}}
+			fakeClient = fake.NewClientBuilder().WithScheme(s).WithObjects(ct, other).Build()
+			got, err := pr.GetClusterTemplateRef(context.Background(), fakeClient)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring(ctNamespace + "/" + ct.Name + " has not passed validation"))
+			Expect(got).To(BeNil())
+		},
+		Entry("missing condition", nil),
+		Entry("validation failed", []metav1.Condition{{Type: "ClusterTemplateValidated", Status: metav1.ConditionFalse}}),
+		Entry("validation unknown", []metav1.Condition{{Type: "ClusterTemplateValidated", Status: metav1.ConditionUnknown}}),
+	)
+
+	It("rejects a malformed reference before accessing the API", func() {
+		pr.Spec.TemplateName = "clustertemplate-a"
+		got, err := pr.GetClusterTemplateRef(context.Background(), fakeClient)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("spec.templateName must use the required namespace~name format"))
+		Expect(got).To(BeNil())
+		Expect(gets).To(BeEmpty())
+	})
+
+	It("preserves API lookup errors and identifies the requested resource", func() {
+		fakeClient = fake.NewClientBuilder().WithScheme(s).WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+				return apierrors.NewForbidden(schema.GroupResource{Group: GroupVersion.Group, Resource: "clustertemplates"}, ct.Name, fmt.Errorf("access denied"))
+			},
+		}).Build()
+		got, err := pr.GetClusterTemplateRef(context.Background(), fakeClient)
+		Expect(err).To(HaveOccurred())
+		Expect(apierrors.IsForbidden(err)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring(ctNamespace + "/" + ct.Name))
+		Expect(got).To(BeNil())
+	})
+})

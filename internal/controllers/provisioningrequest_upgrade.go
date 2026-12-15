@@ -767,7 +767,7 @@ func (t *provisioningRequestReconcilerTask) mergeAndValidateUpgradeData(
 	if err := provisioningv1alpha1.ValidateJsonAgainstJsonSchema(upgradeSchema, mergedUpgradeData); err != nil {
 		return nil, fmt.Errorf(
 			"merged upgrade parameters do not match the schema defined in ClusterTemplate (%s) spec.templateParameterSchema.%s: %s",
-			clusterTemplate.Name, constants.TemplateParamUpgrade, err.Error())
+			client.ObjectKeyFromObject(clusterTemplate).String(), constants.TemplateParamUpgrade, err.Error())
 	}
 
 	return mergedUpgradeData, nil

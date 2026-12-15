@@ -159,7 +159,7 @@ var _ = Describe("buildNodeAllocationRequest", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),
@@ -1527,7 +1527,7 @@ var _ = Describe("waitForHardwareData", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "clustertemplate-a",
+				TemplateName:    "clustertemplate-a-v4-16~clustertemplate-a",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),
@@ -1541,7 +1541,7 @@ var _ = Describe("waitForHardwareData", func() {
 		// Create a ClusterTemplate for the tests
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName("clustertemplate-a", "v1.0.0"),
+				Name:      getClusterTemplateRefName("clustertemplate-a", "v1.0.0"),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -1869,7 +1869,7 @@ var _ = Describe("applyNodeConfiguration", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    tName,
+				TemplateName:    ctNamespace + "~" + tName,
 				TemplateVersion: tVersion,
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),
@@ -1880,7 +1880,7 @@ var _ = Describe("applyNodeConfiguration", func() {
 		// Create cluster template
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName(tName, tVersion),
+				Name:      getClusterTemplateRefName(tName, tVersion),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
@@ -2451,7 +2451,7 @@ var _ = Describe("ProvisioningRequest Status Update After Hardware Failure", fun
 				},
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "test-template-update-after-failure",
+				TemplateName:    "test-ns~test-template-update-after-failure",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(`{"clusterName": "` + testClusterName + `"}`),
@@ -3321,7 +3321,7 @@ var _ = Describe("updateInfrastructureResourceStatuses", func() {
 				Name: crName,
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "clustertemplate-a",
+				TemplateName:    "clustertemplate-a-v4-16~clustertemplate-a",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{
 					Raw: []byte(testutils.TestFullTemplateParameters),

@@ -764,7 +764,7 @@ var _ = Describe("handleScaleInAnnotations", func() {
 			},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
 				Name:            "test",
-				TemplateName:    "test-template",
+				TemplateName:    "templates~test-template",
 				TemplateVersion: "v1",
 			},
 		}
@@ -972,7 +972,7 @@ var _ = Describe("handleScaleInAnnotations", func() {
 		pr := &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-nar"},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				Name: "test", TemplateName: "test-template", TemplateVersion: "v1",
+				Name: "test", TemplateName: "templates~test-template", TemplateVersion: "v1",
 			},
 			Status: provisioningv1alpha1.ProvisioningRequestStatus{
 				Extensions: provisioningv1alpha1.Extensions{
@@ -1276,7 +1276,7 @@ var _ = Describe("handleHardwareProfileChanges", func() {
 		return &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: narName},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				Name: "test", TemplateName: "test-template", TemplateVersion: "v1",
+				Name: "test", TemplateName: "templates~test-template", TemplateVersion: "v1",
 			},
 			Status: provisioningv1alpha1.ProvisioningRequestStatus{
 				Extensions: provisioningv1alpha1.Extensions{

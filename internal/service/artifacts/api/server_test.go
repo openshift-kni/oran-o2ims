@@ -31,7 +31,7 @@ var _ = Describe("clusterTemplateToManagedInfrastructureTemplate", func() {
 	newClusterTemplate := func(characteristics map[string]string) provisioningv1alpha1.ClusterTemplate {
 		return provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name: "sno-ran-du.v4-18-5-v1",
+				Name: "sno-ran-du.v4-18-5-v1", Namespace: "sno-ran-du-v4-18-5",
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
 				Name:                    "sno-ran-du",
@@ -143,7 +143,7 @@ var _ = Describe("clusterTemplateToManagedInfrastructureTemplate", func() {
 
 		Expect(err).ToNot(HaveOccurred())
 		Expect(result.ArtifactResourceId.String()).To(Equal(validUUID))
-		Expect(result.Name).To(Equal("sno-ran-du"))
+		Expect(result.Name).To(Equal("sno-ran-du-v4-18-5~sno-ran-du"))
 		Expect(result.Version).To(Equal("v4-18-5-v1"))
 		Expect(result.Description).To(Equal("Test template"))
 		Expect(result.ParameterSchema).To(HaveKey("properties"))

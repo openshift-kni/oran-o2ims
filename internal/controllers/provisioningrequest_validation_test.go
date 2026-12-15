@@ -613,7 +613,7 @@ var _ = Describe("getMergedClusterInstanceData", func() {
 		cr := &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: "cluster-merge"},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "clustertemplate-merge",
+				TemplateName:    "clustertemplate-merge-ns~clustertemplate-merge",
 				TemplateVersion: "v1.0.0",
 				TemplateParameters: runtime.RawExtension{Raw: fmt.Appendf(nil, `{
 					"%s": "exampleCluster",
@@ -627,7 +627,7 @@ var _ = Describe("getMergedClusterInstanceData", func() {
 		}
 		ct := &provisioningv1alpha1.ClusterTemplate{
 			ObjectMeta: metav1.ObjectMeta{
-				Name:      GetClusterTemplateRefName("clustertemplate-merge", "v1.0.0"),
+				Name:      getClusterTemplateRefName("clustertemplate-merge", "v1.0.0"),
 				Namespace: ctNamespace,
 			},
 			Spec: provisioningv1alpha1.ClusterTemplateSpec{
