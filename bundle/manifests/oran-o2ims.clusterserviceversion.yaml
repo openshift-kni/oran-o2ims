@@ -1920,9 +1920,7 @@ spec:
         - apiGroups:
           - clcm.openshift.io
           resources:
-          - allocatednodes
           - clustertemplates
-          - nodeallocationrequests
           - nodes
           - provisioningrequests
           verbs:
@@ -1936,31 +1934,21 @@ spec:
         - apiGroups:
           - clcm.openshift.io
           resources:
-          - allocatednodes/finalizers
-          - nodeallocationrequests/finalizers
+          - clustertemplates/finalizers
+          - provisioningrequests/finalizers
           verbs:
-          - patch
           - update
         - apiGroups:
           - clcm.openshift.io
           resources:
-          - allocatednodes/status
           - clustertemplates/status
           - firmwarecatalogs/status
           - hardwareprofiles/status
-          - nodeallocationrequests/status
           - nodes/status
           - provisioningrequests/status
           verbs:
           - get
           - patch
-          - update
-        - apiGroups:
-          - clcm.openshift.io
-          resources:
-          - clustertemplates/finalizers
-          - provisioningrequests/finalizers
-          verbs:
           - update
         - apiGroups:
           - clcm.openshift.io
@@ -2170,35 +2158,6 @@ spec:
           - list
           - watch
         - apiGroups:
-          - clcm.openshift.io
-          resources:
-          - nodeallocationrequests
-          - allocatednodes
-          verbs:
-          - create
-          - get
-          - list
-          - patch
-          - update
-          - watch
-          - delete
-        - apiGroups:
-          - clcm.openshift.io
-          resources:
-          - nodeallocationrequests/status
-          - allocatednodes/status
-          verbs:
-          - get
-          - patch
-          - update
-        - apiGroups:
-          - clcm.openshift.io
-          resources:
-          - nodeallocationrequests/finalizers
-          - allocatednodes/finalizers
-          verbs:
-          - update
-        - apiGroups:
           - coordination.k8s.io
           resources:
           - leases
@@ -2385,14 +2344,6 @@ spec:
           - list
           - watch
         - apiGroups:
-          - clcm.openshift.io
-          resources:
-          - allocatednodes
-          verbs:
-          - get
-          - list
-          - watch
-        - apiGroups:
           - authentication.k8s.io
           resources:
           - tokenreviews
@@ -2573,6 +2524,26 @@ spec:
           - list
           - watch
         - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - allocatednodes
+          verbs:
+          - get
+          - list
+          - watch
+        - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - nodeallocationrequests
+          verbs:
+          - create
+          - delete
+          - get
+          - list
+          - patch
+          - update
+          - watch
+        - apiGroups:
           - coordination.k8s.io
           resources:
           - leases
@@ -2624,6 +2595,56 @@ spec:
           - patch
           - update
         serviceAccountName: oran-o2ims-controller-manager
+      - rules:
+        - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - nodeallocationrequests
+          verbs:
+          - get
+          - list
+          - patch
+          - update
+          - watch
+        - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - allocatednodes
+          verbs:
+          - create
+          - get
+          - list
+          - patch
+          - update
+          - watch
+          - delete
+        - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - nodeallocationrequests/status
+          - allocatednodes/status
+          verbs:
+          - get
+          - patch
+          - update
+        - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - nodeallocationrequests/finalizers
+          - allocatednodes/finalizers
+          verbs:
+          - update
+        serviceAccountName: oran-o2ims-hardwaremanager-server
+      - rules:
+        - apiGroups:
+          - clcm.openshift.io
+          resources:
+          - allocatednodes
+          verbs:
+          - get
+          - list
+          - watch
+        serviceAccountName: oran-o2ims-resource-server
     strategy: deployment
   installModes:
   - supported: false
@@ -2669,6 +2690,30 @@ spec:
     targetPort: 9443
     type: ValidatingAdmissionWebhook
     webhookPath: /validate-clcm-openshift-io-v1alpha1-firmwarecatalog
+  - admissionReviewVersions:
+    - v1
+    containerPort: 443
+    deploymentName: oran-o2ims-controller-manager
+    failurePolicy: Fail
+    generateName: hardwareallocation.clcm.openshift.io
+    rules:
+    - apiGroups:
+      - clcm.openshift.io
+      apiVersions:
+      - v1alpha1
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - allocatednodes
+      - allocatednodes/status
+      - nodeallocationrequests
+      - nodeallocationrequests/status
+    sideEffects: None
+    targetPort: 9443
+    type: ValidatingAdmissionWebhook
+    webhookPath: /validate-clcm-openshift-io-v1alpha1-hardwareallocation
   - admissionReviewVersions:
     - v1
     containerPort: 443

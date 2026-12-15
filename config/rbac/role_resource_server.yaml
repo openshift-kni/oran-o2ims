@@ -1,0 +1,15 @@
+# AllocatedNodes exist only in the operator namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: resource-server
+  namespace: system
+rules:
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - allocatednodes
+  verbs:
+  - get
+  - list
+  - watch

@@ -144,7 +144,8 @@ func Serve(config *api.ResourceServerConfig) error {
 	}
 
 	// Create data sources
-	hardwareDS, err := collector.NewHardwareDataSource(hubClient, cloudID, globalCloudID)
+	operatorNamespace := ctlrutils.GetEnvOrDefault(constants.DefaultNamespaceEnvName, constants.DefaultNamespace)
+	hardwareDS, err := collector.NewHardwareDataSource(hubClient, operatorNamespace, cloudID, globalCloudID)
 	if err != nil {
 		return fmt.Errorf("failed to create hardware data source: %w", err)
 	}
