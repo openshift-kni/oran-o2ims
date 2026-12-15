@@ -239,27 +239,7 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme: scheme,
-		Cache: cache.Options{
-			ByObject: func() map[client.Object]cache.ByObject {
-				// Resources managed exclusively within the operator namespace have their
-				// RBAC scoped to a namespaced Role. Their informers must be scoped to
-				// the same namespace — a cluster-wide LIST/WATCH would require ClusterRole
-				// permissions that are intentionally no longer granted.
-				operatorScoped := cache.ByObject{
-					Namespaces: map[string]cache.Config{operatorNamespace: {}},
-				}
-				return map[client.Object]cache.ByObject{
-					&appsv1.Deployment{}:            operatorScoped,
-					&corev1.PersistentVolumeClaim{}: operatorScoped,
-					&corev1.Pod{}:                   operatorScoped,
-					&corev1.Service{}:               operatorScoped,
-					&corev1.ServiceAccount{}:        operatorScoped,
-					&inventoryv1alpha1.Inventory{}:  operatorScoped,
-					&networkingv1.Ingress{}:         operatorScoped,
-					&networkingv1.NetworkPolicy{}:   operatorScoped,
-				}
-			}(),
-		},
+		Cache:  controllerManagerCacheOptions(operatorNamespace),
 		Metrics: metricsserver.Options{
 			SecureServing:  c.metricsCertDir != "",
 			CertDir:        c.metricsCertDir,
@@ -438,6 +418,7 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 	}
 
 	if c.enableWebhooks {
+		hwmgmtv1alpha1.SetupHardwareAllocationWebhookWithManager(mgr, operatorNamespace)
 		if err = (&provisioningv1alpha1.ProvisioningRequest{}).SetupWebhookWithManager(mgr); err != nil {
 			logger.ErrorContext(
 				ctx,
@@ -497,6 +478,28 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 	case <-ctx.Done():
 		return exit.Error(0)
 	}
+}
+
+func controllerManagerCacheOptions(operatorNamespace string) cache.Options {
+	// Match these informers to their namespaced RBAC. Keep all objects in the
+	// namespace visible: Inventory also reads ordinary Pods and PostgreSQL PVCs.
+	// The operator creates hardware allocation resources only in its own
+	// namespace, so copies elsewhere are never cached or acted on.
+	operatorScoped := cache.ByObject{
+		Namespaces: map[string]cache.Config{operatorNamespace: {}},
+	}
+	return cache.Options{ByObject: map[client.Object]cache.ByObject{
+		&appsv1.Deployment{}:                    operatorScoped,
+		&corev1.PersistentVolumeClaim{}:         operatorScoped,
+		&corev1.Pod{}:                           operatorScoped,
+		&corev1.Service{}:                       operatorScoped,
+		&corev1.ServiceAccount{}:                operatorScoped,
+		&hwmgmtv1alpha1.AllocatedNode{}:         operatorScoped,
+		&hwmgmtv1alpha1.NodeAllocationRequest{}: operatorScoped,
+		&inventoryv1alpha1.Inventory{}:          operatorScoped,
+		&networkingv1.Ingress{}:                 operatorScoped,
+		&networkingv1.NetworkPolicy{}:           operatorScoped,
+	}}
 }
 
 // Names of command line flags:
