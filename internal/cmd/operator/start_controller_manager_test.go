@@ -22,6 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	hwmgmtv1alpha1 "github.com/openshift-kni/oran-o2ims/api/hardwaremanagement/v1alpha1"
 	inventoryv1alpha1 "github.com/openshift-kni/oran-o2ims/api/inventory/v1alpha1"
 )
 
@@ -36,6 +37,8 @@ func TestControllerManagerCacheScopesNamespacedResources(t *testing.T) {
 		{"OCloudSite", "ocloudsites", inventoryv1alpha1.GroupVersion, &inventoryv1alpha1.OCloudSiteList{}},
 		{"ResourcePool", "resourcepools", inventoryv1alpha1.GroupVersion, &inventoryv1alpha1.ResourcePoolList{}},
 		{"NetworkPolicy", "networkpolicies", networkingv1.SchemeGroupVersion, &networkingv1.NetworkPolicyList{}},
+		{"AllocatedNode", "allocatednodes", hwmgmtv1alpha1.GroupVersion, &hwmgmtv1alpha1.AllocatedNodeList{}},
+		{"NodeAllocationRequest", "nodeallocationrequests", hwmgmtv1alpha1.GroupVersion, &hwmgmtv1alpha1.NodeAllocationRequestList{}},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			const namespace = "custom-operator-namespace"

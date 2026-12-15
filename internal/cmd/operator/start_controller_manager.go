@@ -20,6 +20,7 @@ import (
 
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
+	webhookhardwaremanagementv1 "github.com/openshift-kni/oran-o2ims/internal/webhook/hardwaremanagement/v1alpha1"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -401,6 +402,7 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 	}
 
 	if c.enableWebhooks {
+		webhookhardwaremanagementv1.SetupHardwareAllocationWebhookWithManager(mgr, operatorNamespace)
 		if err = (&provisioningv1alpha1.ProvisioningRequest{}).SetupWebhookWithManager(mgr); err != nil {
 			logger.ErrorContext(
 				ctx,
@@ -454,15 +456,18 @@ func (c *ControllerManagerCommand) run(cmd *cobra.Command, argv []string) error 
 }
 
 func controllerManagerCacheOptions(operatorNamespace string) cache.Options {
+	// Internal allocation and inventory resources belong to the operator namespace.
 	operatorScoped := cache.ByObject{
 		Namespaces: map[string]cache.Config{operatorNamespace: {}},
 	}
 	return cache.Options{ByObject: map[client.Object]cache.ByObject{
-		&inventoryv1alpha1.Inventory{}:    operatorScoped,
-		&inventoryv1alpha1.Location{}:     operatorScoped,
-		&inventoryv1alpha1.OCloudSite{}:   operatorScoped,
-		&inventoryv1alpha1.ResourcePool{}: operatorScoped,
-		&networkingv1.NetworkPolicy{}:     operatorScoped,
+		&hwmgmtv1alpha1.AllocatedNode{}:         operatorScoped,
+		&hwmgmtv1alpha1.NodeAllocationRequest{}: operatorScoped,
+		&inventoryv1alpha1.Inventory{}:          operatorScoped,
+		&inventoryv1alpha1.Location{}:           operatorScoped,
+		&inventoryv1alpha1.OCloudSite{}:         operatorScoped,
+		&inventoryv1alpha1.ResourcePool{}:       operatorScoped,
+		&networkingv1.NetworkPolicy{}:           operatorScoped,
 	}}
 }
 
