@@ -58,9 +58,20 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-function hr    { printf '\n========== %s ==========\n' "$1"; }
-function note  { printf '  >> %s\n' "$1"; }
-function need  { command -v "$1" >/dev/null 2>&1 || { echo "missing required tool: $1" >&2; exit 1; }; }
+function hr {
+    printf '\n========== %s ==========\n' "$1"
+}
+
+function note {
+    printf '  >> %s\n' "$1"
+}
+
+function need {
+    command -v "$1" >/dev/null 2>&1 || {
+        echo "missing required tool: $1" >&2
+        exit 1
+    }
+}
 
 need oc; need curl; need jq
 
@@ -105,8 +116,8 @@ grep -E '^(node_|:node_|instance:node_|node:|cluster:|kube_node_)' "${METRICS_FI
 
 note "golden-set presence check:"
 for m in node_cpu_seconds_total node_memory_MemAvailable_bytes node_memory_MemTotal_bytes \
-         node_filesystem_avail_bytes node_filesystem_size_bytes \
-         node_network_receive_bytes_total node_network_transmit_bytes_total node_disk_io_time_seconds_total; do
+        node_filesystem_avail_bytes node_filesystem_size_bytes \
+        node_network_receive_bytes_total node_network_transmit_bytes_total node_disk_io_time_seconds_total; do
     if grep -qx "$m" "${METRICS_FILE}"; then echo "    [ok ] $m"; else echo "    [MISS] $m"; fi
 done
 note "metadata sample (TYPE/HELP drive auto-generation):"
@@ -143,7 +154,11 @@ echo "  ?? COMPARE: Prometheus node   == Agent hostname == k8s node name?"
 # --- Risk #3: hardware telemetry -------------------------------------------
 hr "Risk #3: physical-server (hardware) telemetry"
 HW=$(grep -Ei 'hwmon|_power_|ipmi_|redfish_|_fan_|_temp_' "${METRICS_FILE}")
-if [[ -n "${HW}" ]]; then echo "${HW}" | sed 's/^/    /'; else note "none - physical-Resource layer would be empty-for-now"; fi
+if [[ -n "${HW}" ]]; then
+    printf '    %s\n' "${HW//$'\n'/$'\n    '}"
+else
+    note "none - physical-Resource layer would be empty-for-now"
+fi
 
 # --- End-to-end proof ------------------------------------------------------
 hr "End-to-end: one golden recipe via query_range (cpuAverageUtilization)"
