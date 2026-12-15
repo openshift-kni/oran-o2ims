@@ -112,9 +112,7 @@ rules:
 - apiGroups:
   - clcm.openshift.io
   resources:
-  - allocatednodes
   - clustertemplates
-  - nodeallocationrequests
   - nodes
   - provisioningrequests
   verbs:
@@ -128,30 +126,20 @@ rules:
 - apiGroups:
   - clcm.openshift.io
   resources:
-  - allocatednodes/finalizers
-  - nodeallocationrequests/finalizers
+  - clustertemplates/finalizers
+  - provisioningrequests/finalizers
   verbs:
-  - patch
   - update
 - apiGroups:
   - clcm.openshift.io
   resources:
-  - allocatednodes/status
   - clustertemplates/status
   - hardwareprofiles/status
-  - nodeallocationrequests/status
   - nodes/status
   - provisioningrequests/status
   verbs:
   - get
   - patch
-  - update
-- apiGroups:
-  - clcm.openshift.io
-  resources:
-  - clustertemplates/finalizers
-  - provisioningrequests/finalizers
-  verbs:
   - update
 - apiGroups:
   - clcm.openshift.io
@@ -366,4 +354,31 @@ rules:
   - delete
   - get
   - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: manager-role
+  namespace: system
+rules:
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - allocatednodes
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - nodeallocationrequests
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
   - watch
