@@ -106,6 +106,7 @@ var _ = Describe("CheckHardwareProfileReferences", func() {
 		err := CheckHardwareProfileReferences(ctx, reader, hpName, operatorNS)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("referenced by ClusterTemplate"))
+		Expect(err.Error()).To(ContainSubstring(otherNSName + "/ct-a.v1"))
 		Expect(err.Error()).To(ContainSubstring("ct-a.v1"))
 	})
 

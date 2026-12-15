@@ -50,7 +50,7 @@ func TestValidateActiveUpgradeUpdateEquivalentEmptyInputs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			oldPr := &provisioningv1alpha1.ProvisioningRequest{
 				Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-					TemplateName:       "template",
+					TemplateName:       "default~template",
 					TemplateVersion:    "v1",
 					TemplateParameters: runtime.RawExtension{Raw: []byte(tt.oldRaw)},
 				},
@@ -77,7 +77,7 @@ var _ = Describe("active upgrade input validation", func() {
 		clusterTemplate = &provisioningv1alpha1.ClusterTemplate{}
 		oldPr = &provisioningv1alpha1.ProvisioningRequest{
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName:    "clustertemplate-a",
+				TemplateName:    "default~clustertemplate-a",
 				TemplateVersion: "v1.0.1",
 				TemplateParameters: runtime.RawExtension{Raw: []byte(`{
   "upgradeParameters": {

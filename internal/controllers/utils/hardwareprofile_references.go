@@ -56,7 +56,7 @@ func checkClusterTemplateReferences(ctx context.Context, reader client.Reader, h
 		for _, ng := range ct.Spec.TemplateDefaults.HwMgmtDefaults.NodeGroupData {
 			if ng.HwProfile == hpName {
 				return fmt.Errorf("cannot delete HardwareProfile %q: referenced by ClusterTemplate %q nodeGroup %q",
-					hpName, ct.Name, ng.Name)
+					hpName, client.ObjectKeyFromObject(ct), ng.Name)
 			}
 		}
 	}

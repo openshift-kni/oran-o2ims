@@ -27,14 +27,17 @@ type ProvisioningRequestSpec struct {
 	//+operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Description",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:text"}
 	Description string `json:"description,omitempty"`
 
-	// TemplateName defines the base name of the referenced ClusterTemplate.
-	// The full name of the ClusterTemplate is constructed as <TemplateName.TemplateVersion>.
+	// TemplateName identifies the ClusterTemplate namespace and base name in the
+	// required namespace~name format, for example sno-ran-du-v4-20-15~sno-ran-du.
+	// The referenced resource is named <name>.<templateVersion> in that namespace.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:XValidation:rule="self.matches('^[^~]+~[^~]+$')",message="spec.templateName must use the required namespace~name format"
 	//+operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Template Name",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:text"}
 	TemplateName string `json:"templateName"`
 
 	// TemplateVersion defines the version of the referenced ClusterTemplate.
-	// The full name of the ClusterTemplate is constructed as <TemplateName.TemplateVersion>.
+	// The referenced resource is named <name>.<templateVersion>, where <name> is
+	// the base name following ~ in templateName.
 	// +kubebuilder:validation:MinLength=1
 	//+operator-sdk:csv:customresourcedefinitions:type=spec,displayName="Template Version",xDescriptors={"urn:alm:descriptor:com.tectonic.ui:text"}
 	TemplateVersion string `json:"templateVersion"`

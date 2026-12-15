@@ -5,7 +5,7 @@ metadata:
   name: 88744070-717a-4305-8461-796244098338
 spec:
   name: "std-test"
-  templateName: std-dell-r740-green-xr8620t-blue
+  templateName: std-4-20-15~std-dell-r740-green-xr8620t-blue
   templateVersion: v4-20-15-v1
   templateParameters:
     nodeClusterName: std-test

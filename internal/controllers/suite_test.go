@@ -103,6 +103,10 @@ func TestControllers(t *testing.T) {
 	RunSpecs(t, "Controllers")
 }
 
+func getClusterTemplateRefName(name, version string) string {
+	return name + "." + version
+}
+
 // Logger used for tests:
 var logger *slog.Logger
 

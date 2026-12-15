@@ -18,7 +18,7 @@ import (
 
 func TestValidateSeedGenerationUpdate(t *testing.T) {
 	old := &provisioningv1alpha1.ProvisioningRequest{Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-		TemplateName:    "seed-template",
+		TemplateName:    "default~seed-template",
 		TemplateVersion: "v1",
 	}}
 	old.Spec.TemplateParameters = runtime.RawExtension{Raw: []byte(`{"upgradeParameters":{"seedGeneration":{"seedImage":"quay.io/example/seed:a","seedGenerationTimeout":"2h"}}}`)}
@@ -53,7 +53,7 @@ func TestValidateSeedGenerationUpdate(t *testing.T) {
 		name   string
 		mutate func(*provisioningv1alpha1.ProvisioningRequest)
 	}{
-		{"changed template name", func(pr *provisioningv1alpha1.ProvisioningRequest) { pr.Spec.TemplateName = "other-template" }},
+		{"changed template name", func(pr *provisioningv1alpha1.ProvisioningRequest) { pr.Spec.TemplateName = "default~other-template" }},
 		{"changed template version", func(pr *provisioningv1alpha1.ProvisioningRequest) { pr.Spec.TemplateVersion = "v2" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

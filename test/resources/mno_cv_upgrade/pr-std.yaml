@@ -7,7 +7,7 @@ metadata:
     - provisioningrequest.clcm.openshift.io/finalizer
 spec:
   name: std-du-test
-  templateName: std-du
+  templateName: std-ran-v4-19-3~std-du
   templateVersion: v4-19-3-v1
   templateParameters:
     nodeClusterName: std-du-cluster

@@ -18,6 +18,10 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/constants"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
 	"github.com/openshift-kni/oran-o2ims/internal/logging"
+	"github.com/openshift-kni/oran-o2ims/internal/provisioning"
+	typederrors "github.com/openshift-kni/oran-o2ims/internal/typed-errors"
+	"github.com/openshift-kni/oran-o2ims/internal/validation"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -111,24 +115,28 @@ func (r *ArtifactsServer) GetManagedInfrastructureTemplate(
 	ctx context.Context, request api.GetManagedInfrastructureTemplateRequestObject) (api.GetManagedInfrastructureTemplateResponseObject, error) {
 	ctx = logging.AppendCtx(ctx, slog.String("managedInfrastructureTemplateId", request.ManagedInfrastructureTemplateId))
 
-	clusterTemplatesItems, err := getClusterTemplateById(ctx, r.HubClient, request.ManagedInfrastructureTemplateId)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(clusterTemplatesItems) == 0 {
+	clusterTemplate, err := getClusterTemplateById(ctx, r.HubClient, request.ManagedInfrastructureTemplateId)
+	if k8serrors.IsNotFound(err) {
 		return api.GetManagedInfrastructureTemplate404ApplicationProblemPlusJSONResponse(
 			common.ProblemDetails{
 				AdditionalAttributes: &map[string]string{
 					"managedInfrastructureTemplateId": request.ManagedInfrastructureTemplateId,
 				},
-				Detail: "requested ManagedInfrastructureTemplate not found",
+				Detail: err.Error(),
 				Status: http.StatusNotFound,
 			}), nil
 	}
+	if typederrors.IsInputError(err) {
+		return api.GetManagedInfrastructureTemplate400ApplicationProblemPlusJSONResponse(common.ProblemDetails{
+			Detail: err.Error(), Status: http.StatusBadRequest,
+		}), nil
+	}
+	if err != nil {
+		return nil, err
+	}
 
 	// Convert the ClusterTemplate to the ManagedInfrastructureTemplate format.
-	object, err := clusterTemplateToManagedInfrastructureTemplate(clusterTemplatesItems[0], commonapi.NewDefaultFieldOptions())
+	object, err := clusterTemplateToManagedInfrastructureTemplate(*clusterTemplate, commonapi.NewDefaultFieldOptions())
 	if err != nil {
 		return nil, err
 	}
@@ -142,23 +150,25 @@ func (r *ArtifactsServer) GetManagedInfrastructureTemplateDefaults(
 	request api.GetManagedInfrastructureTemplateDefaultsRequestObject) (api.GetManagedInfrastructureTemplateDefaultsResponseObject, error) {
 	ctx = logging.AppendCtx(ctx, slog.String("managedInfrastructureTemplateId", request.ManagedInfrastructureTemplateId))
 
-	clusterTemplatesItems, err := getClusterTemplateById(ctx, r.HubClient, request.ManagedInfrastructureTemplateId)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(clusterTemplatesItems) == 0 {
+	oranct, err := getClusterTemplateById(ctx, r.HubClient, request.ManagedInfrastructureTemplateId)
+	if k8serrors.IsNotFound(err) {
 		return api.GetManagedInfrastructureTemplateDefaults404ApplicationProblemPlusJSONResponse(
 			common.ProblemDetails{
 				AdditionalAttributes: &map[string]string{
 					"managedInfrastructureTemplateId": request.ManagedInfrastructureTemplateId,
 				},
-				Detail: "requested ManagedInfrastructureTemplate not found",
+				Detail: err.Error(),
 				Status: http.StatusNotFound,
 			}), nil
 	}
-
-	oranct := clusterTemplatesItems[0]
+	if typederrors.IsInputError(err) {
+		return api.GetManagedInfrastructureTemplateDefaults400ApplicationProblemPlusJSONResponse(common.ProblemDetails{
+			Detail: err.Error(), Status: http.StatusBadRequest,
+		}), nil
+	}
+	if err != nil {
+		return nil, err
+	}
 
 	// Get the response for the ClusterInstance default values.
 	clusterInstanceResults, err := ctlrutils.GetDefaultsFromConfigMap(
@@ -195,32 +205,19 @@ func (r *ArtifactsServer) GetManagedInfrastructureTemplateDefaults(
 	return api.GetManagedInfrastructureTemplateDefaults200JSONResponse(object), nil
 }
 
-// getClusterTemplateById returns either the ClusterTemplateItems containing the
-// requested ClusterTemplate or an error.
+// getClusterTemplateById gets the exact ClusterTemplate identified by
+// namespace~metadata.name.
 func getClusterTemplateById(ctx context.Context, c client.Client, clusterTemplateId string) (
-	[]provisioningv1alpha1.ClusterTemplate, error) {
-	// Get the ClusterTemplates with the requested ID.
-	var clusterTemplates provisioningv1alpha1.ClusterTemplateList
-	err := c.List(
-		ctx,
-		&clusterTemplates,
-		client.MatchingFields{"metadata.name": clusterTemplateId},
-	)
-
+	*provisioningv1alpha1.ClusterTemplate, error) {
+	reference, err := validation.ParseClusterTemplateID(clusterTemplateId)
 	if err != nil {
-		return nil, fmt.Errorf("could not list ManagedInfrastructureTemplates across the cluster: %w", err)
+		return nil, typederrors.NewInputError("%w", err)
 	}
-
-	// There should be just one ClusterTemplate with the requested ID.
-	// We need ManagedInfrastructureTemplateId to match ClusterTemplate metadata.name
-	// which is of format ClusterTemplate <spec.name>.<spec.version>.
-	if len(clusterTemplates.Items) > 1 {
-		return nil, fmt.Errorf(
-			"more than one ManagedInfrastructureTemplate with the requested ID: %s",
-			clusterTemplateId)
+	clusterTemplate, err := provisioning.GetClusterTemplate(ctx, c, reference)
+	if err != nil {
+		return nil, fmt.Errorf("could not get ManagedInfrastructureTemplate: %w", err)
 	}
-
-	return clusterTemplates.Items, nil
+	return clusterTemplate, nil
 }
 
 func clusterTemplateToManagedInfrastructureTemplate(clusterTemplate provisioningv1alpha1.ClusterTemplate, options *commonapi.FieldOptions) (
@@ -228,13 +225,13 @@ func clusterTemplateToManagedInfrastructureTemplate(clusterTemplate provisioning
 
 	// Validate and transform the string to UUID.
 	if _, err := uuid.Parse(clusterTemplate.Spec.TemplateID); err != nil {
-		return api.ManagedInfrastructureTemplate{}, fmt.Errorf("could not get uuid from ManagedInfrastructureTemplate: %w", err)
+		return api.ManagedInfrastructureTemplate{}, fmt.Errorf("could not get uuid from ClusterTemplate %s: %w", client.ObjectKeyFromObject(&clusterTemplate), err)
 	}
 	uuid := uuid.MustParse(clusterTemplate.Spec.TemplateID)
 	// Obtain the parameter schema in the desired map format.
 	var parameterSchema map[string]interface{}
 	if err := json.Unmarshal(clusterTemplate.Spec.TemplateParameterSchema.Raw, &parameterSchema); err != nil {
-		return api.ManagedInfrastructureTemplate{}, fmt.Errorf("could not get parameterSchema from ManagedInfrastructureTemplate: %w", err)
+		return api.ManagedInfrastructureTemplate{}, fmt.Errorf("could not get parameterSchema from ClusterTemplate %s: %w", client.ObjectKeyFromObject(&clusterTemplate), err)
 	}
 
 	// ClusterTemplates have just one condition holding validation information.
@@ -252,7 +249,7 @@ func clusterTemplateToManagedInfrastructureTemplate(clusterTemplate provisioning
 	// Convert the current ClusterTemplate to ManagedInfrastructureTemplate.
 	result := api.ManagedInfrastructureTemplate{
 		ArtifactResourceId: uuid,
-		Name:               clusterTemplate.Spec.Name,
+		Name:               clusterTemplate.Namespace + "~" + clusterTemplate.Spec.Name,
 		Version:            clusterTemplate.Spec.Version,
 		Description:        clusterTemplate.Spec.Description,
 		ParameterSchema:    parameterSchema,

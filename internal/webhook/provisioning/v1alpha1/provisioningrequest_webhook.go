@@ -173,7 +173,7 @@ func (v *provisioningRequestValidator) validateCreateOrUpdate(ctx context.Contex
 	if err != nil {
 		return err
 	}
-	if err := validation.ValidateTemplateInputMatchesSchema(clusterTemplate.Name, clusterTemplate.Spec.TemplateParameterSchema.Raw, newPr.Spec.TemplateParameters.Raw); err != nil {
+	if err := validation.ValidateTemplateInputMatchesSchema(client.ObjectKeyFromObject(clusterTemplate).String(), clusterTemplate.Spec.TemplateParameterSchema.Raw, newPr.Spec.TemplateParameters.Raw); err != nil {
 		//nolint:wrapcheck // Preserve the admission error returned before the move.
 		return err
 	}
@@ -188,7 +188,7 @@ func (v *provisioningRequestValidator) validateCreateOrUpdate(ctx context.Contex
 
 	// We only validate the ClusterInstance input here, not the PolicyTemplate input since
 	// its schema is not just for ProvisioningRequest.
-	newPrClusterInstanceInput, err := validation.ValidateClusterInstanceInputMatchesSchema(clusterTemplate.Name, clusterTemplate.Spec.TemplateParameterSchema.Raw, newPr.Spec.TemplateParameters.Raw)
+	newPrClusterInstanceInput, err := validation.ValidateClusterInstanceInputMatchesSchema(client.ObjectKeyFromObject(clusterTemplate).String(), clusterTemplate.Spec.TemplateParameterSchema.Raw, newPr.Spec.TemplateParameters.Raw)
 	if err != nil {
 		//nolint:wrapcheck // Preserve the admission error returned before the move.
 		return err

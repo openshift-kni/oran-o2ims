@@ -24,7 +24,7 @@ var _ = Describe("Seed generation status persistence", Label("envtest"), func() 
 		pr := &provisioningv1alpha1.ProvisioningRequest{
 			ObjectMeta: metav1.ObjectMeta{Name: "seed-status-persistence"},
 			Spec: provisioningv1alpha1.ProvisioningRequestSpec{
-				TemplateName: "seed-template", TemplateVersion: "v1",
+				TemplateName: "templates~seed-template", TemplateVersion: "v1",
 				TemplateParameters: runtime.RawExtension{Raw: []byte(`{}`)},
 			},
 		}

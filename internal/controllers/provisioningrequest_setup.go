@@ -29,6 +29,7 @@ import (
 	provisioningv1alpha1 "github.com/openshift-kni/oran-o2ims/api/provisioning/v1alpha1"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
 	hwmgrutils "github.com/openshift-kni/oran-o2ims/internal/hardwaremanager/utils"
+	"github.com/openshift-kni/oran-o2ims/internal/validation"
 	siteconfig "github.com/stolostron/siteconfig/api/v1alpha1"
 	clusterv1 "open-cluster-management.io/api/cluster/v1"
 	policiesv1 "open-cluster-management.io/governance-policy-propagator/api/v1"
@@ -218,9 +219,12 @@ func (r *ProvisioningRequestReconciler) enqueueProvisioningRequestForClusterTemp
 	// Create reconciling requests only for the ProvisioningRequests that are using the
 	// current ClusterTemplate.
 	for _, provisioningRequest := range provisioningRequests.Items {
-		clusterTemplateRefName := GetClusterTemplateRefName(
+		reference, err := validation.ParseClusterTemplateReference(
 			provisioningRequest.Spec.TemplateName, provisioningRequest.Spec.TemplateVersion)
-		if clusterTemplateRefName == obj.GetName() {
+		if err != nil {
+			continue
+		}
+		if reference == client.ObjectKeyFromObject(obj) {
 			r.Logger.InfoContext(ctx,
 				"[enqueueProvisioningRequestForClusterTemplate] Add new reconcile request for ProvisioningRequest ",
 				slog.String("name", provisioningRequest.Name))
@@ -307,25 +311,14 @@ func (r *ProvisioningRequestReconciler) enqueueProvisioningRequestForPolicy(
 			return nil
 		}
 
-		clusterTemplates := &provisioningv1alpha1.ClusterTemplateList{}
-		if err := r.List(ctx, clusterTemplates); err != nil {
-			r.Logger.ErrorContext(ctx, "[enqueueProvisioningRequestForPolicy] Error listing ClusterTemplates", slog.Any("error", err))
+		reference, err := validation.ParseClusterTemplateReference(provReq.Spec.TemplateName, provReq.Spec.TemplateVersion)
+		if err != nil {
+			r.Logger.ErrorContext(ctx, "Invalid ClusterTemplate reference", slog.Any("error", err))
 			return nil
 		}
 
-		ctRefName := GetClusterTemplateRefName(
-			provReq.Spec.TemplateName, provReq.Spec.TemplateVersion)
-		ctRefNamespace := ""
-		for _, ct := range clusterTemplates.Items {
-			if ctRefName == ct.Name {
-				// Break if found, as the metadata name of ClusterTemplate is unique across all namespaces.
-				ctRefNamespace = ct.Namespace
-				break
-			}
-		}
-
 		_, parentPolicyNs := ctlrutils.GetParentPolicyNameAndNamespace(obj.GetName())
-		if ctlrutils.IsParentPolicyInZtpClusterTemplateNs(parentPolicyNs, ctRefNamespace) {
+		if ctlrutils.IsParentPolicyInZtpClusterTemplateNs(parentPolicyNs, reference.Namespace) {
 			r.Logger.InfoContext(ctx,
 				"[enqueueProvisioningRequestForPolicy] Add new reconcile request for ProvisioningRequest ",
 				slog.String("name", provisioningRequest), slog.String("policyName", obj.GetName()))
