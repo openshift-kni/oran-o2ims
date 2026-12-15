@@ -136,6 +136,11 @@ const (
 	ImagePullPolicyEnvName  = "IMAGE_PULL_POLICY"
 )
 
+// ResourceNamePrefix is the prefix that kustomize (namePrefix in
+// config/default) adds to the operator's resource names, including its service
+// accounts. It does not depend on the namespace the operator is installed in.
+const ResourceNamePrefix = "oran-o2ims-"
+
 // Application and resource names
 const (
 	DefaultAppName     = "o2ims"

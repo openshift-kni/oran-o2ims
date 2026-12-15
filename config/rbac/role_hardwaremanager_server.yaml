@@ -1,0 +1,45 @@
+# Hardware allocation resources exist only in the operator namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hardwaremanager-server
+  namespace: system
+rules:
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - nodeallocationrequests
+  verbs:
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - allocatednodes
+  verbs:
+  - create
+  - get
+  - list
+  - patch
+  - update
+  - watch
+  - delete
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - nodeallocationrequests/status
+  - allocatednodes/status
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - clcm.openshift.io
+  resources:
+  - nodeallocationrequests/finalizers
+  - allocatednodes/finalizers
+  verbs:
+  - update

@@ -30,6 +30,30 @@ webhooks:
     service:
       name: webhook-service
       namespace: system
+      path: /validate-clcm-openshift-io-v1alpha1-hardwareallocation
+  failurePolicy: Fail
+  name: hardwareallocation.clcm.openshift.io
+  rules:
+  - apiGroups:
+    - clcm.openshift.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    - DELETE
+    resources:
+    - allocatednodes
+    - allocatednodes/status
+    - nodeallocationrequests
+    - nodeallocationrequests/status
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
       path: /validate-clcm-openshift-io-v1alpha1-hardwareprofile
   failurePolicy: Fail
   name: hardwareprofiles.clcm.openshift.io
