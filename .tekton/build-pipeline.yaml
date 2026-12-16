@@ -384,7 +384,7 @@ spec:
             value: clair-scan
           - name: bundle
             value: >-
-              quay.io/konflux-ci/tekton-catalog/task-clair-scan:0.4.2@sha256:ff59b26b03f6dae9dbe338e7d0d3666b3b6770ea2d9ec474f9480f10e2cda452
+              quay.io/konflux-ci/tekton-catalog/task-clair-scan:0.4.2@sha256:9e79937149df5d3fea0a6491faff0f6db96629c3dd80b37b02ce7b0cac6da460
           - name: kind
             value: task
         resolver: bundles
