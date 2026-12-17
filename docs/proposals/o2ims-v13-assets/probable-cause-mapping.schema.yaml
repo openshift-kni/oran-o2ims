@@ -1,15 +1,50 @@
-# JSON Schema for the parsed data.alert-mappings.yaml ConfigMap value.
-# Reject duplicate YAML keys before validation. After validating both payloads,
-# check that every alert mapping and the default code exist in the cause registry.
+# JSON Schema for the parsed data.probable-causes.yaml ConfigMap value.
+# Reject duplicate YAML keys before validation. After schema validation, check
+# that every mapped code and the default code exist in standard.probableCauses.
 ---
 $schema: https://json-schema.org/draft/2020-12/schema
-title: O2IMS alert-name probable-cause mapping payload
+title: O2IMS probable-cause configuration payload
 type: object
 additionalProperties: false
-required: [schemaVersion, mapping]
+required: [schemaVersion, standard, mapping]
 properties:
   schemaVersion:
     const: 1
+  standard:
+    type: object
+    additionalProperties: false
+    required:
+      - standardDefinitionOrganization
+      - standardSpecification
+      - versionOrRelease
+      - sourceUrl
+      - probableCauses
+    properties:
+      standardDefinitionOrganization:
+        type: string
+        minLength: 1
+      standardSpecification:
+        type: string
+        minLength: 1
+      versionOrRelease:
+        type: string
+        minLength: 1
+      sourceUrl:
+        type: string
+        format: uri
+        pattern: '^https?://'
+      probableCauses:
+        type: object
+        minProperties: 1
+        required: ['0']
+        propertyNames:
+          $ref: '#/$defs/code'
+        properties:
+          '0':
+            const: Indeterminate
+        additionalProperties:
+          type: string
+          minLength: 1
   mapping:
     type: object
     additionalProperties: false
