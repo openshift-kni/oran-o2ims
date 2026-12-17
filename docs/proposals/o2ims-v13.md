@@ -33,14 +33,12 @@ change-history: "#appendix-b-document-version-history"
   - [5.1 API Version History](#51-api-version-history)
   - [5.2 Gap Assessment](#52-gap-assessment)
     - [5.2.1 probableCauseId Population (M-14)](#521-probablecauseid-population-m-14)
-      - [5.2.1.1 Implementation changes for two ConfigMaps](#5211-implementation-changes-for-two-configmaps)
+      - [5.2.1.1 Implementation changes for one ConfigMap](#5211-implementation-changes-for-one-configmap)
       - [5.2.1.2 ConfigMap loading and validation](#5212-configmap-loading-and-validation)
       - [5.2.1.3 ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation)
-      - [5.2.1.4 Partial ConfigMap update](#5214-partial-configmap-update)
-      - [5.2.1.5 Cold start during a partial edit](#5215-cold-start-during-a-partial-edit)
-      - [5.2.1.6 ConfigMap change propagation](#5216-configmap-change-propagation)
-      - [5.2.1.7 Dictionary REST contract](#5217-dictionary-rest-contract)
-      - [5.2.1.8 Event identity, storage, and coverage](#5218-event-identity-storage-and-coverage)
+      - [5.2.1.4 ConfigMap change propagation](#5214-configmap-change-propagation)
+      - [5.2.1.5 Dictionary REST contract](#5215-dictionary-rest-contract)
+      - [5.2.1.6 Event identity, storage, and coverage](#5216-event-identity-storage-and-coverage)
     - [5.2.2 Purge Alarms + Task Operations (M-11, M-12, M-13)](#522-purge-alarms--task-operations-m-11-m-12-m-13)
       - [5.2.2.1 Purge request forms](#5221-purge-request-forms)
       - [5.2.2.2 Firing alarms when IDs and a time window are combined](#5222-firing-alarms-when-ids-and-a-time-window-are-combined)
@@ -206,7 +204,7 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 | M-11 | `POST /alarms/purge` (Purge Alarms Task) | 1.2.0 | ⬜ Open | New async endpoint. See [Purge Alarms + Task Operations](#522-purge-alarms--task-operations-m-11-m-12-m-13) | No (additive) |
 | M-12 | `GET /taskOperations`, `GET /taskOperations/{id}` | 1.2.0 | ⬜ Open | New endpoints backing async purge. See [Purge Alarms + Task Operations](#522-purge-alarms--task-operations-m-11-m-12-m-13) | No (additive) |
 | M-13 | Purge suppression (no resurrection of acked-active alarms) | impl | ⬜ Open | New DB state + sync-path guard. See [Purge Alarms + Task Operations](#522-purge-alarms--task-operations-m-11-m-12-m-13) | No |
-| M-14 | `probableCauseId` populated on AlarmEventRecord | 1.0.0 | ⬜ Open (unpopulated) | Two authoritative ConfigMaps (cause registry and alert-name mapping) → code `"0"` fallback; also builds dictionary `probableCauses`. See [probableCauseId Population](#521-probablecauseid-population-m-14) | No (additive) |
+| M-14 | `probableCauseId` populated on AlarmEventRecord | 1.0.0 | ⬜ Open (unpopulated) | One authoritative ConfigMap (cause registry and alert-name mapping) → code `"0"` fallback; also builds dictionary `probableCauses`. See [probableCauseId Population](#521-probablecauseid-population-m-14) | No (additive) |
 
 #### Missing Endpoints
 
@@ -338,30 +336,26 @@ concept. A meaningful probable cause is therefore domain classification we must
 own, not something derivable from the alert itself (echoing the alert name is not
 a cause).
 
-**Mechanism — two authoritative ConfigMaps:**
+**Mechanism — one authoritative ConfigMap:**
 
-1. The operator supplies a cause-registry ConfigMap,
-   `oran-o2ims/oran-o2ims-probable-cause-standard`, with
-   `data.probable-causes.yaml`. Its `standard` section declares one 3GPP
-   TS 28.111 Annex B reference and a code-to-description map. A second
-   ConfigMap, `oran-o2ims/oran-o2ims-probable-cause-mapping`, has
-   `data.alert-mappings.yaml`; its `mapping` section declares
-   `defaultProbableCauseCode: "0"` (Indeterminate) and assigns **one code per
-   alert name**.
-   Severity does not select a different cause. Both ConfigMaps are required
-   and jointly authoritative. See the
-   [proposed pair of manifests](o2ims-v13-assets/probable-cause-mapping-review.yaml) and its
-   [mapping review](#appendix-d-alarm-probable-cause-mapping-review). There is no
-   embedded mapping or extension/merge precedence.
-2. The resources and cluster services validate the pair before generating
+1. The operator supplies `oran-o2ims/oran-o2ims-probable-cause-mapping`
+   with `data.probable-causes.yaml`. Its `standard` section declares one 3GPP
+   TS 28.111 Annex B reference and a code-to-description map. Its `mapping`
+   section declares `defaultProbableCauseCode: "0"` (Indeterminate) and assigns
+   **one code per alert name**. Severity does not select a different cause.
+   The entire document is required and authoritative. See the
+   [proposed manifest](o2ims-v13-assets/probable-cause-mapping-review.yaml) and
+   [mapping review](#appendix-d-alarm-probable-cause-mapping-review). There is
+   no embedded mapping or extension/merge precedence.
+2. The resources and cluster services validate the document before generating
    definitions. For each collected alerting rule, they select the code by
    alert name and use `mapping.defaultProbableCauseCode` when the name is
-   absent. The current mapping schema requires that default to be `"0"`.
-   They store the selected code in the definition's proposed
+   absent. The schema requires that default to be `"0"`. They store the
+   selected code in the definition's proposed
    `alarmAdditionalFields.probableCauseCode`. Each dictionary's required
    `probableCauses` list contains the distinct codes used by its definitions
-   **plus `"0"`, always included**. The list expands the shared standard and
-   descriptions from the cause-registry ConfigMap into the v13 REST fields.
+   **plus `"0"`, always included**. The `standard` section supplies the cause
+   descriptions and shared reference in the v13 REST fields.
 3. The alarms server reads the code beside the definition ID through the
    existing cluster and inventory dictionary REST responses. Initialize each
    event's `probableCauseId` with the UUID for `"0"`; replace it only after a
@@ -369,34 +363,32 @@ a cause).
    `ObjectTypeID`, dictionary fetch failure, or absent definition therefore
    leaves the nonzero Indeterminate UUID. Echoing the alert name is never used.
    `converter.go` currently permits a nil `ProbableCauseID` on lookup failure
-   and must change. The alarms pod does not load either ConfigMap itself. Its
-   fixed code `"0"` fallback covers failed definition resolution; collectors
-   use `mapping.defaultProbableCauseCode` for discovered names absent from the
-   mapping.
+   and must change. The alarms pod does not load the ConfigMap. Its fixed code
+   `"0"` fallback covers failed definition resolution; collectors use
+   `mapping.defaultProbableCauseCode` for discovered names absent from the map.
 
-##### 5.2.1.1 Implementation changes for two ConfigMaps
+##### 5.2.1.1 Implementation changes for one ConfigMap
 
 | Area | Changes |
 |------|---------|
-| Packaging | Maintain two source manifests under `config/`, include both in `config/default`, and generate both in the OLM bundle. OLM owns both complete payloads. |
-| Validation | Use one shared loader with a separate embedded schema for each payload. Validate each and cross-check mapping codes against the registry. |
-| Loading and permissions | Cluster and resources load and watch both ConfigMaps, then publish a validated pair. Add namespaced `get`, `list`, and `watch` Roles and bindings under `config/rbac/`; verify the generated CSV permissions. |
-| Catalog and REST refresh | Reconcile affected types, retry failures, and invalidate REST caches after applying the valid pair, including registry-only edits. Track the desired pair separately from per-type and service-wide applied state. |
-| Alarms pod and database | The split adds no additional dictionary REST fields or database columns beyond M-14. The alarms pod still receives the code through dictionary REST, caches it with the definition ID, derives the event UUID, and refreshes its maps when signaled after catalog changes. |
-| Developer tests | Use unit tests for strict YAML parsing, references between the ConfigMaps, missing and empty mappings, last-valid-pair retention, and failed type retries; use envtest for ConfigMap LIST/WATCH semantics. |
+| Packaging | Maintain one source manifest under `config/`, include it in `config/default`, and generate it in the OLM bundle. OLM owns the complete payload. |
+| Validation | Use one shared loader and one embedded schema for the YAML document. Cross-check mapping codes against its cause registry. |
+| Loading and permissions | Cluster and resources load and watch the ConfigMap, then publish a validated snapshot. Add namespaced `get`, `list`, and `watch` Roles and bindings under `config/rbac/`; verify the generated CSV permissions. |
+| Catalog and REST refresh | Reconcile affected types with retry, then invalidate REST dictionary caches so the next GET loads the updated data. Track desired and applied revisions. |
+| Alarms pod and database | The alarms pod reads codes through dictionary REST, caches them with definition IDs, derives event UUIDs, and refreshes its maps when signaled after catalog changes. |
+| Developer tests | Use unit tests for strict YAML parsing, code references within the document, missing and empty mappings, last-valid-snapshot retention, and failed type retries; use envtest for ConfigMap LIST/WATCH semantics. |
 
-Keep source manifests under `config/alarms/` with names
-`probable-cause-standard` and `probable-cause-mapping`. Include them through
+Keep one source manifest under `config/alarms/` named
+`probable-cause-mapping`. Include it through
 `config/default/kustomization.yaml`; its `oran-o2ims-` prefix produces the
-installed names above without doubling the prefix. Run
+installed name above without doubling the prefix. Run
 `make manifests && make bundle` and verify that `bundle/manifests/` contains
-both ConfigMaps. The bundle target removes its temporary `env-config`
-ConfigMap, not these manifests. Both complete payloads are OLM-owned; neither
-is an operator extension of the other.
+the ConfigMap. The bundle target removes its temporary `env-config`
+ConfigMap, not this manifest. The complete payload is OLM-owned.
 
 For least-privilege ConfigMap access in `oran-o2ims`, add a namespaced `Role`
 and `RoleBinding` for each of the cluster and resources service accounts under
-`config/rbac/`, restricted to the two ConfigMap names. `config/default` includes
+`config/rbac/`, restricted to this ConfigMap name. `config/default` includes
 that RBAC directory. Name each source Role and binding `cluster-server` or
 `resource-server` to match the service-account names used by the bundle
 cleanup. After `make bundle`, verify each service account's rules
@@ -407,26 +399,24 @@ manifests; do not maintain a second copy of those permissions under `bundle/`.
 
 ##### 5.2.1.2 ConfigMap loading and validation
 
-The [cause-registry schema](o2ims-v13-assets/probable-cause-standard.schema.yaml) and
-[alert-mapping schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml) are review
-drafts. Move the maintained copies into one shared Go package used by cluster
-and resources, for example `internal/service/common/probablecause`, and embed
-them in each service binary. Compile both once per pod at startup with the
-vendored `jsonschema/v6` Draft 2020-12 validator and format assertions
-enabled. Reuse the compiled validators for startup reconciliation, watch
+The [single payload schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml)
+is a review draft. Move its maintained copy into a shared Go package used by
+cluster and resources, for example `internal/service/common/probablecause`,
+and embed it in each service binary. Compile it once per pod at startup with
+the vendored `jsonschema/v6` Draft 2020-12 validator and format assertions
+enabled. Reuse the compiled validator for startup reconciliation, watch
 events, and periodic rereads; do not recompile on each ConfigMap change. A
 packaged schema that cannot compile is a binary defect and fails service
-startup. The schemas are application assets, not additional ConfigMaps.
+startup. The schema is an application asset, not another ConfigMap.
 
-The shared loader validates the pair in this order:
+The shared loader validates the document in this order:
 
-1. Require both named ConfigMaps and their respective data keys.
-2. Parse exactly one YAML document from each value. Reject duplicate keys at
-   every depth, non-string keys, aliases, and merge keys before conversion to
-   data for JSON Schema validation.
-3. Apply each payload's own schema, including unexpected-field and supported
-   `schemaVersion` checks. Both currently use version `1`, but their versions
-   are independent and need not match in future revisions.
+1. Require the named ConfigMap and its `data.probable-causes.yaml` key.
+2. Parse exactly one YAML document. Reject duplicate keys at every depth,
+   non-string keys, aliases, and merge keys before conversion to data for
+   JSON Schema validation.
+3. Apply the schema, including unexpected-field and supported `schemaVersion`
+   checks. Version `1` covers both the `standard` and `mapping` sections.
 4. Require every `mapping.alertMappings` code and
    `mapping.defaultProbableCauseCode` to exist in
    `standard.probableCauses`. Report the alert name and code for an unknown
@@ -454,105 +444,80 @@ GET response.
 
 ##### 5.2.1.3 ConfigMap watches and reconciliation
 
-The watches are proposed M-14 behavior; neither service currently watches
-these two ConfigMaps. Under the one-pod-per-service assumption, each cluster
-and resources pod first starts a namespace-scoped LIST/WATCH for each named
-ConfigMap. Each watch continues from its initial LIST's resource version so
-an edit between the LIST and WATCH is not missed
+The watch is proposed M-14 behavior; neither service currently watches this
+ConfigMap. Under the one-pod-per-service assumption, each cluster and
+resources pod first starts a namespace-scoped LIST/WATCH for the named object.
+The watch continues from its initial LIST's resource version so an edit
+between the LIST and WATCH is not missed
 ([Kubernetes API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/)).
 The pod then immediately enqueues an initial reconciliation, which fetches
-and validates both ConfigMaps without waiting for a watch event or timer tick.
-Completion of either initial LIST also enqueues reconciliation, covering an
-edit between the startup fetch and watch establishment. Later add, update, or
-delete events for either object enqueue reconciliation. The validated pair's
-digest makes duplicate triggers harmless. The service accounts need `get`,
-`list`, and `watch` access to both names. With
-`resourceNames`-restricted RBAC, each LIST/WATCH must use a `metadata.name`
-field selector for its ConfigMap
+and validates the ConfigMap without waiting for a watch event or timer tick.
+Completion of the initial LIST also enqueues reconciliation, covering an edit
+between the startup fetch and watch establishment. Later add, update, or
+delete events enqueue reconciliation. A digest of the validated document makes
+duplicate triggers harmless. The service accounts need `get`, `list`, and
+`watch` access to the name. With `resourceNames`-restricted RBAC, LIST/WATCH
+must use a `metadata.name` field selector
 ([Kubernetes RBAC guidance](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources)).
 Watch handlers only enqueue work; they do not write catalog data.
 
-Each service's proposed ConfigMap reconciliation loop reads both ConfigMaps
-afresh, validates each payload and their cross-ConfigMap code references, and
-publishes the valid pair as one immutable in-memory snapshot. It does not
-treat an event for one ConfigMap and an older cached copy of the other as a
-valid pair. A digest of the normalized pair identifies the desired catalog
-revision; retain both ConfigMap resource versions for error reporting. This
-digest is separate from the existing `alarmDictionaryVersion`. In the cluster
-pod, the loop feeds the existing alarm-definition collector for affected
-NodeClusterTypes; in the resources pod, it feeds the alarm-dictionary listener
-for affected ResourceTypes. The alarms pod does not watch these ConfigMaps.
+Each service's proposed ConfigMap reconciliation loop reads the ConfigMap
+afresh, validates the whole payload and its mapping-code references, then
+publishes one immutable in-memory snapshot. A digest of the normalized
+document identifies the desired catalog revision; retain its ConfigMap
+resource version for error reporting. This digest is separate from the
+existing `alarmDictionaryVersion`. In the cluster pod, the loop feeds the
+existing alarm-definition collector for affected NodeClusterTypes; in the
+resources pod, it feeds the alarm-dictionary listener for affected
+ResourceTypes. The alarms pod does not watch this ConfigMap.
 
 Track application of the desired revision by type. A type is applied after
 its required definition updates succeed and the relevant REST dictionary
-cache is invalidated; a registry-only edit may need no database write. Failed
-types remain pending for retry; the service reports the pair as fully applied
-only when every affected type is applied. Successful types may become visible
-before the rest. This is targeted reconciliation, not an atomic switch across
-types or services. After cache invalidation, the service signals the alarms
-pod through the private refresh endpoint described in
-[ConfigMap change propagation](#5216-configmap-change-propagation). Failed signals
-are retried, while the existing hourly alarms fetch remains a recovery path.
+cache is invalidated; a standard-metadata-only edit may need no database
+write. Failed types remain pending for retry; the service reports the
+revision as fully applied only when every affected type is applied. Successful
+types may become visible before the rest. This is targeted reconciliation,
+not an atomic switch across types or services. After cache invalidation, the
+service signals the alarms pod through the private refresh endpoint described
+in [ConfigMap change propagation](#5214-configmap-change-propagation). Failed
+signals are retried, while the existing hourly alarms fetch remains a recovery
+path.
+
+Keep REST-serving cause metadata tied to each type's applied catalog revision.
+A dictionary GET must not combine a pending `standard` section with definition
+codes from an earlier revision. Until a type is reconciled, serve its last
+applied dictionary or return a temporary error rather than an incomplete
+`probableCauses` list.
 
 The loop requeues failed type reconciliations with backoff without waiting
-for another ConfigMap event. Each retry uses the latest valid desired pair,
-so a newer valid edit supersedes pending work.
+for another ConfigMap event. Each retry uses the latest valid desired
+snapshot, so a newer valid edit supersedes pending work.
 
 Separately, each service runs a periodic timer that enqueues a fresh read
-and validation of both ConfigMaps, followed by reconciliation when needed.
+and validation of the ConfigMap, followed by reconciliation when needed.
 This is a recovery path for missed watch events or interrupted startup work;
 it does not delay the initial fetch. Failed type syncs use the loop's backoff
 retry without waiting for this timer. Its interval has not yet been specified.
 
-The following sections cover incomplete pairs and cold starts.
+A single ConfigMap update makes its `standard` and `mapping` sections visible
+together. On an invalid edit or deletion, a running pod keeps its last valid
+snapshot and persisted catalog. It logs the ConfigMap name, available resource
+version, and error at a bounded rate, then retries on later watch events and
+periodic rereads. It does not regenerate definitions, invalidate REST caches,
+or signal the alarms pod from the invalid document.
 
-##### 5.2.1.4 Partial ConfigMap update
+At startup, if the ConfigMap or data key is missing or invalid, there is no
+last valid in-memory snapshot. The service logs the error and retries the
+immediate read through watch events and the periodic reread. It retains its
+persisted catalog, does not assign fallback codes from invalid configuration,
+and keeps unrelated REST operations available. Once a valid document is read,
+it reconciles affected types, invalidates REST caches, and signals the alarms
+pod. An invalid document alone does not change Pod readiness; M-14 adds no
+readiness probe. Without a valid snapshot, a dictionary GET cannot construct
+the required cause descriptions and reference; it returns a temporary error
+until a valid document is loaded.
 
-The two ConfigMaps are independent Kubernetes objects, so a normal live edit
-can expose their new values at different times. For illustration, consider an
-earlier valid pair without code `"58"` or a `BaremetalPowerHealth` mapping.
-An edit adds code `"58"` to the registry and `BaremetalPowerHealth: "58"` to
-the mapping. If the mapping arrives first, that candidate pair is invalid.
-On a change to either ConfigMap, each service rereads both, validates
-the candidate pair, and keeps its last valid pair if validation fails. It
-logs the validation error with both ConfigMap names and their available
-resource versions, then retries on subsequent changes and periodic rereads.
-It does not regenerate catalogs, invalidate REST caches, or signal the alarms
-pod from the invalid pair.
-
-When the registry edit adds code `"58"`, each service can validate the pair,
-reconcile affected dictionaries, invalidate its REST cache, and signal the
-alarms pod to refresh. A registry addition arriving first is compatible with
-the previous mapping because existing code meanings are retained. Each
-service's ConfigMap reconciliation loop owns catalog retries: if a
-NodeClusterType or ResourceType sync fails, the loop records that type and
-requeues it with backoff, even if no further ConfigMap edit occurs. It
-reports partial progress and claims the pair is applied to that service's
-catalog only after all affected types are persisted and its REST cache is
-invalidated. Successful types may be exposed while others retry. Cluster and
-resources may finish at different times; the result is eventual convergence,
-with no immediate cross-service update guarantee.
-
-##### 5.2.1.5 Cold start during a partial edit
-
-If a cluster or resources pod starts after the new mapping is visible but
-before its required registry code is present, it has no last valid in-memory
-pair. The same policy applies if either ConfigMap or required data key is
-missing. It logs the validation error and retries reading both ConfigMaps
-after watch events and on the periodic reread. It does not regenerate
-definitions with fallback code `"0"` or signal the alarms pod from the invalid
-pair.
-
-Meanwhile, it retains the last catalog persisted in its database and keeps
-other REST operations available. Once the pair is valid, it reconciles affected
-types, invalidates its REST cache, and signals the alarms pod to refresh. The
-next dictionary GET builds its response from the persisted definitions and
-registry. If the second edit never arrives, the persisted catalog remains in
-place, and the service logs the unresolved validation error at a bounded
-interval. An
-invalid pair alone does not change Pod readiness; M-14 adds no readiness probe.
-
-##### 5.2.1.6 ConfigMap change propagation
+##### 5.2.1.4 ConfigMap change propagation
 
 **Why propagation is needed.** Today the alarms pod's
 [cluster client](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/clusterserver.go#L220-L249) and
@@ -560,35 +525,38 @@ invalid pair alone does not change Pod readiness; M-14 adds no readiness probe.
 build their lookup maps by fetching the corresponding services' REST APIs at
 startup and every
 [hour](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/infrastructure.go#L20).
-The alarms pod does not read either probable-cause ConfigMap, and the current
-collectors do not push catalog changes to it. Editing a ConfigMap therefore
+The alarms pod does not read the probable-cause ConfigMap, and the current
+collectors do not push catalog changes to it. Editing the ConfigMap therefore
 does not immediately change the alarms pod's maps. Even after cluster or
 resources regenerates its catalog, its REST dictionary cache and the alarms
 pod's cache can still hold the earlier data. Their existing refresh timers
 run independently, so completing one step does not refresh the next.
 
 Hot reload requires four propagation stages: detect and validate the new
-ConfigMap pair, reconcile the canonical catalogs, expose the new dictionaries
-through REST, and refresh the alarms pod's maps. The table summarizes the
-proposed M-14 changes; the preceding sections detail ConfigMap watches and
-failure behavior.
+ConfigMap document, reconcile the canonical catalogs, invalidate the REST
+dictionary cache, and refresh the alarms pod's maps. The refresh signal follows
+invalidation; the alarms pod's dictionary GET loads the REST cache if still
+stale before the alarms pod installs its new lookup maps. The table summarizes
+the proposed M-14 changes; the preceding sections detail the ConfigMap watch
+and failure behavior.
 
 | Stage | Proposed changes |
 |-------|------------------|
-| 1. Detect the change | Cluster and resources watch both named ConfigMaps and reread both at startup and periodically. Publish only a validated pair; an invalid candidate does not proceed to stages 2–4. |
-| 2. Reconcile catalogs | Handle either ConfigMap: mapping edits may change stored definition codes; cause-registry edits may change dictionary `probableCauses` metadata without changing definition rows. Retry failed types. |
-| 3. Expose dictionaries | Explicitly invalidate the cluster REST cache and use inventory's existing invalidation hook. The next dictionary GET, normally in stage 4, rebuilds the cache from updated catalog data. |
-| 4. Refresh the alarms pod | After REST invalidation, cluster or resources requests a private refresh for its source. The alarms pod fetches that source, retains its prior map on failure, and retries. |
+| 1. Detect the change | Cluster and resources watch the named ConfigMap and reread it at startup and periodically. Publish only a validated document; an invalid edit does not proceed to stages 2–4. |
+| 2. Reconcile catalogs | A mapping-section edit may change stored definition codes; a standard-section edit may change dictionary `probableCauses` metadata without changing definition rows. Retry failed types. |
+| 3. Invalidate REST cache | After stage 2, invalidate the cluster or inventory REST dictionary cache. This marks it stale; the next dictionary GET loads the updated data. |
+| 4. Refresh the alarms pod | Cluster or resources requests a private refresh for its source. The alarms pod's dictionary GET loads the REST cache if still stale, then it installs new lookup maps. On failure, it retains the prior maps and retries. |
 
 Implementation note: Use the project's existing logging conventions to record
 when each stage succeeds or fails, so a ConfigMap edit can be traced through
 the services.
 
-An alert-mapping-only edit changes `data.alert-mappings.yaml` while the
-cause-registry ConfigMap and collected PrometheusRule and Thanos rules remain
-unchanged. The persisted definitions already have the alert names needed for
-the lookup, so stage 2 does not need another rule fetch. A mapping to a code
-absent from the registry fails pair validation before stage 2.
+A mapping-only edit changes `mapping.alertMappings` inside
+`data.probable-causes.yaml` while `standard` and the collected PrometheusRule
+and Thanos rules remain unchanged. The persisted definitions already have the
+alert names needed for the lookup, so stage 2 does not need another rule fetch.
+A mapping to a code absent from `standard.probableCauses` fails document
+validation before stage 2.
 
 Severity still distinguishes definitions and live alerts, but no longer
 selects a cause code. Update affected rows by `alarm_definition_id` so their
@@ -597,21 +565,20 @@ must return write failures for retry; the current cluster collector logs and
 swallows some per-dictionary errors and cannot be reused unchanged for this
 step.
 
-A cause-registry-only edit changes `data.probable-causes.yaml` while the
-alert-mapping ConfigMap and collected PrometheusRule and Thanos rules remain
-unchanged. If the new pair validates, changing a used cause's description or
+A standard-only edit changes `standard` inside `data.probable-causes.yaml`
+while `mapping` and the collected PrometheusRule and Thanos rules remain
+unchanged. If the document validates, changing a used cause's description or
 shared standard reference, while preserving its meaning, changes the affected
 dictionaries' `probableCauses` responses without changing definition codes or
 requiring definition-row writes. A newly added code that no definition uses
-does not enter a dictionary. A change to the
-shared standard reference affects every dictionary because each includes
-code `"0"`; a description change affects dictionaries that list that code.
-Build each dictionary's `probableCauses` from its effective definition codes
-plus `"0"` and the validated registry. Invalidate the service's REST
-dictionary cache if any dictionary response changes; the proposal also uses
-the same stage-4 alarms refresh path, even if its definition-code lookup is
-unchanged. Normal collection continues to handle changes to the alerting
-rules themselves.
+does not enter a dictionary. A change to the shared standard reference affects
+every dictionary because each includes code `"0"`; a description change
+affects dictionaries that list that code. Build each dictionary's
+`probableCauses` from its effective definition codes plus `"0"` and the
+validated `standard` section. Invalidate the service's REST dictionary cache
+if any dictionary response changes; the proposal also uses the same stage-4
+alarms refresh path, even if its definition-code lookup is unchanged. Normal
+collection continues to handle changes to the alerting rules themselves.
 
 Invalidation does not rebuild a REST cache immediately. The shared cache
 [`Invalidate`](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/common/cache/cache.go#L73-L79)
@@ -635,7 +602,7 @@ dictionary fetch failure must return an error rather than publish a partial
 map. Startup and hourly fetches remain recovery paths. The refresh itself
 does not rewrite existing `alarm_event_record` rows.
 
-##### 5.2.1.7 Dictionary REST contract
+##### 5.2.1.5 Dictionary REST contract
 
 V13 defines the `AlarmDictionary` type in §3.2.6.2.8, Table 3.2.6.2.8-1,
 where `probableCauses` is mandatory with cardinality 1..N. In this repo,
@@ -666,7 +633,8 @@ The proposed `alarmAdditionalFields.probableCauseCode` associates each
 definition with a code. V13 §3.2.6.2.9 permits key-value
 `alarmAdditionalFields`, but does not prescribe this key. It is our visible
 extension to the public dictionary response and the existing REST channel by
-which the alarms pod obtains the code; the alarms pod reads neither ConfigMap.
+which the alarms pod obtains the code; the alarms pod does not read the
+ConfigMap.
 It matches the definition by `(alarmName, severity)` and derives the event's
 `probableCauseId` from the returned code.
 
@@ -689,12 +657,12 @@ Each list entry carries a `probableCauseCode` string and
 `probableCauseDescription`. V13 §3.2.6.2.10 permits an optional
 `standardReference`; this design supplies one for every code from the shared
 3GPP registry. When cluster or resources builds a dictionary response, it
-uses the validated payload from the cause-registry ConfigMap's
+uses the validated `standard` section of the single ConfigMap's
 `data.probable-causes.yaml`. The selected `standard.probableCauses` key and
 value become the code and description. The three shared `standard` fields
-become each entry's `standardReference`.
-The alert-mapping ConfigMap supplies only the alert-name-to-code association.
-The current registry therefore produces this reference for every entry:
+become each entry's `standardReference`; the `mapping` section supplies the
+alert-name-to-code association. The current configuration therefore produces
+this reference for every entry:
 
 ```json
 {
@@ -716,7 +684,7 @@ The existing `alarmAdditionalFields` object can carry the new code without
 a dedicated top-level field. Regenerate the Inventory and Cluster API types
 and their clients from the changed schema.
 
-##### 5.2.1.8 Event identity, storage, and coverage
+##### 5.2.1.6 Event identity, storage, and coverage
 
 **`probableCauseId` identity — derived from the code alone.** `ProbableCause`
 uses a String `probableCauseCode`, while the event stores a UUID. Define a
@@ -726,16 +694,32 @@ The input is the canonical decimal code string only, never a dictionary,
 cluster, O-Cloud, or severity. Code `"0"` yields a stable, nonzero fallback
 UUID that the alarms pod can calculate without a dictionary lookup.
 
-The two ConfigMaps have separate roles: the alert-mapping ConfigMap selects a
-code by alert name, while the cause-registry ConfigMap defines that code's
-description and shared standard reference. Because `probableCauseId` is derived
-from the code, a code used in an event must retain its meaning. Reassigning or
-removing its registry entry would prevent reliable interpretation of historical
-IDs. A dictionary describes current definitions and may omit codes used only
-by older events. Specify how registry edits are checked against historically
-used codes across restarts, and how clients resolve historical IDs when current
-dictionaries omit those codes. The existing dictionary upsert and
-`alarmDictionaryVersion` behavior remain unchanged.
+**Effect of a valid ConfigMap change.** Cluster and resources reconcile the
+catalog from the document's `mapping` and `standard` sections. After those
+changes reach REST, [stage 4 refreshes](#5214-configmap-change-propagation) the
+alarms pod's in-memory lookup maps.
+The effect on events depends on when the alarms pod processes an alert:
+
+1. **New events.** An alert first stored after the relevant catalog and alarms
+   cache refresh uses the updated cause code and derived UUID. An alert
+   processed while the change is still propagating may use the earlier mapping.
+2. **Existing records at refresh time.** Refreshing the maps does not rewrite
+   `alarm_event_record` rows. They retain their stored `probableCauseId` until
+   an alert is processed again. M-14 does not backfill rows or replay earlier
+   notifications.
+3. **Existing still-firing events.** A later Alertmanager webhook or successful
+   hourly active-alert sync makes the alarms pod resolve the alert again. If
+   the resolved code changed, the existing upsert can replace the stored
+   `probable_cause_id`. An already-resolved event is not revisited by the
+   active-alert sync and normally retains its previous ID.
+4. **Historical interpretation.** The previous ID remains a valid UUID, but
+   a current dictionary may no longer list its code. If the code is removed
+   from the ConfigMap's `standard.probableCauses`, its description is absent
+   from the current configuration too.M-14 provides no historical cause lookup.
+5. **Description corrections.** Correcting a retained code's description
+   without changing its meaning leaves the code-derived UUID unchanged. The
+   existing dictionary upsert and `alarmDictionaryVersion` behavior also
+   remain unchanged.
 
 **Database schema.** The existing cluster and resources
 `alarm_definition.alarm_additional_fields` JSONB columns can store the code;
@@ -746,7 +730,7 @@ baseline to `NOT NULL` plus a check rejecting the all-zero UUID. No new
 incremental migration is needed under the repository's pre-GA convention.
 
 **Coverage observability.** Alert names change across OCP/ACM releases. Log
-and count names missing from the alert-mapping ConfigMap, as well as event
+and count names missing from `mapping.alertMappings`, as well as event
 lookups that fall back to `"0"`; explicit reviewed `"0"` mappings should be
 distinguishable from misses. Review the alert-name conversion table when
 platform alert rules change or the selected probable-cause standard is updated.
@@ -1173,9 +1157,9 @@ are handled in the OpenAPI spec and serialization layer, not the schema.
 | `internal/service/alarms/serve.go` | Startup restart-recovery + terminal-state reaping of task operations | [M-11](#52-gap-assessment) |
 | `config/rbac/oran_o2ims_user_roles.yaml` | Grant maintainer `create` on `/alarms/purge` and `get` on both task routes; reader task GETs use its existing wildcard | [M-11](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/repo/alarms_repository_test.go`, `internal/service/alarms/api/server_test.go`, `internal/service/alarms/serve_test.go` | Extend focused unit tests for repository, handler, worker, and recovery behavior | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment), [M-13](#52-gap-assessment) |
-| `docs/proposals/o2ims-v13-assets/probable-cause-mapping-review.yaml` (proposed manifests), two payload schemas, and deployment configuration | Validate and install the cause-registry and alert-mapping ConfigMaps in `oran-o2ims` | [M-14](#52-gap-assessment) |
-| Cluster collector and resources alarm listener | Validate the ConfigMap pair, map each alert name to one code, write it to the existing definition JSONB field, and build dictionary `probableCauses` (always including `"0"`) | [M-14](#52-gap-assessment) |
-| Cluster and resources ConfigMap watchers / REST dictionary caches | Reread and validate the pair on either change, retry failed reconciliation, and invalidate REST cache entries after successful updates | [M-14](#52-gap-assessment) |
+| `docs/proposals/o2ims-v13-assets/probable-cause-mapping-review.yaml` (proposed manifest), one payload schema, and deployment configuration | Validate and install the single probable-cause ConfigMap in `oran-o2ims` | [M-14](#52-gap-assessment) |
+| Cluster collector and resources alarm listener | Validate the ConfigMap document, map each alert name to one code, write it to the existing definition JSONB field, and build dictionary `probableCauses` (always including `"0"`) | [M-14](#52-gap-assessment) |
+| Cluster and resources ConfigMap watchers / REST dictionary caches | Reread and validate the document on change, retry failed reconciliation, and invalidate REST cache entries after successful updates | [M-14](#52-gap-assessment) |
 | `internal/service/common/api/openapi.yaml` | Add required `probableCauses` to the shared `AlarmDictionary` schema and define `ProbableCause` and `StandardReference` for Inventory and Cluster responses | [I-3](#32-gap-assessment), [M-14](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/{resourceserver,clusterserver}.go` | Carry the definition's probable-cause code through the existing dictionary lookup | [M-14](#52-gap-assessment) |
 | `internal/service/alarms/internal/alertmanager/converter.go` | Set code-derived `probableCauseId`; assign the UUID for `"0"` on any lookup miss (including missing `objectTypeId`) | [M-14](#52-gap-assessment) |
@@ -1279,13 +1263,13 @@ event UUIDs.
 
 | Item | Change |
 |------|--------|
-| ConfigMaps and RBAC | Bundle the two OLM-owned cause-registry and alert-mapping ConfigMaps. Grant cluster and resources named ConfigMap `get`, `list`, and `watch` access. |
-| Validation and loading | Embed separate payload schemas, validate both ConfigMaps and their code references as a pair, and retry invalid or incomplete pairs without replacing the last valid mapping. |
-| Catalog reconciliation | Map each discovered alert name to one code, store it in the existing definition JSONB field, preserve definition IDs on mapping edits, and build each dictionary's distinct causes plus code `"0"`. Reconcile affected types with retry when either ConfigMap changes. See [ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation), [Partial ConfigMap update](#5214-partial-configmap-update), and [Cold start during a partial edit](#5215-cold-start-during-a-partial-edit). |
+| ConfigMap and RBAC | Bundle the one OLM-owned probable-cause ConfigMap. Grant cluster and resources named ConfigMap `get`, `list`, and `watch` access. |
+| Validation and loading | Embed one payload schema, validate the whole document and its code references, and retry invalid updates without replacing the last valid snapshot. |
+| Catalog reconciliation | Map each discovered alert name to one code, store it in the existing definition JSONB field, preserve definition IDs on mapping edits, and build each dictionary's distinct causes plus code `"0"`. Reconcile affected types with retry when either document section changes. See [ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation). |
 | Dictionary REST | Extend the shared OpenAPI schema with `probableCauses`, `ProbableCause`, and `StandardReference`; regenerate clients. Build all six dictionary GET responses from persisted codes and the registry, without new Cluster or Inventory columns. |
 | Event conversion and database | Cache the code beside each definition ID, derive `probableCauseId` with the fixed code-only UUIDv5 namespace, and use the nonzero Indeterminate UUID on every lookup miss. Tighten the existing alarms database baseline to reject NULL and zero cause IDs. |
-| Cache propagation | Invalidate affected Cluster and Inventory REST dictionaries after reconciliation. Add the private, source-specific alarms refresh endpoint and sender; retry failed fetches without replacing a valid alarms map with a partial one. Keep the hourly fetch as recovery. See [ConfigMap change propagation](#5216-configmap-change-propagation). |
-| Unit tests | Follow the existing Ginkgo/Gomega style with fake Kubernetes clients, mocked repositories and REST clients, and `httptest`. Cover YAML validation, code assignment, dictionary conversion, UUID/fallback behavior, and refresh error paths. |
+| Cache propagation | Invalidate affected Cluster and Inventory REST dictionaries after reconciliation. Add the private, source-specific alarms refresh endpoint and sender; retry failed GETs without replacing a valid alarms map with a partial one. Keep the hourly fetch as recovery. See [ConfigMap change propagation](#5214-configmap-change-propagation). |
+| Unit tests | Use fake Kubernetes clients, mocked repositories and REST clients, and `httptest`. Cover YAML validation, code assignment, dictionary conversion, UUID/fallback, invalidation before signaling, and failed GETs that retain prior alarms maps. |
 | Envtest | Verify ConfigMap LIST/WATCH and reconciliation behavior where fake clients cannot establish API-server event semantics. |
 
 ### Ordering Rationale
@@ -1395,6 +1379,8 @@ PR 5's unit and envtest scope is listed above.
 | 3.12 | Detail M-14 packaging and reconciliation contract | Document two OLM-owned ConfigMaps, namespaced RBAC in the generated CSV, two embedded schemas, strict validation, empty-map behavior, and per-type reconciliation. |
 | 3.13 | Describe M-14 change propagation | Explain why independent refresh timers prevent immediate hot reload, then add the four-stage path from ConfigMap watches to a proposed private alarms refresh endpoint. |
 | 3.14 | Clarify M-14 dictionary REST contract | Identify the implementation-defined code field, the required deduplicated per-dictionary cause list, both exposed routes, and the shared OpenAPI types. |
+| 3.15 | Accept M-14 historical-resolution limit | Refresh caches without backfilling stored events or replaying notifications; document that older cause IDs may no longer resolve through current dictionaries after mapping changes. |
+| 3.16 | Return M-14 to one ConfigMap | Supersede the two-object design in 3.9–3.12: combine the cause registry and alert mappings under one YAML payload and one schema; retain per-type reconciliation and cache propagation. |
 
 ---
 
@@ -1696,37 +1682,38 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
 
 ## Appendix D: Alarm probable-cause mapping review
 
-The [review manifests](o2ims-v13-assets/probable-cause-mapping-review.yaml) propose two
-ConfigMaps that jointly provide the authoritative probable-cause configuration:
-one cause registry and one alert-name mapping. They replace the embedded
-candidate and optional ConfigMap extension. The current services do not load
-this pair yet.
+The [review manifest](o2ims-v13-assets/probable-cause-mapping-review.yaml) proposes one
+ConfigMap with `standard` cause-registry and `mapping` alert-name sections.
+It replaces the embedded candidate and optional ConfigMap extension. The
+current services do not load this ConfigMap yet.
 
 The [CSV evidence ledger](o2ims-v13-assets/probable-cause-mapping-review.csv) records each
 observed `(alertName, severity)` pair, its rule expression, and the rationale
 for the proposed cause. It is review evidence, not a runtime mapping input.
 The [M-14 section](#521-probablecauseid-population-m-14) defines
 the ConfigMap format, validation, dictionary REST contract, and change
-propagation. The [cause-registry schema](o2ims-v13-assets/probable-cause-standard.schema.yaml)
-and [alert-mapping schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml) accompany the
-review manifests.
+propagation. The [single payload schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml)
+validates the parsed YAML in the review manifest.
 
 ### Coverage and review status
 
 The 2026-11-30 collector-input snapshot contains **500 rule rows, 290 distinct
 alert/severity pairs, and 268 alert names**. No alert name was assigned
-different cause codes across its observed severities, so the mapping ConfigMap
-has one code per alert name. The registry has **17 cause codes**, including
-`"0"`.
+different cause codes across its observed severities, so the ConfigMap's
+`mapping` section has one code per alert name. Its `standard` section has
+**37 cause codes**, including `"0"`.
 
 Across the 290 observed pairs, the CSV's `mappingAssessment` column marks
-**108** as `direct`, **31** as `provisional`, and **151** as `indeterminate`.
-The 31 provisional pairs cover 29 alert names. Their rationales flag assumptions
-such as whether a threshold denotes resource capacity or whether a hardware
-cause code applies outside its original taxonomy context. They already have
-proposed nonzero codes in the mapping ConfigMap. The mapping ConfigMap retains
-proposed codes for all 268 names, including explicit `"0"` mappings. Other
-OpenShift versions, operator updates, and custom rules may introduce more names.
+**108** as `direct`, **181** as `closest-match`, and **1** as `indeterminate`.
+The closest-match pairs cover 174 alert names. Their rationales explain where
+the selected nonzero code is a plausible fit but the rule does not establish
+that cause directly. The only explicit `"0"` mapping is `Watchdog`. The
+ConfigMap retains proposed codes for all 268 names. Other OpenShift versions,
+operator updates, and custom rules may introduce more names.
+
+All **290** CSV rows, including `Watchdog`, now have
+`reviewStatus=reviewed-rauherna`. This records human review separately from how
+directly the rule supports the cause.
 
 ### Review workflow
 
@@ -1735,30 +1722,25 @@ The CSV records evidence classification and human review separately:
 | Column and value | Meaning |
 | --- | --- |
 | `mappingAssessment=direct` | The rule directly supports the proposed nonzero cause. |
-| `mappingAssessment=provisional` | A nonzero cause is proposed, but its meaning or applicability needs judgment. |
+| `mappingAssessment=closest-match` | The proposed nonzero code is the closest assessed fit; the rule does not prove that cause directly. |
 | `mappingAssessment=indeterminate` | The proposed code is `"0"`; the rule does not establish a more specific cause. |
-| `reviewStatus=not-reviewed` | No human approval is recorded. This is the initial status of all 290 rows. |
-| `reviewStatus=approved` | A reviewer accepts the proposed code and rationale. |
-| `reviewStatus=changes-requested` | A reviewer requires a revised code or rationale before approval. |
+| `reviewStatus=reviewed-rauherna` | Raúl reviewed the proposed code and rationale; this does not make a closest match direct. |
 
-Before deploying the mapping ConfigMap, review each provisional row against
-its rule expression, summary, and the cited standard. Mark an accepted row
-`approved`; otherwise mark it `changes-requested`, revise the proposal
-(including code `"0"` when no specific cause is justified), and review it
-again. Because the runtime ConfigMap maps by alert name rather than severity,
-all observed rows for one alert name must agree on its final code. The same name
-also uses that code across Cluster and Inventory; distinct causes require
-distinct alert names. Update `mappingAssessment` and coverage counts after a
-reclassification. Update the mapping ConfigMap when a code changes; editing
-this evidence CSV alone does not change runtime behavior. Approval does not
-automatically make a `provisional` assessment `direct`.
+Before deploying the ConfigMap, assess the closest-match rows against their
+rule expressions, summaries, and the cited standard. If a proposed cause
+changes, update the CSV's code, description, rationale, and assessment, then
+regenerate the ConfigMap. Because the runtime ConfigMap maps by alert name
+rather than severity, all observed rows for one alert name must agree on its
+code. The same name also uses that code across Cluster and Inventory; distinct
+causes require distinct alert names. Editing the evidence CSV alone does not
+change runtime behavior.
 
 ### Selected mapping assessments
 
 The [3GPP TS 28.111 V18.8.0 Annex B](https://www.etsi.org/deliver/etsi_ts/128100_128199/128111/18.08.00_60/ts_128111v180800p.pdf#page=44)
 defines probable causes, but does not assign them to Prometheus alert names.
 The CSV records those proposed assignments and their rationale. These examples
-show why some nonzero mappings remain provisional:
+show why some nonzero mappings are closest matches:
 
 | Alert name | Proposed code | Review point |
 | --- | --- | --- |
@@ -1767,8 +1749,9 @@ show why some nonzero mappings remain provisional:
 | `NodeBondingDegraded`, `NodeRAIDDegraded` | `519` Lost redundancy | Confirm that this code's original taxonomy scope fits these alerts. |
 | `DiskBufferUsage` | `343` Resource at or Nearing Capacity | Confirm that its buffer threshold means the resource is nearing capacity. |
 | `SimpleContentAccessNotAvailable` | `356` Underlying Resource Unavailable | Verify that the rule establishes an unavailable dependency. |
+| `BaremetalStaleMetrics` | `704` Delayed Information | Confirm that a security-alarm cause is suitable for late hardware metrics. |
 
-The CSV contains all 31 provisional pairs. `BaremetalStaleMetrics` uses
-Indeterminate `"0"` because missing metrics do not identify a hardware fault.
+`Watchdog` uses Indeterminate `"0"` because it is a monitoring heartbeat,
+not a fault.
 `CollectorHigh403ForbiddenResponseRate` uses `"203"` for its measured error
 rate; an HTTP 403 alone does not establish an authentication failure.
