@@ -9,19 +9,13 @@ entries:
     # Channel entries for 'stable' channel
   - entries:
       - name: o-cloud-manager.v5.0.1
-        skipRange: '>=4.22.0 <5.0.1'
     name: stable
     package: o-cloud-manager
     schema: olm.channel
     # Channel entries for '5.0' channel
   - entries:
       - name: o-cloud-manager.v5.0.0
-        skipRange: '>=4.22.0 <5.0.0'
-      # v5.0.1
-      - name: o-cloud-manager.v5.0.1
-        replaces: o-cloud-manager.v5.0.0
-        skipRange: '>=4.22.0 <5.0.1'
-    name: "5.0"
+    name: "5.0.0"
     package: o-cloud-manager
     schema: olm.channel
     # Channel '5.0.1' — pinned z-stream, no automatic upgrade
