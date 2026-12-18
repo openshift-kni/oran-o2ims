@@ -662,6 +662,7 @@ COVERAGE_MERGED := $(COVERAGE_DIR)/merged.out
 
 .PHONY: test tests
 test tests:
+	go test ./test/utils
 	@echo "Run ginkgo excluding envtest tests"
 	@mkdir -p $(COVERAGE_DIR)
 	timeout --kill-after=30s 60m ginkgo run -r --compilers=1 --label-filter="!envtest" --no-color \
