@@ -13,15 +13,31 @@ import (
 
 	"github.com/integralist/go-findroot/find"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 	k8syaml "sigs.k8s.io/yaml"
 )
 
-// GetGitCommitFromPseudoVersion gets the git commit from the pseudo version
-// the pseudo version parameter is like 'v0.0.0-20241119215836-4bf01fa3f48'
-func GetGitCommitFromPseudoVersion(pseudoVersion string) string {
-	tokens := strings.Split(pseudoVersion, "-")
-	commit := tokens[len(tokens)-1]
-	return commit
+// GetGitRefFromModuleVersion returns a commit revision for pseudo-versions or a
+// release tag for tagged versions, including the module's repository subdirectory.
+func GetGitRefFromModuleVersion(modulePath, repoName, version string) (string, error) {
+	if module.IsPseudoVersion(version) {
+		revision, err := module.PseudoVersionRev(version)
+		if err != nil {
+			return "", fmt.Errorf("invalid pseudo-version %q: %w", version, err)
+		}
+		return revision, nil
+	}
+
+	// A /vN major-version suffix is not part of the repository directory.
+	modulePrefix, _, ok := module.SplitPathVersion(modulePath)
+	if !ok {
+		return "", fmt.Errorf("invalid module path %q", modulePath)
+	}
+	_, subdir, ok := strings.Cut(modulePrefix+"/", "/"+repoName+"/")
+	if !ok {
+		return "", fmt.Errorf("module %q does not belong to repository %q", modulePath, repoName)
+	}
+	return subdir + strings.TrimSuffix(version, "+incompatible"), nil
 }
 
 // GetModuleFromGoMod gets the module path (considering 'replace') and pseudo version processing the project go.mod

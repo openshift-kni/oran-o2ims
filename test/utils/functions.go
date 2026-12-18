@@ -57,7 +57,7 @@ func GetExternalCrdFiles(destDir string) error {
 	fullCommitShaCache := make(map[string]string)
 
 	for _, externalCrd := range ExternalCrdData {
-		// Get the commit sha from the go.mod of the IMS repo.
+		// Get the module version from the go.mod of the IMS repo.
 		// Use modulePath if provided, otherwise construct from modName/repoName
 		var policyMod string
 		if modulePath, exists := externalCrd["modulePath"]; exists && modulePath != "" {
@@ -65,15 +65,18 @@ func GetExternalCrdFiles(destDir string) error {
 		} else {
 			policyMod = externalCrd["modName"] + "/" + externalCrd["repoName"]
 		}
-		_, policyModPseudoVersionNew, err := GetModuleFromGoMod(policyMod)
+		modulePath, moduleVersion, err := GetModuleFromGoMod(policyMod)
 		if err != nil {
 			return fmt.Errorf("error getting module from go.mod: %w", err)
 		}
-		commitSha := GetGitCommitFromPseudoVersion(policyModPseudoVersionNew)
+		gitRef, err := GetGitRefFromModuleVersion(modulePath, externalCrd["repoName"], moduleVersion)
+		if err != nil {
+			return fmt.Errorf("error resolving module %s at %s: %w", modulePath, moduleVersion, err)
+		}
 
 		// Get the full sha of the commit by calling the github API.
 		// Use cached value if we've already resolved this commit.
-		url := fmt.Sprintf(GithubCommitsAPI, externalCrd["owner"], externalCrd["repoName"], commitSha)
+		url := fmt.Sprintf(GithubCommitsAPI, externalCrd["owner"], externalCrd["repoName"], url.PathEscape(gitRef))
 		fullCommitSha, cached := fullCommitShaCache[url]
 		if !cached {
 			// Retry with exponential backoff.
@@ -91,7 +94,7 @@ func GetExternalCrdFiles(destDir string) error {
 				}
 				defer resp.Body.Close()
 				if resp.StatusCode != http.StatusOK {
-					return "", fmt.Errorf("unexpected status, got: %d", resp.StatusCode)
+					return "", fmt.Errorf("resolving %s: unexpected HTTP status %d", url, resp.StatusCode)
 				}
 				var commit map[string]interface{}
 				if err := json.NewDecoder(resp.Body).Decode(&commit); err != nil {
@@ -103,7 +106,9 @@ func GetExternalCrdFiles(destDir string) error {
 				}
 				return sha, nil
 			})
-			Expect(err).NotTo(HaveOccurred())
+			if err != nil {
+				return fmt.Errorf("error resolving CRD %s: %w", externalCrd["crdFileName"], err)
+			}
 			fullCommitShaCache[url] = fullCommitSha
 		}
 		// Get the CRD file.
@@ -112,7 +117,9 @@ func GetExternalCrdFiles(destDir string) error {
 			externalCrd["owner"], externalCrd["repoName"],
 			fullCommitSha, externalCrd["crdPath"], externalCrd["crdFileName"])
 		err = DownloadFile(crdFilePath, externalCrd["crdFileName"], destDir)
-		Expect(err).NotTo(HaveOccurred())
+		if err != nil {
+			return fmt.Errorf("error downloading CRD: %w", err)
+		}
 	}
 
 	return nil
