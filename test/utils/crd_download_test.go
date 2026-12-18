@@ -4,16 +4,18 @@ SPDX-FileCopyrightText: Red Hat
 SPDX-License-Identifier: Apache-2.0
 */
 
-package controllersE2Etest
+package teste2eutils
 
 import (
+	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	. "github.com/onsi/gomega"
-	testutils "github.com/openshift-kni/oran-o2ims/test/utils"
 )
 
 func TestGetGitRefFromModuleVersion(t *testing.T) {
@@ -74,7 +76,7 @@ func TestGetGitRefFromModuleVersion(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := NewWithT(t)
-			ref, err := testutils.GetGitRefFromModuleVersion(tc.modulePath, "baremetal-operator", tc.version)
+			ref, err := GetGitRefFromModuleVersion(tc.modulePath, "baremetal-operator", tc.version)
 			g.Expect(err).ToNot(HaveOccurred())
 			g.Expect(ref).To(Equal(tc.expected))
 		})
@@ -85,6 +87,61 @@ type crdDownloadTransport func(*http.Request) (*http.Response, error)
 
 func (f crdDownloadTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
+}
+
+func TestGetExternalCrdFilesUsesResolvedCommit(t *testing.T) {
+	g := NewWithT(t)
+	const (
+		commitSHA = "0123456789abcdef0123456789abcdef01234567"
+		commitURL = "https://api.github.com/repos/metal3-io/baremetal-operator/commits/apis%2Fv0.15.0-rc.0"
+		crdURL    = "https://raw.githubusercontent.com/metal3-io/baremetal-operator/" + commitSHA +
+			"/config/base/crds/bases/metal3.io_baremetalhosts.yaml"
+		crdYAML = "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\n" +
+			"metadata:\n  name: baremetalhosts.metal3.io\n"
+	)
+	var requests []string
+	originalClient := http.DefaultClient
+	t.Cleanup(func() { http.DefaultClient = originalClient })
+	http.DefaultClient = &http.Client{Transport: crdDownloadTransport(func(req *http.Request) (*http.Response, error) {
+		g.Expect(req.Method).To(Equal(http.MethodGet))
+		requestURL := req.URL.String()
+		requests = append(requests, requestURL)
+		var body string
+		switch requestURL {
+		case commitURL:
+			body = fmt.Sprintf(`{"sha":%q}`, commitSHA)
+		case crdURL:
+			body = crdYAML
+		default:
+			return nil, fmt.Errorf("unexpected request URL %s", requestURL)
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader(body)),
+			Header:     make(http.Header),
+		}, nil
+	})}
+
+	destDir := t.TempDir()
+	err := getExternalCrdFiles(destDir, bareMetalHostCrdData(), func(modulePath string) (string, string, error) {
+		g.Expect(modulePath).To(Equal("github.com/metal3-io/baremetal-operator/apis"))
+		return modulePath, "v0.15.0-rc.0", nil
+	})
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(requests).To(Equal([]string{commitURL, crdURL}))
+	data, err := os.ReadFile(filepath.Join(destDir, "metal3.io_baremetalhosts.yaml"))
+	g.Expect(err).ToNot(HaveOccurred())
+	g.Expect(string(data)).To(Equal(crdYAML))
+}
+
+func bareMetalHostCrdData() []map[string]string {
+	return []map[string]string{{
+		"repoName":    "baremetal-operator",
+		"modulePath":  "github.com/metal3-io/baremetal-operator/apis",
+		"crdPath":     "config/base/crds/bases",
+		"owner":       "metal3-io",
+		"crdFileName": "metal3.io_baremetalhosts.yaml",
+	}}
 }
 
 func TestGetExternalCrdFilesErrors(t *testing.T) {
@@ -110,19 +167,9 @@ func TestGetExternalCrdFilesErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			g := NewWithT(t)
 			originalClient := http.DefaultClient
-			originalCrdData := testutils.ExternalCrdData
 			t.Cleanup(func() {
 				http.DefaultClient = originalClient
-				testutils.ExternalCrdData = originalCrdData
 			})
-			// Exercise the downloader against the current BMO module without network access.
-			for _, crd := range originalCrdData {
-				if crd["repoName"] == "baremetal-operator" {
-					testutils.ExternalCrdData = []map[string]string{crd}
-					break
-				}
-			}
-			g.Expect(testutils.ExternalCrdData).To(HaveLen(1))
 			http.DefaultClient = &http.Client{Transport: crdDownloadTransport(func(req *http.Request) (*http.Response, error) {
 				status := tc.downloadStatus
 				body := "CRD not found"
@@ -137,7 +184,9 @@ func TestGetExternalCrdFilesErrors(t *testing.T) {
 				}, nil
 			})}
 
-			err := testutils.GetExternalCrdFiles(t.TempDir())
+			err := getExternalCrdFiles(t.TempDir(), bareMetalHostCrdData(), func(modulePath string) (string, string, error) {
+				return modulePath, "v0.15.0-rc.0", nil
+			})
 			g.Expect(err).To(HaveOccurred())
 			g.Expect(err.Error()).To(ContainSubstring(tc.expected))
 			g.Expect(err.Error()).To(ContainSubstring("metal3.io_baremetalhosts.yaml"))
