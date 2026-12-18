@@ -157,7 +157,7 @@ spec:
       - name: name
         value: run-script-oci-ta
       - name: bundle
-        value: quay.io/konflux-ci/tekton-catalog/task-run-script-oci-ta:0.1.4@sha256:da2b8ecdd3988de0953967aebd1e99e69df2e669d3e86e6b0c0b955285f7bf84
+        value: quay.io/konflux-ci/tekton-catalog/task-run-script-oci-ta:0.1.4@sha256:2eb67a8784a1dacc2d86d19260093c140052e72450ac2ac1a339c3394109149e
       - name: kind
         value: task
       resolver: bundles
