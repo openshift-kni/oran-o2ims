@@ -52,11 +52,16 @@ func VerifyProvisioningStatus(provStatus provisioningv1alpha1.ProvisioningStatus
 // GetExternalCrdFiles downloads the external CRDs that IMS depends on based on
 // the content of the go.mod file. The files are saved in the destDir directory.
 func GetExternalCrdFiles(destDir string) error {
+	return getExternalCrdFiles(destDir, ExternalCrdData, GetModuleFromGoMod)
+}
+
+func getExternalCrdFiles(destDir string, externalCrdData []map[string]string,
+	resolveModule func(string) (string, string, error)) error {
 	// Cache resolved full commit SHAs to avoid redundant GitHub API calls.
 	// Multiple CRDs from the same repo share the same commit SHA.
 	fullCommitShaCache := make(map[string]string)
 
-	for _, externalCrd := range ExternalCrdData {
+	for _, externalCrd := range externalCrdData {
 		// Get the module version from the go.mod of the IMS repo.
 		// Use modulePath if provided, otherwise construct from modName/repoName
 		var policyMod string
@@ -65,7 +70,7 @@ func GetExternalCrdFiles(destDir string) error {
 		} else {
 			policyMod = externalCrd["modName"] + "/" + externalCrd["repoName"]
 		}
-		modulePath, moduleVersion, err := GetModuleFromGoMod(policyMod)
+		modulePath, moduleVersion, err := resolveModule(policyMod)
 		if err != nil {
 			return fmt.Errorf("error getting module from go.mod: %w", err)
 		}
