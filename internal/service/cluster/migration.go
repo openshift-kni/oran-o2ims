@@ -9,7 +9,6 @@ package cluster
 import (
 	"embed"
 	"fmt"
-	"os"
 
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 
@@ -26,16 +25,8 @@ func StartMigration() error {
 	if err != nil {
 		return fmt.Errorf("failed to create migrations source: %w", err)
 	}
-
-	password, exists := os.LookupEnv(ctlrutils.ClustersPasswordEnvName)
-	if !exists {
-		return fmt.Errorf("missing %s environment variable", ctlrutils.ClustersPasswordEnvName)
-	}
-
-	err = db.StartMigration(db.GetPgConfig(username, password, database), driver)
-	if err != nil {
+	if err := db.MigrateFromEnv(ctlrutils.ClustersPasswordEnvName, username, database, driver); err != nil {
 		return fmt.Errorf("failed to start migrations: %w", err)
 	}
-
 	return nil
 }
