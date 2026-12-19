@@ -71,6 +71,9 @@ func ValidateResponse(ctx context.Context, input *ResponseValidationInput) error
 	if options.ExcludeWriteOnlyValidations {
 		opts = append(opts, openapi3.DisableWriteOnlyValidation())
 	}
+	if options.RegexCompiler != nil {
+		opts = append(opts, openapi3.SetSchemaRegexCompiler(options.RegexCompiler))
+	}
 	// Append additional schema validation options (e.g., document-scoped format validators)
 	opts = append(opts, options.SchemaValidationOptions...)
 	if route.Spec.IsOpenAPI31OrLater() {
@@ -79,7 +82,10 @@ func ValidateResponse(ctx context.Context, input *ResponseValidationInput) error
 
 	headers := make([]string, 0, len(response.Headers))
 	for k := range response.Headers {
-		if k != headerCT {
+		// The Response Object says header names are case insensitive and that
+		// a header defined with the name "Content-Type" is ignored, so compare
+		// canonically as the header decoder does.
+		if http.CanonicalHeaderKey(k) != headerCT {
 			headers = append(headers, k)
 		}
 	}
