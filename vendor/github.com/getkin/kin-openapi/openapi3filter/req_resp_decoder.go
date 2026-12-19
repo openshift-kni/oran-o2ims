@@ -732,17 +732,18 @@ func (d *urlValuesDecoder) DecodeObject(param string, sm *openapi3.Serialization
 			return propsFromString(values[0], delim, delim)
 		}
 	case "deepObject":
-		// Compile the parameter-name prefix matcher once: it depends only on
-		// param (constant for the whole loop), not on the loop variable. Doing
-		// this inside the loop recompiles it once per query key, turning an
-		// attacker-controlled key count into proportional CPU.
-		paramPrefixRE := regexp.MustCompile(fmt.Sprintf(`^%s\[`, regexp.QuoteMeta(param)))
+		// A plain prefix test: a regexp built from the parameter name cannot
+		// compile when the name is not valid UTF-8.
+		paramPrefix := param + "["
 		propsFn = func(params url.Values) (map[string]string, error) {
 			props := make(map[string]string)
-			for key, values := range params {
-				if !paramPrefixRE.MatchString(key) {
+			// Sorted, as distinct keys may name the same property
+			// ("p[a]" and "p[a]b]"): the last one must always win.
+			for _, key := range slices.Sorted(maps.Keys(params)) {
+				if !strings.HasPrefix(key, paramPrefix) {
 					continue
 				}
+				values := params[key]
 				matches := deepObjectBracketRE.FindAllStringSubmatch(key, -1)
 				switch l := len(matches); {
 				case l == 0:
@@ -977,15 +978,28 @@ func deepGet(m map[string]any, keys ...string) (any, bool) {
 	return m, true
 }
 
-func deepSet(m map[string]any, keys []string, value any) {
+// deepSet stores value under keys, creating the objects on the way. It reports
+// false, and stores nothing more, when a key already holds a value that is not
+// an object, or when the last one already holds an object: one property cannot
+// be both a value and the parent of other properties.
+func deepSet(m map[string]any, keys []string, value any) bool {
 	for i := 0; i < len(keys)-1; i++ {
 		key := keys[i]
 		if _, ok := m[key]; !ok {
 			m[key] = make(map[string]any)
 		}
-		m = m[key].(map[string]any)
+		next, ok := m[key].(map[string]any)
+		if !ok {
+			return false
+		}
+		m = next
 	}
-	m[keys[len(keys)-1]] = value
+	last := keys[len(keys)-1]
+	if _, isObject := m[last].(map[string]any); isObject {
+		return false
+	}
+	m[last] = value
+	return true
 }
 
 // makeObject returns an object that contains properties from props.
@@ -999,7 +1013,9 @@ func makeObject(props map[string]string, schema *openapi3.SchemaRef) (map[string
 			p := pathFromKeys(keys)
 			return nil, &ParseError{path: p, Kind: KindInvalidFormat, Reason: "array items must be set with indexes"}
 		}
-		deepSet(mobj, keys, value)
+		if !deepSet(mobj, keys, value) {
+			return nil, &ParseError{path: pathFromKeys(keys), Kind: KindInvalidFormat, Reason: "a property cannot be both a value and an object"}
+		}
 	}
 	r, err := buildResObj(mobj, nil, "", schema)
 	if err != nil {
@@ -1330,11 +1346,18 @@ func parsePrimitiveCase(raw string, schema *openapi3.SchemaRef, typ string) (any
 		}
 		return v, nil
 	case "boolean":
-		v, err := strconv.ParseBool(raw)
-		if err != nil {
-			return nil, &ParseError{Kind: KindInvalidFormat, Value: raw, Reason: "an invalid " + typ, Cause: err.(*strconv.NumError).Err}
+		// An OpenAPI boolean is a JSON boolean, so only "true" and "false"
+		// are valid. strconv.ParseBool also accepts 1, 0, t, f, T, F, TRUE,
+		// FALSE, True and False, which a client would not send as a JSON
+		// boolean and which a backend that reads the raw query itself does
+		// not see as one either.
+		switch raw {
+		case "true":
+			return true, nil
+		case "false":
+			return false, nil
 		}
-		return v, nil
+		return nil, &ParseError{Kind: KindInvalidFormat, Value: raw, Reason: "an invalid " + typ, Cause: strconv.ErrSyntax}
 	case "string":
 		return raw, nil
 	default:
