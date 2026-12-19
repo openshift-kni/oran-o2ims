@@ -9,6 +9,9 @@ entries:
     # Channel entries for 'stable' channel
   - entries:
       - name: o-cloud-manager.v5.0.1
+      # v5.0.2
+      - name: o-cloud-manager.v5.0.2
+        replaces: o-cloud-manager.v5.0.1
     name: stable
     package: o-cloud-manager
     schema: olm.channel
@@ -21,6 +24,9 @@ entries:
     # Channel '5.0.1' — pinned z-stream, no automatic upgrade
   - entries:
       - name: o-cloud-manager.v5.0.1
+      # v5.0.2
+      - name: o-cloud-manager.v5.0.2
+        replaces: o-cloud-manager.v5.0.1
     name: "5.0.1"
     package: o-cloud-manager
     schema: olm.channel
@@ -28,6 +34,9 @@ entries:
   - image: registry.redhat.io/openshift5/o-cloud-manager-operator-bundle@sha256:4636c3708a1a488ada5eb4abfabc8f889efd881541e782654fd2e0a8181f9922
     schema: olm.bundle
   # v5.0.1 bundle
+  - image: registry.redhat.io/openshift5/o-cloud-manager-operator-bundle@sha256:92d92fdd2eb3156c9dd5bdd96c317e1a4c12583aa6bea6fba81f2d7106655698
+    schema: olm.bundle
+    # v5.0.2 bundle
   # The url for this last entry is updated by telco5g-konflux/scripts/catalog/update-catalog-template.sh automatically
   - image: placeholder.will.be.updated.by.telco5g-konflux.scripts.catalog.update-catalog-template.sh
     schema: olm.bundle
