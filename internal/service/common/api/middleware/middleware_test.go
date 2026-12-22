@@ -16,10 +16,44 @@ import (
 	"net/http"
 	"net/http/httptest"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	oapimiddleware "github.com/oapi-codegen/nethttp-middleware"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
+
+var _ = Describe("OpenAPIValidation", func() {
+	DescribeTable("validates the entire JSON request body", func(method, mediaType, suffix string, wantStatus int) {
+		swagger := &openapi3.T{}
+		body := openapi3.NewRequestBody().WithRequired(true).WithSchema(openapi3.NewObjectSchema(), []string{mediaType})
+		swagger.AddOperation("/config", method, &openapi3.Operation{RequestBody: &openapi3.RequestBodyRef{Value: body}})
+
+		called := false
+		handler := OpenAPIValidation(swagger)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			validated := r.Body.(interface{ ValidatedValue() any }).ValidatedValue()
+			Expect(validated).To(HaveKeyWithValue("id", json.Number("9007199254740993")))
+			w.WriteHeader(http.StatusNoContent)
+		}))
+
+		req := httptest.NewRequest(method, "/config", bytes.NewBufferString(`{"id":9007199254740993}`+suffix))
+		req.Header.Set("Content-Type", mediaType)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+
+		Expect(rr.Code).To(Equal(wantStatus))
+		Expect(called).To(Equal(wantStatus == http.StatusNoContent))
+		if !called {
+			Expect(rr.Header().Get("Content-Type")).To(HavePrefix("application/problem+json"))
+		}
+	},
+		Entry("rejects trailing garbage", http.MethodPut, "application/json", "garbage", http.StatusBadRequest),
+		Entry("rejects a second object", http.MethodPatch, "application/merge-patch+json", " {}", http.StatusBadRequest),
+		Entry("rejects a trailing null", http.MethodPut, "application/json", " null", http.StatusBadRequest),
+		Entry("accepts a single object", http.MethodPut, "application/json", "", http.StatusNoContent),
+		Entry("accepts trailing whitespace", http.MethodPatch, "application/merge-patch+json", " \t\r\n", http.StatusNoContent),
+	)
+})
 
 var _ = Describe("Validation error logging", func() {
 	var (
