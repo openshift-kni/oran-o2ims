@@ -9,10 +9,13 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -76,17 +79,35 @@ func (v UUIDValidator) Validate(value string) error {
 	return nil
 }
 
-// OpenAPIValidation to findFieldByName all incoming requests as specified in the spec
+// A request body must contain exactly one JSON value. Decode alone accepts
+// streams and would let a handler act on just the first value.
+func decodeJSONBody(body io.Reader, _ http.Header, _ *openapi3.SchemaRef, _ openapi3filter.EncodingFn) (any, error) {
+	decoder := json.NewDecoder(body)
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, &openapi3filter.ParseError{Kind: openapi3filter.KindInvalidFormat, Cause: err}
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, &openapi3filter.ParseError{Kind: openapi3filter.KindInvalidFormat, Reason: "unexpected data after JSON value"}
+	}
+	return value, nil
+}
+
+// kin-openapi shares these registrations across all service routers.
+var registerValidators = sync.OnceFunc(func() {
+	openapi3filter.RegisterBodyDecoder("application/json", decodeJSONBody)
+	openapi3filter.RegisterBodyDecoder("application/merge-patch+json", decodeJSONBody)
+	openapi3.DefineStringFormatValidator("uuid", UUIDValidator{})
+})
+
+// OpenAPIValidation validates incoming requests against the service's OpenAPI specification.
 func OpenAPIValidation(swagger *openapi3.T) Middleware {
 	// Clear out the servers array in the swagger spec, that skips validating
 	// that server names match. We don't know how this thing will be run.
 	swagger.Servers = nil
 
-	// explicitly register `merge-patch+json` needed for validation during patch requests
-	openapi3filter.RegisterBodyDecoder("application/merge-patch+json", openapi3filter.JSONBodyDecoder)
-
-	// explicitly enable validation for uuid format
-	openapi3.DefineStringFormatValidator("uuid", UUIDValidator{})
+	registerValidators()
 
 	return oapimiddleware.OapiRequestValidatorWithOptions(swagger, &oapimiddleware.Options{
 		Options: openapi3filter.Options{
