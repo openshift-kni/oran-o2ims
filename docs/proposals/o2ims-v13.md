@@ -2,7 +2,7 @@
 
 ```yaml
 title: o2ims-v13
-version: "3.7"
+version: "3.14"
 authors:
   - @rauherna
 reviewers:
@@ -10,7 +10,7 @@ reviewers:
 approvers:
   - TBD
 creation-date: 2026-09-21
-last-updated: 2026-11-23
+last-updated: 2026-12-14
 change-history: "#appendix-b-document-version-history"
 ```
 
@@ -32,11 +32,24 @@ change-history: "#appendix-b-document-version-history"
 - [5. Monitoring/Alarms Interface Analysis](#5-monitoringalarms-interface-analysis-o2ims_infrastructuremonitoring)
   - [5.1 API Version History](#51-api-version-history)
   - [5.2 Gap Assessment](#52-gap-assessment)
+    - [5.2.1 probableCauseId Population (M-14)](#521-probablecauseid-population-m-14)
+      - [5.2.1.1 Implementation changes for one ConfigMap](#5211-implementation-changes-for-one-configmap)
+      - [5.2.1.2 ConfigMap loading and validation](#5212-configmap-loading-and-validation)
+      - [5.2.1.3 ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation)
+      - [5.2.1.4 ConfigMap change propagation](#5214-configmap-change-propagation)
+      - [5.2.1.5 Dictionary REST contract](#5215-dictionary-rest-contract)
+      - [5.2.1.6 Event identity, storage, and coverage](#5216-event-identity-storage-and-coverage)
+    - [5.2.2 Purge Alarms + Task Operations (M-11, M-12, M-13)](#522-purge-alarms--task-operations-m-11-m-12-m-13)
+      - [5.2.2.1 Purge request forms](#5221-purge-request-forms)
+      - [5.2.2.2 Firing alarms when IDs and a time window are combined](#5222-firing-alarms-when-ids-and-a-time-window-are-combined)
+      - [5.2.2.3 Async task model](#5223-async-task-model)
+      - [5.2.2.4 DB Schema additions: purge + task operations (M-11, M-12, M-13)](#5224-db-schema-additions-purge--task-operations-m-11-m-12-m-13)
 - [6. Phased Implementation](#6-phased-implementation)
 - [7. Verification Plan](#7-verification-plan)
 - [Appendix A: Spec Reference Mapping](#appendix-a-spec-reference-mapping)
 - [Appendix B: Document Version History](#appendix-b-document-version-history)
 - [Appendix C: PR 4 OpenAPI Draft (Purge + Task Operations)](#appendix-c-pr-4-openapi-draft-purge--task-operations)
+- [Appendix D: Alarm probable-cause mapping review](#appendix-d-alarm-probable-cause-mapping-review)
 
 ---
 
@@ -95,7 +108,7 @@ oCloudSiteId, notification support).
 |---|-----------------|---------|--------|
 | I-1 | OpenAPI spec references v13 | References v11 | Update `info` block |
 | I-2 | Deprecated fields on ResourcePoolInfo | Absent | See below |
-| I-3 | `probableCauses` list in AlarmDictionary (mandatory, §3.2.6.2.8) | Absent | Generated from the alert-name mapping table. See [probableCauseId Population](#probablecauseid-population-m-14) (M-14) |
+| I-3 | `probableCauses` list in AlarmDictionary (mandatory, §3.2.6.2.8) | Absent | Generated from the alert-name mapping table. See [probableCauseId Population](#521-probablecauseid-population-m-14) (M-14) |
 
 **I-2: Deprecated fields — leave absent (decided).**
 
@@ -157,7 +170,7 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 > - **Alarm dictionary taxonomy (Section 4)**: The standardized alarm *definition*
 >   IDs (e.g., `CLUSTER_WARNING`) are alarm-producer taxonomy concerns, not API
 >   contract changes, and remain out of scope. Note: `probableCauseId` population
->   is **no longer deferred** — it is addressed by [M-14](#probablecauseid-population-m-14)
+>   is **no longer deferred** — it is addressed by [M-14](#521-probablecauseid-population-m-14)
 >   via a maintained alert-name mapping table, which also closes the mandatory
 >   dictionary `probableCauses` gap.
 > - **Performance dictionaries**: Our implementation derives everything from
@@ -180,7 +193,7 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 |---|-------------|-------|--------|-------|-----------|
 | M-1 | `objectClass` on AlarmEventRecord | 2.0.0 | ✅ Done (#5179) | See [AlarmEventRecord](#alarmeventrecord), [DB: alarm_event_record](#db-schema-alarm_event_record-m-1-m-9) | Yes (when mandatory) |
 | M-2 | `eventFilter` on AlarmSubscriptionInfo | 2.2.0 (v13) | ✅ Done (#5179) | See [AlarmSubscriptionInfo](#alarmsubscriptioninfo), [DB: alarm_subscription_info](#db-schema-alarm_subscription_info-m-2-m-10) | No |
-| M-3 | PATCH `/alarmSubscriptions/{id}` | 2.2.0 (v13) | ✅ Done (#5179), **no ETag** | Conditional updates (ETag / If-Match / 412) not supported. See [Missing Endpoints](#missing-endpoints), [AlarmSubscriptionUpdate](#alarmsubscriptionupdate-new-type) | No |
+| M-3 | PATCH `/alarmSubscriptions/{id}` | 2.2.0 (v13) | ✅ Done (#5179), **no ETag** | Conditional updates (ETag / If-Match / 412) not supported. See [AlarmSubscriptionUpdate](#alarmsubscriptionupdate-new-type) | No |
 | M-4 | `objectClass` on Alarm Change Notification | 2.0.0 | ✅ Done (#5179) | See [Alarm Change Notification](#alarm-change-notification) | No |
 | M-5 | `objectRef` on Alarm Change Notification | 2.0.0 | ✅ Done (#5179), **root-relative** | Emitted as a root-relative path; absolute URL requires a public base URL — documented interoperability limitation. See [Alarm Change Notification](#alarm-change-notification) | No |
 | M-6 | `consumerSubscriptionId` in notification | 2.0.0 | ✅ Done (#5179) | See [Alarm Change Notification](#alarm-change-notification) | No |
@@ -188,16 +201,15 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 | M-8 | OpenAPI spec references v13 | v13 | ✅ Done (#5179) | `info` block at v2.2.0 | No |
 | M-9 | JSON field naming (5 fields) | 2.0.0 | ✅ Done (#5179) | See [AlarmEventRecord](#alarmeventrecord), [Alarm Change Notification](#alarm-change-notification), [DB: alarm_event_record](#db-schema-alarm_event_record-m-1-m-9) | Yes (v2 wire format) |
 | M-10 | `consumerSubscriptionId` UUID→String | Inherited | ✅ Done (#5179) | See [AlarmSubscriptionInfo](#alarmsubscriptioninfo), [DB: alarm_subscription_info](#db-schema-alarm_subscription_info-m-2-m-10) | No |
-| M-11 | `POST /alarms/purge` (Purge Alarms Task) | 1.2.0 | ⬜ Open | New async endpoint. See [Purge Alarms + Task Operations](#purge-alarms--task-operations-m-11-m-12-m-13) | No (additive) |
-| M-12 | `GET /taskOperations`, `GET /taskOperations/{id}` | 1.2.0 | ⬜ Open | New endpoints backing async purge. See [Purge Alarms + Task Operations](#purge-alarms--task-operations-m-11-m-12-m-13) | No (additive) |
-| M-13 | Purge suppression (no resurrection of acked-active alarms) | impl | ⬜ Open | New DB state + sync-path guard. See [Purge Alarms + Task Operations](#purge-alarms--task-operations-m-11-m-12-m-13) | No |
-| M-14 | `probableCauseId` populated on AlarmEventRecord | 1.0.0 | ⬜ Open (unpopulated) | Alert-name mapping table → `indeterminate` fallback; also builds dictionary `probableCauses`. See [probableCauseId Population](#probablecauseid-population-m-14) | No (additive) |
+| M-11 | `POST /alarms/purge` (Purge Alarms Task) | 1.2.0 | ⬜ Open | New async endpoint. See [Purge Alarms + Task Operations](#522-purge-alarms--task-operations-m-11-m-12-m-13) | No (additive) |
+| M-12 | `GET /taskOperations`, `GET /taskOperations/{id}` | 1.2.0 | ⬜ Open | New endpoints backing async purge. See [Purge Alarms + Task Operations](#522-purge-alarms--task-operations-m-11-m-12-m-13) | No (additive) |
+| M-13 | Purge suppression (no resurrection of acked-active alarms) | impl | ⬜ Open | New DB state + sync-path guard. See [Purge Alarms + Task Operations](#522-purge-alarms--task-operations-m-11-m-12-m-13) | No |
+| M-14 | `probableCauseId` populated on AlarmEventRecord | 1.0.0 | ⬜ Open (unpopulated) | One authoritative ConfigMap (cause registry and alert-name mapping) → code `"0"` fallback; also builds dictionary `probableCauses`. See [probableCauseId Population](#521-probablecauseid-population-m-14) | No (additive) |
 
 #### Missing Endpoints
 
 | Resource | URI | Method | Since | Action |
 |----------|-----|--------|-------|--------|
-| Alarm Subscription Update | `/alarmSubscriptions/{id}` | PATCH | 2.2.0 (v13) | New method + `AlarmSubscriptionUpdate` body |
 | Purge Alarms Task | `/alarms/purge` | POST | 1.2.0 | New async endpoint: `202` + `Location`, `409` on conflict. All other methods `405`. |
 | Task Operation List | `/taskOperations` | GET | 1.2.0 | New endpoint: `200` `TaskOperationInfo[]`. All other methods `405`. |
 | Task Operation Occurrence | `/taskOperations/{operationOccurrenceId}` | GET | 1.2.0 | New endpoint: `200` `TaskOperationInfo`. All other methods `405`. |
@@ -257,12 +269,11 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 | `eventFilter` | EventFilter | 0..1 | 2.2.0 (v13) |
 | `callback` | Uri | 0..1 | 2.2.0 (v13) |
 
-> **Implementation note:** The spec lists 412 Precondition Failed for ETag
-> mismatch. The current codebase does not use ETags for any endpoint.
-> ETag generation (`If-Match` / `If-None-Match` handling) and atomic update
-> semantics should be addressed during PR 2 implementation. If deferred,
-> document that conditional updates are not yet supported and omit 412 from
-> the initial OpenAPI spec.
+> **Current implementation:** Subscription PATCH supports JSON Merge Patch and
+> returns `200` on success. The spec lists `412 Precondition Failed` for an ETag
+> mismatch, but this endpoint does not support ETag/`If-Match` or declare a
+> `412` response in OpenAPI. Conditional updates remain an interoperability
+> limitation, not a missing endpoint.
 
 #### Alarm Change Notification
 
@@ -292,8 +303,8 @@ merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179). M-3
 > **Implementation note:** Several fields are marked `P=M` (mandatory) with
 > cardinality `0..1`. This is standard O-RAN convention: `P=M` means the JSON
 > key must always be present in the serialized response; cardinality `0..1`
-> means the value may be null (e.g., `alarmClearedTime` is null until the
-> alarm clears). Serialize these fields as `null` when the value is absent,
+> means the value may be null (e.g., `alarmAcknowledgeTime` before
+> acknowledgement). Serialize these fields as `null` when the value is absent,
 > not by omitting the key.
 
 Changes required from our current implementation:
@@ -308,7 +319,7 @@ Changes required from our current implementation:
 | `alarmDefinitionId` | Fix casing from `alarmDefinitionID` | 2.0.0 |
 | `probableCauseId` | Fix casing from `probableCauseID` | 2.0.0 |
 
-#### probableCauseId Population (M-14)
+#### 5.2.1 probableCauseId Population (M-14)
 
 > **Scope:** closes two coupled v13 gaps with one mechanism — the mandatory
 > `probableCauses` list on `AlarmDictionary` (§3.2.6.2.8, cardinality 1..N,
@@ -325,94 +336,416 @@ concept. A meaningful probable cause is therefore domain classification we must
 own, not something derivable from the alert itself (echoing the alert name is not
 a cause).
 
-**Mechanism — embedded alert-name mapping table → reserved `indeterminate` code:**
+**Mechanism — one authoritative ConfigMap:**
 
-1. Maintain a versioned, **embedded** `alertName → probableCauseCode` table (YAML),
-   bootstrapped from the published OCP monitoring / kube-prometheus / ACM alert
-   catalogs. Key on `alertName` with an optional `(alertName, severity)` qualifier.
-   Codes are drawn from the shared ITU-T X.733 / 3GPP TS 28.111 [42] probable-cause
-   taxonomy — so **the same code denotes the same cause across every dictionary** —
-   and each carries `probableCauseDescription` / `standardReference`. The embedded
-   default is authoritative; an operator-supplied ConfigMap may *extend* it (union
-   by alert-name key; embedded entries win) but is not a dependency.
-2. At dictionary-generation time (resources + cluster collectors), build each
-   dictionary's `probableCauses` list from the distinct codes used by that resource
-   type **plus the reserved `indeterminate` code, always included**. Record each
-   definition's code in its `alarmAdditionalFields`.
-3. **The fallback is total.** Any alarm that cannot be resolved to a mapped code is
-   assigned the reserved **`indeterminate`** code. This covers *every* miss — an
-   unmapped alert name, a missing/absent `ObjectTypeID`, and a dictionary
-   fetch/lookup failure. Echoing the alert name is never used.
-4. The alarms server, which already resolves `alarmDefinitionId` from the fetched
-   dictionary (`resourceserver.go` / `clusterserver.go` / `converter.go`), reads the
-   associated code in the same lookup and sets `probableCauseId` on the record.
-   **`converter.go` must change:** today it looks up only when `ObjectTypeID` is
-   present, logs failures, and still appends a record with a nil `ProbableCauseID`
-   (serialized as a zero UUID). Under this design it assigns the `indeterminate` id
-   on any such miss, so a persisted `probableCauseId` is **never nil/zero**.
+1. The operator supplies `oran-o2ims/oran-o2ims-probable-cause-mapping`
+   with `data.probable-causes.yaml`. Its `standard` section declares one 3GPP
+   TS 28.111 Annex B reference and a code-to-description map. Its `mapping`
+   section declares `defaultProbableCauseCode: "0"` (Indeterminate) and assigns
+   **one code per alert name**. Severity does not select a different cause.
+   The entire document is required and authoritative. See the
+   [proposed manifest](o2ims-v13-assets/probable-cause-mapping-review.yaml) and
+   [mapping review](#appendix-d-alarm-probable-cause-mapping-review). There is
+   no embedded mapping or extension/merge precedence.
+2. The resources and cluster services validate the document before generating
+   definitions. For each collected alerting rule, they select the code by
+   alert name and use `mapping.defaultProbableCauseCode` when the name is
+   absent. The schema requires that default to be `"0"`. They store the
+   selected code in the definition's proposed
+   `alarmAdditionalFields.probableCauseCode`. Each dictionary's required
+   `probableCauses` list contains the distinct codes used by its definitions
+   **plus `"0"`, always included**. The `standard` section supplies the cause
+   descriptions and shared reference in the v13 REST fields.
+3. The alarms server reads the code beside the definition ID through the
+   existing cluster and inventory dictionary REST responses. Initialize each
+   event's `probableCauseId` with the UUID for `"0"`; replace it only after a
+   successful definition-and-code lookup. An unknown alert, missing
+   `ObjectTypeID`, dictionary fetch failure, or absent definition therefore
+   leaves the nonzero Indeterminate UUID. Echoing the alert name is never used.
+   `converter.go` currently permits a nil `ProbableCauseID` on lookup failure
+   and must change. The alarms pod does not load the ConfigMap. Its fixed code
+   `"0"` fallback covers failed definition resolution; collectors use
+   `mapping.defaultProbableCauseCode` for discovered names absent from the map.
 
-**`probableCauseId` identity — derived from the code alone.** `ProbableCause` is
-keyed by `probableCauseCode` (String) but the record column is
-`probable_cause_id uuid`. Derive the id from the **code only**:
-`probableCauseId = UUIDv5(oranProbableCauseNamespace, probableCauseCode)`, where
-`oranProbableCauseNamespace` is a fixed, committed namespace constant. This single
-choice is what keeps the whole feature small:
+##### 5.2.1.1 Implementation changes for one ConfigMap
 
-- **Self-resolving and dictionary-independent.** The id depends only on the code, so
-  a record's `probableCauseId` is resolvable without knowing which dictionary
-  produced it. `indeterminate` is simply
-  `UUIDv5(oranProbableCauseNamespace, "indeterminate")`, computable in every path —
-  so there is **no reserved fallback dictionary and no dictionary reference stored on
-  the record**.
-- **Stable across mapping changes.** Codes come from a shared taxonomy and are never
-  repurposed, so the same code always yields the same id. A mapping change may alter
-  *which* codes a resource type uses, but never the meaning or id of an existing
-  code — so previously emitted `probableCauseId` values stay meaningful. Dictionaries
-  therefore remain **current-state**: the existing `resource_type_id` upsert is
-  unchanged — no revisions, no pruning reconciler, no `mappingVersion` folded into
-  `alarmDictionaryId`.
-- **Resolution contract.** The authoritative source of `ProbableCause` definitions
-  is an **append-only probable-cause catalog** — the embedded taxonomy
-  (code → code-derived id, `probableCauseDescription`, `standardReference`). Codes
-  are **never removed or repurposed**, so every `probableCauseId = UUIDv5(ns, code)`
-  ever emitted stays resolvable even after an `alertName → code` remapping; a
-  per-resource `AlarmDictionary.probableCauses` is a current-state *view* of the
-  catalog. This is what keeps historical causes resolvable when a mapping changes
-  (the resource dictionary's live set may drop a code, but the catalog never does).
-- **Fallback resolution (no `objectTypeId`).** `indeterminate` is a **documented
-  global built-in** cause with a fixed, published id
-  (`UUIDv5(oranProbableCauseNamespace, "indeterminate")`); consumers resolve it by
-  that definition, independent of any dictionary, and it is also present in every
-  `AlarmDictionary.probableCauses`. Normal records resolve via
-  `objectTypeId → resource type → AlarmDictionary → probableCauses` (or the catalog)
-  by matching the code-derived id. Alarm records are retention-bound, so any
-  divergence between a record's code and a dictionary's live view is short-lived.
-  (The earlier reference to M-10 is dropped; M-10 governs a different field.)
+| Area | Changes |
+|------|---------|
+| Packaging | Maintain one source manifest under `config/`, include it in `config/default`, and generate it in the OLM bundle. OLM owns the complete payload. |
+| Validation | Use one shared loader and one embedded schema for the YAML document. Cross-check mapping codes against its cause registry. |
+| Loading and permissions | Cluster and resources load and watch the ConfigMap, then publish a validated snapshot. Add namespaced `get`, `list`, and `watch` Roles and bindings under `config/rbac/`; verify the generated CSV permissions. |
+| Catalog and REST refresh | Reconcile affected types with retry, then invalidate REST dictionary caches so the next GET loads the updated data. Track desired and applied revisions. |
+| Alarms pod and database | The alarms pod reads codes through dictionary REST, caches them with definition IDs, derives event UUIDs, and refreshes its maps when signaled after catalog changes. |
+| Developer tests | Use unit tests for strict YAML parsing, code references within the document, missing and empty mappings, last-valid-snapshot retention, and failed type retries; use envtest for ConfigMap LIST/WATCH semantics. |
 
-**Migrations / backfill.** Per the `AGENTS.md` pre-GA convention (no production
-databases; modify baselines in place; no new incremental migrations), the
-`probableCauses` support and code population land in the existing baselines, and
-fresh deploys create every record under the M-14 path. There are therefore **no
-legacy rows to backfill and no new migration** — the non-null guarantee holds for
-all rows because the column and its population ship together.
+Keep one source manifest under `config/alarms/` named
+`probable-cause-mapping`. Include it through
+`config/default/kustomization.yaml`; its `oran-o2ims-` prefix produces the
+installed name above without doubling the prefix. Run
+`make manifests && make bundle` and verify that `bundle/manifests/` contains
+the ConfigMap. The bundle target removes its temporary `env-config`
+ConfigMap, not this manifest. The complete payload is OLM-owned.
 
-**Coverage observability.** Alert names are renamed/added across OCP/ACM releases,
-so table entries silently rot to `indeterminate`. Log — and expose a count metric
-for — every alarm that falls through to `indeterminate` (for any of the step-3
-reasons), turning coverage gaps into an actionable signal.
+For least-privilege ConfigMap access in `oran-o2ims`, add a namespaced `Role`
+and `RoleBinding` for each of the cluster and resources service accounts under
+`config/rbac/`, restricted to this ConfigMap name. `config/default` includes
+that RBAC directory. Name each source Role and binding `cluster-server` or
+`resource-server` to match the service-account names used by the bundle
+cleanup. After `make bundle`, verify each service account's rules
+under `install.spec.permissions` in
+`bundle/manifests/oran-o2ims.clusterserviceversion.yaml`. The bundle target
+folds service RBAC into the CSV and removes its standalone service RBAC
+manifests; do not maintain a second copy of those permissions under `bundle/`.
 
-**Deferred (optional tier).** An `expr`/metric-based classifier, keyed off the
-`Expr` already stored in `alarmAdditionalFields`, could fill the unmapped tail
-with better-than-`indeterminate` causes. Deferred as an optional tier between the
-table and the fallback.
+##### 5.2.1.2 ConfigMap loading and validation
 
-**Compliance note.** The spec mandates the field be *present*, not *meaningful*.
-Because every record is assigned a code-derived `probableCauseId` (the reserved
-`indeterminate` on any miss) and the `indeterminate` cause is present in every
-dictionary, `probableCauseId` is **guaranteed non-null and resolvable** from day
-one; meaningfulness is bounded by — and growable through — table curation.
+The [single payload schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml)
+is a review draft. Move its maintained copy into a shared Go package used by
+cluster and resources, for example `internal/service/common/probablecause`,
+and embed it in each service binary. Compile it once per pod at startup with
+the vendored `jsonschema/v6` Draft 2020-12 validator and format assertions
+enabled. Reuse the compiled validator for startup reconciliation, watch
+events, and periodic rereads; do not recompile on each ConfigMap change. A
+packaged schema that cannot compile is a binary defect and fails service
+startup. The schema is an application asset, not another ConfigMap.
 
-#### Purge Alarms + Task Operations (M-11, M-12, M-13)
+The shared loader validates the document in this order:
+
+1. Require the named ConfigMap and its `data.probable-causes.yaml` key.
+2. Parse exactly one YAML document. Reject duplicate keys at every depth,
+   non-string keys, aliases, and merge keys before conversion to data for
+   JSON Schema validation.
+3. Apply the schema, including unexpected-field and supported `schemaVersion`
+   checks. Version `1` covers both the `standard` and `mapping` sections.
+4. Require every `mapping.alertMappings` code and
+   `mapping.defaultProbableCauseCode` to exist in
+   `standard.probableCauses`. Report the alert name and code for an unknown
+   mapping reference; never substitute `"0"` for an invalid reference.
+
+`mapping.alertMappings` is required, but `{}` is an intentional
+all-Indeterminate mode. In that mode, collectors write code `"0"` to every
+discovered definition, every affected dictionary lists Indeterminate, and
+new events use its stable UUID after the alarms pod refreshes its maps. In a
+nonempty map, a missing alert name also uses
+`mapping.defaultProbableCauseCode`, currently required to be `"0"`.
+Omitting `alertMappings` is invalid. There is no separate mapping content
+version or severity qualifier. Invalid runtime payloads follow the retention
+and retry policy below; they do not rewrite catalogs with fallback codes.
+
+Use unit tests for schema compilation and rejection of duplicate or non-string
+YAML keys, aliases, merge keys, multiple documents, unknown fields, unsupported
+schema versions, and codes absent from the registry. Distinguish an omitted
+`alertMappings` key from `{}`. In collector unit tests, verify that a valid
+empty map writes code `"0"` to definitions. Separately, pass those definitions
+and the validated registry to the dictionary converter and assert that its
+`probableCauses` list contains Indeterminate once. This converter test does not
+require a REST request; a handler test with a mocked repository can verify the
+GET response.
+
+##### 5.2.1.3 ConfigMap watches and reconciliation
+
+The watch is proposed M-14 behavior; neither service currently watches this
+ConfigMap. Under the one-pod-per-service assumption, each cluster and
+resources pod first starts a namespace-scoped LIST/WATCH for the named object.
+The watch continues from its initial LIST's resource version so an edit
+between the LIST and WATCH is not missed
+([Kubernetes API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/)).
+The pod then immediately enqueues an initial reconciliation, which fetches
+and validates the ConfigMap without waiting for a watch event or timer tick.
+Completion of the initial LIST also enqueues reconciliation, covering an edit
+between the startup fetch and watch establishment. Later add, update, or
+delete events enqueue reconciliation. A digest of the validated document makes
+duplicate triggers harmless. The service accounts need `get`, `list`, and
+`watch` access to the name. With `resourceNames`-restricted RBAC, LIST/WATCH
+must use a `metadata.name` field selector
+([Kubernetes RBAC guidance](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources)).
+Watch handlers only enqueue work; they do not write catalog data.
+
+Each service's proposed ConfigMap reconciliation loop reads the ConfigMap
+afresh, validates the whole payload and its mapping-code references, then
+publishes one immutable in-memory snapshot. A digest of the normalized
+document identifies the desired catalog revision; retain its ConfigMap
+resource version for error reporting. This digest is separate from the
+existing `alarmDictionaryVersion`. In the cluster pod, the loop feeds the
+existing alarm-definition collector for affected NodeClusterTypes; in the
+resources pod, it feeds the alarm-dictionary listener for affected
+ResourceTypes. The alarms pod does not watch this ConfigMap.
+
+Track application of the desired revision by type. A type is applied after
+its required definition updates succeed and the relevant REST dictionary
+cache is invalidated; a standard-metadata-only edit may need no database
+write. Failed types remain pending for retry; the service reports the
+revision as fully applied only when every affected type is applied. Successful
+types may become visible before the rest. This is targeted reconciliation,
+not an atomic switch across types or services. After cache invalidation, the
+service signals the alarms pod through the private refresh endpoint described
+in [ConfigMap change propagation](#5214-configmap-change-propagation). Failed
+signals are retried, while the existing hourly alarms fetch remains a recovery
+path.
+
+Keep REST-serving cause metadata tied to each type's applied catalog revision.
+A dictionary GET must not combine a pending `standard` section with definition
+codes from an earlier revision. Until a type is reconciled, serve its last
+applied dictionary or return a temporary error rather than an incomplete
+`probableCauses` list.
+
+The loop requeues failed type reconciliations with backoff without waiting
+for another ConfigMap event. Each retry uses the latest valid desired
+snapshot, so a newer valid edit supersedes pending work.
+
+Separately, each service runs a periodic timer that enqueues a fresh read
+and validation of the ConfigMap, followed by reconciliation when needed.
+This is a recovery path for missed watch events or interrupted startup work;
+it does not delay the initial fetch. Failed type syncs use the loop's backoff
+retry without waiting for this timer. Its interval has not yet been specified.
+
+A single ConfigMap update makes its `standard` and `mapping` sections visible
+together. On an invalid edit or deletion, a running pod keeps its last valid
+snapshot and persisted catalog. It logs the ConfigMap name, available resource
+version, and error at a bounded rate, then retries on later watch events and
+periodic rereads. It does not regenerate definitions, invalidate REST caches,
+or signal the alarms pod from the invalid document.
+
+At startup, if the ConfigMap or data key is missing or invalid, there is no
+last valid in-memory snapshot. The service logs the error and retries the
+immediate read through watch events and the periodic reread. It retains its
+persisted catalog, does not assign fallback codes from invalid configuration,
+and keeps unrelated REST operations available. Once a valid document is read,
+it reconciles affected types, invalidates REST caches, and signals the alarms
+pod. An invalid document alone does not change Pod readiness; M-14 adds no
+readiness probe. Without a valid snapshot, a dictionary GET cannot construct
+the required cause descriptions and reference; it returns a temporary error
+until a valid document is loaded.
+
+##### 5.2.1.4 ConfigMap change propagation
+
+**Why propagation is needed.** Today the alarms pod's
+[cluster client](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/clusterserver.go#L220-L249) and
+[inventory client](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/resourceserver.go#L217-L247)
+build their lookup maps by fetching the corresponding services' REST APIs at
+startup and every
+[hour](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/infrastructure.go#L20).
+The alarms pod does not read the probable-cause ConfigMap, and the current
+collectors do not push catalog changes to it. Editing the ConfigMap therefore
+does not immediately change the alarms pod's maps. Even after cluster or
+resources regenerates its catalog, its REST dictionary cache and the alarms
+pod's cache can still hold the earlier data. Their existing refresh timers
+run independently, so completing one step does not refresh the next.
+
+Hot reload requires four propagation stages: detect and validate the new
+ConfigMap document, reconcile the canonical catalogs, invalidate the REST
+dictionary cache, and refresh the alarms pod's maps. The refresh signal follows
+invalidation; the alarms pod's dictionary GET loads the REST cache if still
+stale before the alarms pod installs its new lookup maps. The table summarizes
+the proposed M-14 changes; the preceding sections detail the ConfigMap watch
+and failure behavior.
+
+| Stage | Proposed changes |
+|-------|------------------|
+| 1. Detect the change | Cluster and resources watch the named ConfigMap and reread it at startup and periodically. Publish only a validated document; an invalid edit does not proceed to stages 2–4. |
+| 2. Reconcile catalogs | A mapping-section edit may change stored definition codes; a standard-section edit may change dictionary `probableCauses` metadata without changing definition rows. Retry failed types. |
+| 3. Invalidate REST cache | After stage 2, invalidate the cluster or inventory REST dictionary cache. This marks it stale; the next dictionary GET loads the updated data. |
+| 4. Refresh the alarms pod | Cluster or resources requests a private refresh for its source. The alarms pod's dictionary GET loads the REST cache if still stale, then it installs new lookup maps. On failure, it retains the prior maps and retries. |
+
+Implementation note: Use the project's existing logging conventions to record
+when each stage succeeds or fails, so a ConfigMap edit can be traced through
+the services.
+
+A mapping-only edit changes `mapping.alertMappings` inside
+`data.probable-causes.yaml` while `standard` and the collected PrometheusRule
+and Thanos rules remain unchanged. The persisted definitions already have the
+alert names needed for the lookup, so stage 2 does not need another rule fetch.
+A mapping to a code absent from `standard.probableCauses` fails document
+validation before stage 2.
+
+Severity still distinguishes definitions and live alerts, but no longer
+selects a cause code. Update affected rows by `alarm_definition_id` so their
+IDs remain stable, including shared Thanos rows. The targeted reconciliation
+must return write failures for retry; the current cluster collector logs and
+swallows some per-dictionary errors and cannot be reused unchanged for this
+step.
+
+A standard-only edit changes `standard` inside `data.probable-causes.yaml`
+while `mapping` and the collected PrometheusRule and Thanos rules remain
+unchanged. If the document validates, changing a used cause's description or
+shared standard reference, while preserving its meaning, changes the affected
+dictionaries' `probableCauses` responses without changing definition codes or
+requiring definition-row writes. A newly added code that no definition uses
+does not enter a dictionary. A change to the shared standard reference affects
+every dictionary because each includes code `"0"`; a description change
+affects dictionaries that list that code. Build each dictionary's
+`probableCauses` from its effective definition codes plus `"0"` and the
+validated `standard` section. Invalidate the service's REST dictionary cache
+if any dictionary response changes; the proposal also uses the same stage-4
+alarms refresh path, even if its definition-code lookup is unchanged. Normal
+collection continues to handle changes to the alerting rules themselves.
+
+Invalidation does not rebuild a REST cache immediately. The shared cache
+[`Invalidate`](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/common/cache/cache.go#L73-L79)
+method marks it stale, and the next
+[`Get`](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/common/cache/cache.go#L40-L70)
+runs its database-backed loader. Stage 4's
+[cluster dictionary GET](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/clusterserver.go#L359-L375) and
+[inventory per-type dictionary GETs](https://github.com/openshift-kni/oran-o2ims/blob/c89f7adbfa09927a304a461bb01ddf612ccacf6e/internal/service/alarms/internal/infrastructure/resourceserver.go#L95-L117)
+normally trigger that load unless another API client makes a GET first. If
+loading fails, the proposed refresh must retry rather than publish a partial
+map.
+
+Stage 4 proposes `POST /internal/v1/alarm-catalog/refresh` in the alarms
+service's internal API overlay. The request identifies `cluster` or
+`inventory` as the source to refetch. Cluster and resources use one shared
+lightweight HTTP sender with the existing service URL, TLS transport, and
+audience-scoped token helpers; authorize only their service accounts on this
+route. The endpoint queues a refresh through the alarms pod's existing REST
+clients, and its worker retries failed fetches. A required inventory
+dictionary fetch failure must return an error rather than publish a partial
+map. Startup and hourly fetches remain recovery paths. The refresh itself
+does not rewrite existing `alarm_event_record` rows.
+
+##### 5.2.1.5 Dictionary REST contract
+
+V13 defines the `AlarmDictionary` type in §3.2.6.2.8, Table 3.2.6.2.8-1,
+where `probableCauses` is mandatory with cardinality 1..N. In this repo,
+all six GET `200` responses reference the same shared OpenAPI
+`AlarmDictionary` schema, directly or as array items:
+
+| Service | GET endpoint | V13 status | `200` body |
+|---------|--------------|------------|------------|
+| Inventory | `/O2ims_infrastructureInventory/v2/resourceTypes/{resourceTypeId}/alarmDictionary` | §3.2.4.13.2.2 and §3.2.4.13.3.2 | `AlarmDictionary` |
+| Inventory | `/O2ims_infrastructureInventory/v2/alarmDictionaries/{alarmDictionaryId}` | §3.2.4.13.2.1 and §3.2.4.13.3.2 | `AlarmDictionary` |
+| Inventory | `/O2ims_infrastructureInventory/v2/alarmDictionaries` | §3.2.4.14.3.2 | `AlarmDictionary[]` |
+| Cluster | `/O2ims_infrastructureCluster/v1/nodeClusterTypes/{nodeClusterTypeId}/alarmDictionary` | Project-defined | `AlarmDictionary` |
+| Cluster | `/O2ims_infrastructureCluster/v1/alarmDictionaries/{alarmDictionaryId}` | Project-defined | `AlarmDictionary` |
+| Cluster | `/O2ims_infrastructureCluster/v1/alarmDictionaries` | Project-defined | `AlarmDictionary[]` |
+
+Adding `probableCauses` to the shared schema changes all six declared
+response contracts. V13 specifies the Inventory routes; the Cluster routes
+are project-defined public APIs.
+
+The current Inventory list GET returns complete dictionaries, including their
+`alarmDefinition` entries. With M-14, each list entry will also include its
+`probableCauses`, and each definition will carry the proposed
+`alarmAdditionalFields.probableCauseCode`. A list client can therefore see
+both the causes available in a dictionary and the code assigned to each
+alarm definition in the same response.
+
+The proposed `alarmAdditionalFields.probableCauseCode` associates each
+definition with a code. V13 §3.2.6.2.9 permits key-value
+`alarmAdditionalFields`, but does not prescribe this key. It is our visible
+extension to the public dictionary response and the existing REST channel by
+which the alarms pod obtains the code; the alarms pod does not read the
+ConfigMap.
+It matches the definition by `(alarmName, severity)` and derives the event's
+`probableCauseId` from the returned code.
+
+Separately, v13 §3.2.6.2.8 requires a `probableCauses` list in each
+dictionary; §3.2.6.2.10 defines each cause's code and description. Our
+one-code-per-alert-name design returns one entry for each **distinct** code
+used by that dictionary's effective definitions, plus reserved code `"0"`.
+Multiple definitions using one code share one entry. The response does not
+copy the entire cause registry into every dictionary. Every definition code
+must have a matching entry in its dictionary's list. The list describes the
+causes this implementation may assign to alarm events for that dictionary;
+the per-definition extension links an alarm kind to one of those causes.
+
+| Example dictionary | Codes on its definitions | Codes in `probableCauses` |
+|--------------------|--------------------------|---------------------------|
+| Inventory: `BaremetalFanHealth`, `BaremetalPowerHealth` | `321`, `58` | `0`, `58`, `321` |
+| Cluster: `KubePersistentVolumeFillingUp`, `ACMMetricsCollectorFederationError` | `343`, `203` | `0`, `203`, `343` |
+
+Each list entry carries a `probableCauseCode` string and
+`probableCauseDescription`. V13 §3.2.6.2.10 permits an optional
+`standardReference`; this design supplies one for every code from the shared
+3GPP registry. When cluster or resources builds a dictionary response, it
+uses the validated `standard` section of the single ConfigMap's
+`data.probable-causes.yaml`. The selected `standard.probableCauses` key and
+value become the code and description. The three shared `standard` fields
+become each entry's `standardReference`; the `mapping` section supplies the
+alert-name-to-code association. The current configuration therefore produces
+this reference for every entry:
+
+```json
+{
+  "standardReference": {
+    "standardDefinitionOrganization": "3GPP",
+    "standardSpecification": "TS 28.111, Annex B",
+    "versionOrRelease": "18.8.0"
+  }
+}
+```
+
+V13 §3.2.6.2.11 requires those three fields when `standardReference` is
+present. The ConfigMap's `standard.sourceUrl` is a review link; it is not a
+field in the v13 REST `StandardReference` type.
+
+Add the required `probableCauses` array and `ProbableCause` and
+`StandardReference` component schemas to the shared OpenAPI definition.
+The existing `alarmAdditionalFields` object can carry the new code without
+a dedicated top-level field. Regenerate the Inventory and Cluster API types
+and their clients from the changed schema.
+
+##### 5.2.1.6 Event identity, storage, and coverage
+
+**`probableCauseId` identity — derived from the code alone.** `ProbableCause`
+uses a String `probableCauseCode`, while the event stores a UUID. Define a
+fixed, committed namespace constant and compute
+`probableCauseId = UUIDv5(oranProbableCauseNamespace, probableCauseCode)`.
+The input is the canonical decimal code string only, never a dictionary,
+cluster, O-Cloud, or severity. Code `"0"` yields a stable, nonzero fallback
+UUID that the alarms pod can calculate without a dictionary lookup.
+
+**Effect of a valid ConfigMap change.** Cluster and resources reconcile the
+catalog from the document's `mapping` and `standard` sections. After those
+changes reach REST, [stage 4 refreshes](#5214-configmap-change-propagation) the
+alarms pod's in-memory lookup maps.
+The effect on events depends on when the alarms pod processes an alert:
+
+1. **New events.** An alert first stored after the relevant catalog and alarms
+   cache refresh uses the updated cause code and derived UUID. An alert
+   processed while the change is still propagating may use the earlier mapping.
+2. **Existing records at refresh time.** Refreshing the maps does not rewrite
+   `alarm_event_record` rows. They retain their stored `probableCauseId` until
+   an alert is processed again. M-14 does not backfill rows or replay earlier
+   notifications.
+3. **Existing still-firing events.** A later Alertmanager webhook or successful
+   hourly active-alert sync makes the alarms pod resolve the alert again. If
+   the resolved code changed, the existing upsert can replace the stored
+   `probable_cause_id`. An already-resolved event is not revisited by the
+   active-alert sync and normally retains its previous ID.
+4. **Historical interpretation.** The previous ID remains a valid UUID, but
+   a current dictionary may no longer list its code. If the code is removed
+   from the ConfigMap's `standard.probableCauses`, its description is absent
+   from the current configuration too.M-14 provides no historical cause lookup.
+5. **Description corrections.** Correcting a retained code's description
+   without changing its meaning leaves the code-derived UUID unchanged. The
+   existing dictionary upsert and `alarmDictionaryVersion` behavior also
+   remain unchanged.
+
+**Database schema.** The existing cluster and resources
+`alarm_definition.alarm_additional_fields` JSONB columns can store the code;
+no new column is needed there. The alarms database already has
+`alarm_event_record.probable_cause_id`, but currently permits NULL. If the
+nonzero guarantee applies to every writer, tighten its existing pre-GA
+baseline to `NOT NULL` plus a check rejecting the all-zero UUID. No new
+incremental migration is needed under the repository's pre-GA convention.
+
+**Coverage observability.** Alert names change across OCP/ACM releases. Log
+and count names missing from `mapping.alertMappings`, as well as event
+lookups that fall back to `"0"`; explicit reviewed `"0"` mappings should be
+distinguishable from misses. Review the alert-name conversion table when
+platform alert rules change or the selected probable-cause standard is updated.
+
+**Not implemented in M-14.** This proposal will not implement an
+`expr`/metric-based classifier. Alert-name mapping and the Indeterminate
+fallback are the complete proposed classification mechanism.
+
+**Compliance note.** v13 requires a `probableCauseId` on the event and a
+`probableCauses` list in each dictionary; it does not mandate this 3GPP
+classification. The proposed code `"0"` fallback provides a nonzero event ID
+on every lookup miss, while the quality of a specific cause depends on the
+reviewed mapping.
+
+#### 5.2.2 Purge Alarms + Task Operations (M-11, M-12, M-13)
 
 > **Scope note:** Purge and task operations were removed in doc v2.0 and are
 > re-introduced here per re-scoping. They are O2IMS API v1.2.0 features and are
@@ -421,17 +754,107 @@ one; meaningfulness is bounded by — and growable through — table curation.
 > `202 Accepted` with a `Location` header pointing at a Task Operation Occurrence
 > that the consumer then polls via `GET /taskOperations/{id}`.
 
-**Data types (spec §3.3.6.2.6–7):**
+**Alarm lifecycle at a glance.** The service tracks the source alert's
+condition, consumer acknowledgement, and clearing as follows:
 
-- `PurgeRequest`: `alarmRecordId: string[]` (0..N) and/or `purgeConditions
-  {startWindowTime?, endWindowTime}`, where both window bounds are measured
-  against **`alarmClearedTime`**. At least one of `alarmRecordId` /
-  `purgeConditions` must be present; when both are given, apply the **intersection**
-  (purge conditions scoped to the listed records).
-- `TaskOperationInfo`: `id`, `operationState {PROCESSING | COMPLETED | FAILED |
-  ROLLED_BACK}`, `stateEnteredTime`, `startTime`, `operation {PURGE}`,
-  `operationParams` (the originating `PurgeRequest`), `error` (ProblemDetails;
-  present when `operationState == FAILED`).
+| Concept | Meaning | What updates it in this implementation | V13 client view |
+|---------|---------|----------------------------------------|-----------------|
+| Status | Whether the source alert is active: internal `alarm_event_record.alarm_status` is `firing` or `resolved`. | Copy each Alertmanager alert's `status`. A nonempty full sync can mark a missing alert `resolved`. | No v13 `alarmStatus` field. |
+| Acknowledge | A consumer acknowledges the alarm record; the source alert can still be firing. | A consumer PATCH sets `alarm_event_record.alarm_acknowledged` and its acknowledgement time. | `alarmAcknowledged`, `alarmAcknowledgeTime`, and an `ACKNOWLEDGE` notification. |
+| Clear | Monitoring no longer reports the alert as active; the record remains. | Alertmanager sends `resolved`, or a nonempty full sync finds the alert absent. The service sets clear time and severity `CLEARED`. | `alarmClearedTime`, `perceivedSeverity = CLEARED` (5), and a `CLEAR` notification. |
+
+The configured webhook sets `send_resolved: true`. The alarms service uses each
+`alerts[]` entry's `status`; it does not use the webhook's top-level `status`
+for the individual alarm record.
+
+A typical alarm occurrence follows these steps:
+
+1. **Fire (`NEW`).** The alarms service receives a firing alert and creates an
+   `alarm_event_record` with `alarm_event_record.alarm_status = 'firing'`,
+   `alarm_event_record.alarm_acknowledged = false`, and `alarmRaisedTime` set.
+2. **Change (`CHANGE`, optional).** While the alert is firing, a change to a
+   tracked attribute of an unacknowledged record can update it and produce a
+   `CHANGE` notification. The alert remains `firing`.
+3. **Acknowledge (`ACKNOWLEDGE`, optional).** A consumer may acknowledge the
+   record. This sets `alarm_event_record.alarm_acknowledged` and its
+   acknowledgement time, but neither stops the source alert nor sets
+   `alarmClearedTime`. Acknowledgement is not required before clearing.
+4. **Clear (`CLEAR`).** When the source alert resolves, the alarms service sets
+   `alarm_event_record.alarm_status = 'resolved'` and `alarmClearedTime`, and
+   produces a `CLEAR` notification. This happens whether or not the alarm was
+   acknowledged. The resolved record remains until retention or purge removes
+   it; clearing and purging are separate actions.
+
+The `NEW`, `CHANGE`, `ACKNOWLEDGE`, and `CLEAR` are v13 notification event types
+(§3.3.5.1.2), not values of `alarm_event_record.alarm_status` available via subscriptions. V13 defines
+consumer acknowledgement and manual clearing as distinct service operations
+(§2.1.3.1.2.2–3). Both use `PATCH` on an individual Alarm Record, with each
+request limited to one modification type (§3.3.4.3.3.4). The public
+`AlarmEventRecord` fields are specified in §3.3.6.2.2,
+Table 3.3.6.2.2-1.
+
+> **Clear and purge are separate.** Current catalog definitions use
+> `AUTOMATIC` clearing: the alarms service clears their event records when the
+> source alert resolves, and the records remain until retention or purge. The
+> existing `PATCH /alarms/{id}` route accepts acknowledgement but returns `409`
+> for a client request to clear an alarm (`perceivedSeverity: 5`).
+> `POST /alarms/purge` is proposed in PR 4 and is not available yet. Once
+> implemented, it will delete eligible resolved records or hide acknowledged
+> firing records; purge does not clear the source alert.
+
+This is new M-13 behavior: PR 4 adds `purged` and `purged_at` columns to
+`alarm_event_record`. For an acknowledged firing alarm, the purge worker sets
+them instead of deleting the row. Alarm GETs hide the row, the outbox trigger
+prevents new outbox entries for it, and Alertmanager sync preserves the flag. Normal
+retention removes the row after the alert resolves. `purged` is not another
+`alarm_status` value.
+
+**V13 data-type contract (spec §3.3.6.2.6, Table 3.3.6.2.6-1, and
+§3.3.6.2.7, Table 3.3.6.2.7-1).** The spec marks each attribute below `P=M`;
+its cardinality and conditional rules determine when it appears in a request
+or response.
+
+| Type and attribute | V13 type | Card. | PR 4 behavior |
+|--------------------|----------|-------|---------------|
+| `PurgeRequest.alarmRecordId` | String | 0..N | Optional list of alarm record IDs; the OpenAPI draft uses UUID-formatted strings. |
+| `PurgeRequest.purgeConditions` | Structure | 0..1 | Optional time window; intersects `alarmRecordId` when both are supplied. |
+| `purgeConditions.startWindowTime` | DateTime | 0..1 | Optional lower bound on `alarmClearedTime`. |
+| `purgeConditions.endWindowTime` | DateTime | 1 within `purgeConditions` | Required upper bound on `alarmClearedTime` when a window is supplied. |
+| `TaskOperationInfo.id` | Identifier | 1 | Task ID contained in the `Location` URI. |
+| `TaskOperationInfo.operationState` | Enum | 1 | `PROCESSING`, `COMPLETED`, or `FAILED`; v13 also permits `ROLLED_BACK`, which this workflow does not produce. |
+| `TaskOperationInfo.stateEnteredTime` | DateTime | 1 | Update when the task enters each state. |
+| `TaskOperationInfo.startTime` | DateTime | 1 | Set when the task is accepted and enters `PROCESSING`. |
+| `TaskOperationInfo.operation` | Enum | 1 | `PURGE`. |
+| `TaskOperationInfo.operationParams` | Object | 0..1 | Original `PurgeRequest`; required on individual GET, selectable on list GET. |
+| `TaskOperationInfo.error` | ProblemDetails | 0..1 | Required when `FAILED` unless excluded by a field selector; an individual GET includes it. |
+
+V13 requires at least one of `alarmRecordId` or `purgeConditions`; when both
+are present, the selectors intersect. Both window bounds refer to
+`alarmClearedTime`. For an end-only window, v13 considers alarms cleared
+"older than" `endWindowTime`. This proposal uses the half-open interval
+**`[startWindowTime, endWindowTime)`**:
+`startWindowTime <= alarmClearedTime < endWindowTime`. If the start is omitted,
+use `alarmClearedTime < endWindowTime`. V13 does not specify the inclusivity
+of a two-sided window. The half-open interval, resolved-status filter, global
+`409` serialization, and soft-purge storage are implementation policies
+detailed below. See [Purge request forms](#5221-purge-request-forms) for the
+selector cases.
+
+**Window example.** For a 10:00–11:00 window,
+`10:00 <= alarmClearedTime < 11:00` includes an alarm cleared at 10:00 but
+excludes one cleared at 11:00.
+
+**Invalid window.** If `startWindowTime` is later than `endWindowTime` (for
+example, 11:00 followed by 10:00 on the same day), reject the POST with
+`400 Bad Request` and `ProblemDetails` before creating a task; no alarm is
+purged, even if the request also lists alarm IDs. V13 §3.3.4.7.3.1,
+Table 3.3.4.7.3.1-2 does not prescribe a response for reversed bounds but
+permits common 4xx/5xx errors. Its referenced
+[ETSI GS NFV-SOL 013 v3.3.1 §6.4](https://www.etsi.org/deliver/etsi_gs/NFV-SOL/001_099/013/03.03.01_60/gs_NFV-SOL013v030301p.pdf#page=18)
+defines `400` with `ProblemDetails` for invalid client input. Using `400` for
+this case is this proposal's validation choice.
+
+##### 5.2.2.1 Purge request forms
 
 **Eligibility — authoritative source: O-RAN.WG6.ORCH-USE-CASES R003-v10.00,
 clause 3.7.13** ([download id=672](https://specifications.o-ran.org/download?id=672)):
@@ -445,6 +868,65 @@ Mapped to our schema:
 - **Never eligible:** `alarm_status = 'firing'` AND `alarm_acknowledged = false`
 - A request naming only non-existent/ineligible records is a **no-op success**
   (3.7.13 "no alarms matching the request" exception), not an error.
+
+| Request | Current proposal |
+|---------|------------------|
+| IDs only | Delete resolved alarms; mark acknowledged firing alarms as purged and hide them; leave unacknowledged firing alarms untouched. Missing or ineligible IDs yield a successful no-op. |
+| Time window only | Require `endWindowTime` (start optional). Select resolved alarms whose `alarmClearedTime` is in `[startWindowTime, endWindowTime)`; without a start, require `alarmClearedTime < endWindowTime`. |
+| IDs and time window | Select listed IDs that are resolved and whose `alarmClearedTime` matches the window. See [Firing alarms when IDs and a time window are combined](#5222-firing-alarms-when-ids-and-a-time-window-are-combined). |
+| Neither selector, or a window without an end | Reject the request with `400 Bad Request` before creating a task. |
+| Start later than end | Reject the request with `400 Bad Request` before creating a task, even when IDs are supplied. |
+
+##### 5.2.2.2 Firing alarms when IDs and a time window are combined
+
+An ID and time-window purge selects only records with:
+
+1. An ID listed in `alarmRecordId`.
+2. `alarm_status = 'resolved'`.
+3. `alarmClearedTime` within the requested window.
+
+V13 §3.3.6.2.6 measures the window against the time the alarm was cleared; it
+does not explicitly require a `resolved` status check. This proposal adds the
+check so a provisional `endsAt` copied from a firing webhook cannot count as a
+clear time. An acknowledged firing alarm can be soft-purged by an IDs-only
+request, but a combined request cannot select it: its ID satisfies condition 1
+while its firing status fails condition 2. A valid combined request still
+processes any other eligible alarms in the intersection. If none match, the
+task completes successfully without changing any alarm. The `202` response
+body is empty and `TaskOperationInfo` has no per-alarm result field;
+`COMPLETED` means the request was processed, not that every listed ID was
+purged.
+
+V13 §3.3.6.2.2 describes `alarmClearedTime` as the time the alarm was cleared
+and requires it when the record has been cleared; it does not explicitly
+require null while firing. The webhook converter currently copies any nonzero
+Alertmanager `endsAt` into `alarm_cleared_time`, even for a firing alert. The
+periodic API sync converter omits `EndsAt` for firing alerts, so a firing row
+may have a provisional timestamp or null. Purge does not change either
+converter. The `resolved` filter above excludes firing alarms from time-window
+purges in both cases.
+
+Example:
+
+> Suppose a firing webhook for alert A arrives
+> at 10:00 with `endsAt = 10:30`; the converter stores 10:30 in
+> `alarm_cleared_time`. A resolves at 10:10, but its resolved webhook is missed.
+> At 10:12, a full Alertmanager API sync returns another alert but not A, so
+> `ResolveStaleAlarmEventCaaSRecord` marks A `resolved`. Its current
+> `CASE WHEN alarm_cleared_time IS NULL` logic preserves 10:30. A purge window
+> of `[10:00, 10:15)` would then miss A, although the service detected its
+> resolution at 10:12.
+
+To fix that scenario:
+
+Change the stale resolver to set `alarm_cleared_time` to the detection time
+whenever it transitions a firing record to resolved, even if the column already
+contains a timestamp. Without a resolved alert, the exact source clear time is
+unavailable. Add a repository unit test that asserts the generated `UPDATE`
+assigns the detection time unconditionally, so a nonnull provisional timestamp
+cannot be retained. Checking only the bound time would miss the current `CASE
+WHEN alarm_cleared_time IS NULL` behavior. A resolved webhook or API alert that
+supplies `endsAt` still uses that value through the normal upsert.
 
 **Resurrection problem and suppression (M-13).**
 `alarm_event_record` is a projection continuously reconciled from Alertmanager
@@ -465,10 +947,11 @@ without resurrection, purge is split by state:
   because the row still exists, the next sync's upsert takes the `ON CONFLICT
   DoUpdate` branch (not INSERT), so no spurious `NEW` is emitted and the
   acknowledgement is preserved. The row is excluded from the Alarm List
-  (`GET /alarms`; `GET /alarms/{id}` → `404`), its outbox notifications are
-  suppressed (`manage_alarm_event` BEFORE trigger: `IF NEW.purged THEN
-  should_create_data_change_event := FALSE`), and it is reclaimed by normal
-  retention once the alert finally clears upstream.
+  (`GET /alarms`; `GET /alarms/{id}` → `404`). The `manage_alarm_event` BEFORE
+  trigger sets `should_create_data_change_event := FALSE` when `NEW.purged`,
+  preventing new outbox entries; snapshots queued before the purge may still
+  be delivered. Normal retention reclaims the row after the alert clears and
+  the retention period expires.
 
 > **Alternative considered — tombstone table.** A separate
 > `alarm_purge_tombstone (fingerprint, alarm_raised_time)` with a `NOT EXISTS`
@@ -477,20 +960,27 @@ without resurrection, purge is split by state:
 > firing alert cannot have its storage reclaimed anyway (it would be resent), so
 > soft-purge is both simpler and more honest about what is reclaimable.
 
-**Async task model (spec §3.3.4.7–3.3.4.9):**
+##### 5.2.2.3 Async task model
 
-1. `PurgeAlarms` handler validates the body (oneOf present; `endWindowTime`
-   required when `purgeConditions` is set), atomically creates a `task_operation`
-   row in state `PROCESSING`, starts a background worker, and returns `202` with
+The task model follows v13 §§3.3.4.7–3.3.4.9:
+
+1. `PurgeAlarms` handler validates the body (at least one selector present;
+   `endWindowTime` required when `purgeConditions` is set; start cannot be later
+   than end).
+   Invalid requests return `400` before task creation. For valid requests, it
+   atomically creates a `task_operation` row in state `PROCESSING`, starts a
+   background worker, and returns `202` with
    `Location: {baseURL}/taskOperations/{id}`.
 2. **Worker** runs under `AlarmsServer.Wg` (graceful-shutdown drain) holding a
    **session-scoped advisory lock** `pg_advisory_lock(hash(task_id))` so only one
    replica executes a given task; on success → `COMPLETED`, on error → `FAILED`
    with populated `error`.
-3. **Concurrency / 409:** a `UNIQUE` partial index on `(operation) WHERE
-   operation_state = 'PROCESSING'` guarantees at most one active purge; a
-   concurrent accept hits a unique violation → `409 Conflict` ("another task
-   operation is ongoing on the affected resources", spec §3.3.4.7.3.1).
+3. **Concurrency / 409:** only one purge task may be `PROCESSING` at a time.
+   The `UNIQUE` partial index on `(operation) WHERE operation_state =
+   'PROCESSING'` enforces this service-wide limit. While a purge is processing,
+   every new purge request returns `409 Conflict`, even if it selects unrelated
+   alarms. This proposal uses a global serialization policy; spec §3.3.4.7.3.1
+   describes an ongoing task on the affected resources as a typical conflict.
 4. **Restart recovery:** on startup — and periodically via the retention ticker —
    scan `PROCESSING` tasks and, for each, `pg_try_advisory_lock(hash(task_id))`.
    If acquired, no replica is running it, so **resume** it (purge is idempotent:
@@ -518,7 +1008,9 @@ individual reads).
 The monitoring `reader-role` already grants `get` on
 `/O2ims_infrastructureMonitoring/*` (a wildcard, unlike the enumerated inventory
 paths), so both **`GET /taskOperations`** and **`GET /taskOperations/{id}`** are
-already covered — no change required, though they may be enumerated for clarity.
+already covered for readers. A caller with only the `o2ims-maintainer` group
+cannot use that reader grant to poll a purge task it created. Grant those two
+GET paths to `maintainer-role` as well.
 **`POST /alarms/purge`** is *not* covered today: `reader-role`'s wildcard is
 `get`-only and `maintainer-role`'s `/alarms/*` rule grants only `patch`. HTTP
 `POST` maps to the `create` verb (as `CreateSubscription` does), so a new,
@@ -531,33 +1023,45 @@ owns alarm mutations via `PatchAlarm`):
   - /O2ims_infrastructureMonitoring/v2/alarms/purge
   verbs:
   - create
+- nonResourceURLs:
+  - /O2ims_infrastructureMonitoring/v2/taskOperations
+  - /O2ims_infrastructureMonitoring/v2/taskOperations/*
+  verbs:
+  - get
 ```
 
 `admin-role` inherits this through role aggregation. No change is needed in
 `oran_o2ims_oauth_role_bindings.yaml` (maintainer-role is already bound). In
-`openapi.yaml`, annotate `security` as `role:o2ims-admin` + `role:o2ims-maintainer`
-for purge (matching `PatchAlarm`), and `role:o2ims-admin` + `role:o2ims-reader`
-for the task-operation GETs (matching `GetAlarms`).
+`openapi.yaml`, annotate `security` as `role:o2ims-admin` and
+`role:o2ims-maintainer` for purge (matching `PatchAlarm`). For task-operation
+GETs, list `role:o2ims-admin`, `role:o2ims-reader`, and
+`role:o2ims-maintainer` so the creator can poll.
 
-#### DB Schema additions: purge + task operations (M-11, M-12, M-13)
+##### 5.2.2.4 DB Schema additions: purge + task operations (M-11, M-12, M-13)
 
 **`alarm_event_record`** — add soft-purge state (modify the existing
 `000002_create_alarm_event_record_table` baseline in place, per AGENTS.md):
 
 | Column | Type | Nullable | Change |
 |--------|------|----------|--------|
-| `purged` | BOOLEAN NOT NULL DEFAULT FALSE | NO | **Add** — soft-purge flag for acknowledged-active alarms; excluded from Alarm List and from outbox |
+| `purged` | BOOLEAN NOT NULL DEFAULT FALSE | NO | **Add** — soft-purge flag for acknowledged-active alarms; hidden from Alarm GETs and suppresses new outbox entries |
 | `purged_at` | TIMESTAMPTZ | YES | **Add** — when the row was soft-purged (observability) |
 
 Associated changes: `GET /alarms` and `GET /alarms/{id}` filter `purged = false`;
-the upsert `DoUpdate` SET list must **not** reset `purged`; the
-`manage_alarm_event` BEFORE trigger suppresses the outbox when `NEW.purged`.
+the upsert `DoUpdate` SET list must **not** reset `purged` or `purged_at`. In the
+`manage_alarm_event` BEFORE trigger, set `should_create_data_change_event` to
+`FALSE` for `NEW.purged` after the existing event-type logic, before returning
+`NEW`, so a later `CLEAR` cannot queue another notification. This prevents new
+outbox entries for purged rows.
 
 **`task_operation`** — add to the existing
 `000002_create_alarm_event_record_table` baseline in place, alongside the
 soft-purge columns above (per AGENTS.md: modify existing baselines, do not add a
 new numbered migration file). Put the `CREATE TABLE` and its index in the
-`000002` up file and the matching `DROP TABLE` in the `000002` down file:
+`000002` up file and the matching `DROP TABLE` in the `000002` down file. In the
+down file, drop both alarm-event triggers before `alarm_event_record`; the
+current file drops one afterward. Leave `data_change_event` to the `000001`
+down migration, which owns that table.
 
 ```sql
 CREATE TABLE IF NOT EXISTS task_operation (
@@ -575,6 +1079,10 @@ CREATE TABLE IF NOT EXISTS task_operation (
 CREATE UNIQUE INDEX one_active_purge
     ON task_operation ((operation)) WHERE operation_state = 'PROCESSING';
 ```
+
+Creating a task sets `start_time` and `state_entered_time` as it enters
+`PROCESSING`. Each later state transition updates `state_entered_time`; a
+transition to `FAILED` writes the `error` object in the same database update.
 
 #### DB Schema: alarm_event_record (M-1, M-9)
 
@@ -631,7 +1139,7 @@ are handled in the OpenAPI spec and serialization layer, not the schema.
 | `internal/service/alarms/internal/db/models/alarm_subscription.go` | Add EventFilter field | [M-2](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/models/converters.go` | Update converters for new fields and v2 naming | [M-1](#52-gap-assessment), [M-9](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/repo/` | Subscription update and queries | [M-2](#52-gap-assessment), [M-3](#52-gap-assessment) |
-| `internal/alertmanager/converter.go` | Populate objectClass when creating records | [M-1](#52-gap-assessment) |
+| `internal/service/alarms/internal/alertmanager/converter.go` | Populate objectClass when creating records | [M-1](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/infrastructure.go` | Expose objectClass in client interface | [M-1](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/clusterserver.go` | Derive objectClass from resource type | [M-1](#52-gap-assessment) |
 | `internal/service/alarms/internal/infrastructure/resourceserver.go` | Derive objectClass from resource type | [M-1](#52-gap-assessment) |
@@ -639,21 +1147,23 @@ are handled in the OpenAPI spec and serialization layer, not the schema.
 | `config/rbac/oran_o2ims_user_roles.yaml` | Update monitoring endpoint paths for v2 | [M-7](#52-gap-assessment) |
 | `config/rbac/oran_o2ims_oauth_role_bindings.yaml` | Update monitoring bindings for v2 | [M-7](#52-gap-assessment) |
 | `internal/service/alarms/cmd/serve.go` | Update base path if hardcoded | [M-7](#52-gap-assessment) |
-| `internal/service/alarms/api/openapi.yaml` | Add `/alarms/purge`, `/taskOperations[/{id}]` paths; `PurgeRequest`, `TaskOperationInfo` schemas; `405` for unsupported methods | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
-| `internal/service/alarms/internal/db/migrations/000002_*` | Add `purged`, `purged_at` columns; suppress outbox when purged in `manage_alarm_event` | [M-13](#52-gap-assessment) |
-| `internal/service/alarms/internal/db/migrations/000002_*` | Add `task_operation` table + `one_active_purge` partial unique index to the existing baseline (up); matching `DROP TABLE` in down | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
+| `internal/service/alarms/api/openapi.yaml` | Add purge and task routes and schemas; allow maintainer to poll tasks; router returns `405` for unsupported methods | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/migrations/000002_*` | Add `purged`, `purged_at`; suppress new outbox entries for purged rows; correct down-file trigger order | [M-13](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/migrations/000002_*` | Add `task_operation` and `one_active_purge` in up; drop the task table in down and leave `data_change_event` to `000001` | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/models/` | New `TaskOperation` model; `Purged`/`PurgedAt` on `AlarmEventRecord` | [M-11](#52-gap-assessment), [M-13](#52-gap-assessment) |
 | `internal/service/alarms/internal/db/repo/` | `PurgeAlarmEventRecords` (hybrid delete/soft-purge, eligibility predicate); task CRUD + state transitions; regenerate mock | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment), [M-13](#52-gap-assessment) |
-| `internal/service/alarms/internal/db/repo/alarms_repository.go` | Exclude `purged` from `GetAlarmEventRecords`/`GetAlarmEventRecord`; do not reset `purged` in upsert `DoUpdate` | [M-13](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/repo/alarms_repository.go` | Hide `purged` in both alarm GETs; preserve `purged`/`purged_at` on upsert; replace provisional clear time on stale resolution | [M-11](#52-gap-assessment), [M-13](#52-gap-assessment) |
 | `internal/service/alarms/api/server.go` | New handlers: `PurgeAlarms`, `GetTaskOperations`, `GetTaskOperation`; async worker + advisory lock | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment) |
 | `internal/service/alarms/serve.go` | Startup restart-recovery + terminal-state reaping of task operations | [M-11](#52-gap-assessment) |
-| `config/rbac/oran_o2ims_user_roles.yaml` | Add `create` on `/alarms/purge` to maintainer-role; task GETs already covered by reader wildcard (DD-004) | [M-11](#52-gap-assessment) |
-| `internal/service/{resources,cluster}/collector/collector_alarms.go` | Build dictionary `probableCauses` (always incl. `indeterminate`) + associate codes to definitions | [M-14](#52-gap-assessment) |
-| `internal/service/{resources,cluster}/.../alarm_probable_cause_map.yaml` (new, embedded) | Versioned `alertName → probableCause` table bootstrapped from OCP/ACM catalogs + loader | [M-14](#52-gap-assessment) |
-| `internal/service/{resources,cluster}/db/models/` + migrations | Persist probable causes (code + code-derived UUIDv5) + definition association | [M-14](#52-gap-assessment) |
-| `internal/service/{resources,cluster}/api/openapi.yaml` | Expose `probableCauses` in the `alarmDictionaries` response | [I-3](#32-gap-assessment), [M-14](#52-gap-assessment) |
-| `internal/service/alarms/internal/infrastructure/{resourceserver,clusterserver}.go` | Carry probable-cause id through the existing dictionary lookup | [M-14](#52-gap-assessment) |
-| `internal/service/alarms/internal/alertmanager/converter.go` | Set code-derived `probableCauseId`; assign the `indeterminate` id on any lookup miss (incl. missing `objectTypeId`) so it is never nil/zero | [M-14](#52-gap-assessment) |
+| `config/rbac/oran_o2ims_user_roles.yaml` | Grant maintainer `create` on `/alarms/purge` and `get` on both task routes; reader task GETs use its existing wildcard | [M-11](#52-gap-assessment) |
+| `internal/service/alarms/internal/db/repo/alarms_repository_test.go`, `internal/service/alarms/api/server_test.go`, `internal/service/alarms/serve_test.go` | Extend focused unit tests for repository, handler, worker, and recovery behavior | [M-11](#52-gap-assessment), [M-12](#52-gap-assessment), [M-13](#52-gap-assessment) |
+| `docs/proposals/o2ims-v13-assets/probable-cause-mapping-review.yaml` (proposed manifest), one payload schema, and deployment configuration | Validate and install the single probable-cause ConfigMap in `oran-o2ims` | [M-14](#52-gap-assessment) |
+| Cluster collector and resources alarm listener | Validate the ConfigMap document, map each alert name to one code, write it to the existing definition JSONB field, and build dictionary `probableCauses` (always including `"0"`) | [M-14](#52-gap-assessment) |
+| Cluster and resources ConfigMap watchers / REST dictionary caches | Reread and validate the document on change, retry failed reconciliation, and invalidate REST cache entries after successful updates | [M-14](#52-gap-assessment) |
+| `internal/service/common/api/openapi.yaml` | Add required `probableCauses` to the shared `AlarmDictionary` schema and define `ProbableCause` and `StandardReference` for Inventory and Cluster responses | [I-3](#32-gap-assessment), [M-14](#52-gap-assessment) |
+| `internal/service/alarms/internal/infrastructure/{resourceserver,clusterserver}.go` | Carry the definition's probable-cause code through the existing dictionary lookup | [M-14](#52-gap-assessment) |
+| `internal/service/alarms/internal/alertmanager/converter.go` | Set code-derived `probableCauseId`; assign the UUID for `"0"` on any lookup miss (including missing `objectTypeId`) | [M-14](#52-gap-assessment) |
+| Alarms cache refresh path + `alarm_event_record` baseline | Refresh lookup maps after catalog changes; reject NULL and zero `probable_cause_id` for every writer | [M-14](#52-gap-assessment) |
 
 ---
 
@@ -679,7 +1189,7 @@ configuration changes. All breaking changes are **REST API consumer-facing**
 | PR 2 | Monitoring non-breaking additions | Non-breaking | Monitoring | ✅ Merged ([#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179)) |
 | PR 3 | Monitoring v2 breaking changes | Breaking (API consumers) | Monitoring | ✅ Merged ([#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179)) |
 | PR 4 | Purge Alarms + Task Operations | Non-breaking (additive endpoints) | Monitoring | ⬜ Open (M-11–M-13) |
-| PR 5 | `probableCauseId` population | Non-breaking (additive) | Monitoring, Inventory | ⬜ Open (M-14) |
+| PR 5 | `probableCauseId` population | Non-breaking (additive) | Monitoring, Inventory, Cluster | ⬜ Open (M-14, I-3) |
 
 ### PR 1: Inventory + Provisioning Spec Alignment ✅ Merged
 
@@ -726,14 +1236,41 @@ resources under the current (v2) monitoring path:
 
 | Item | Change |
 |------|--------|
-| OpenAPI | Add `/alarms/purge` (POST), `/taskOperations` (GET), `/taskOperations/{id}` (GET); `PurgeRequest` + `TaskOperationInfo` schemas; `405` for all other methods |
+| OpenAPI | Add `/alarms/purge` (POST), `/taskOperations` (GET), `/taskOperations/{id}` (GET); `PurgeRequest` + `TaskOperationInfo` schemas; `405` for all other methods. See [Appendix C](#appendix-c-pr-4-openapi-draft-purge--task-operations). |
 | DB migrations | `purged`/`purged_at` on `alarm_event_record` plus the new `task_operation` table + `one_active_purge` index, all folded into the existing `000002` baseline (up + down), per AGENTS.md |
 | Repo | `PurgeAlarmEventRecords` (hybrid hard-delete inactive / soft-purge acked-active; eligibility predicate per 3.7.13); task CRUD + state transitions |
 | Server | `PurgeAlarms` (202 + Location, 409 conflict, validation), `GetTaskOperations`, `GetTaskOperation`; background worker under advisory lock |
-| Sync path | Exclude `purged` rows from Alarm List; preserve `purged` across upsert; suppress outbox for purged rows |
+| Sync path | Exclude `purged` rows from Alarm List; preserve `purged` across upsert; suppress new outbox entries for purged rows; set detection time when a stale firing alert resolves |
 | Lifecycle | Startup restart-recovery (resume orphaned PROCESSING tasks) + terminal-state reaping, folded into the retention ticker |
-| RBAC | Add `alarms/purge` + `taskOperations` paths; restrict purge beyond reader-role |
-| Tests | Repo (eligibility, hard vs soft purge, no-resurrection, advisory-lock single-runner), server (202/409/validation/404), worker (COMPLETED/FAILED), restart recovery |
+| RBAC | Grant maintainer POST purge and GET task status; keep reader GET through its existing Monitoring wildcard |
+| Unit tests | Follow the existing Ginkgo/Gomega style with `pgxmock` for repository SQL, mocked repositories for server and worker behavior, and `httptest` for HTTP handlers. |
+| Envtest | Run `make test-envtest` as a regression check. PR 4 adds no Kubernetes API watches or reconciliation behavior requiring new envtest cases. |
+
+Unit cases cover ID and window eligibility, including the firing ID + window
+intersection and `[start, end)` boundaries; invalid windows; hard deletion
+versus soft purge; suppression preserved across Alertmanager upsert; and the
+stale resolver's unconditional clear-time update. Server cases cover `202`,
+`400`, global `409`, and `404` responses. Worker cases cover `COMPLETED` and
+`FAILED` states, advisory-lock contention, and restart recovery. These
+development checks do not require a deployed operator.
+
+### PR 5: probableCauseId Population
+
+Self-contained M-14 and I-3 work across the Cluster, Inventory, and Monitoring
+services. Cluster and resources assign cause codes to catalog definitions; the
+alarms service reads those codes from dictionary REST responses and derives
+event UUIDs.
+
+| Item | Change |
+|------|--------|
+| ConfigMap and RBAC | Bundle the one OLM-owned probable-cause ConfigMap. Grant cluster and resources named ConfigMap `get`, `list`, and `watch` access. |
+| Validation and loading | Embed one payload schema, validate the whole document and its code references, and retry invalid updates without replacing the last valid snapshot. |
+| Catalog reconciliation | Map each discovered alert name to one code, store it in the existing definition JSONB field, preserve definition IDs on mapping edits, and build each dictionary's distinct causes plus code `"0"`. Reconcile affected types with retry when either document section changes. See [ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation). |
+| Dictionary REST | Extend the shared OpenAPI schema with `probableCauses`, `ProbableCause`, and `StandardReference`; regenerate clients. Build all six dictionary GET responses from persisted codes and the registry, without new Cluster or Inventory columns. |
+| Event conversion and database | Cache the code beside each definition ID, derive `probableCauseId` with the fixed code-only UUIDv5 namespace, and use the nonzero Indeterminate UUID on every lookup miss. Tighten the existing alarms database baseline to reject NULL and zero cause IDs. |
+| Cache propagation | Invalidate affected Cluster and Inventory REST dictionaries after reconciliation. Add the private, source-specific alarms refresh endpoint and sender; retry failed GETs without replacing a valid alarms map with a partial one. Keep the hourly fetch as recovery. See [ConfigMap change propagation](#5214-configmap-change-propagation). |
+| Unit tests | Use fake Kubernetes clients, mocked repositories and REST clients, and `httptest`. Cover YAML validation, code assignment, dictionary conversion, UUID/fallback, invalidation before signaling, and failed GETs that retain prior alarms maps. |
+| Envtest | Verify ConfigMap LIST/WATCH and reconciliation behavior where fake clients cannot establish API-server event semantics. |
 
 ### Ordering Rationale
 
@@ -741,8 +1278,9 @@ resources under the current (v2) monitoring path:
 |-------|--------|
 | Inventory/Provisioning first | Trivial changes; clears the backlog early |
 | Monitoring non-breaking before breaking | New fields/endpoints available before the URL path changes. `objectClass` verified before making it mandatory. `eventFilter` added alongside `filter` in v1; `filter` removed in PR 3 with the v2 bump. |
-| Breaking changes last | Clean cutover after all features are in place |
+| Monitoring v2 cutover (PR 3) | Complete the breaking path and field changes before adding the remaining features to the stable v2 API. |
 | Purge/tasks (PR 4) after the v2 bump | Additive endpoints land cleanly on the stabilized v2 path; the suppression touches the Alertmanager sync path, so isolating it in its own PR limits blast radius. Could ship earlier under v1 if prioritized — the endpoints are v1.2.0 features. |
+| Probable cause (PR 5) after the v2 bump | Builds on the current Monitoring event API and shared dictionary schema. It is independent of PR 4 and can be implemented separately. |
 
 ---
 
@@ -754,12 +1292,16 @@ resources under the current (v2) monitoring path:
 |-------|---------|-------------|
 | Code generation | `make generate && make manifests && make bundle` | After API/CRD changes |
 | Full CI pipeline | `make ci-job` | Every PR (format, vet, lint, test, envtest, coverage, bundle-check) |
-| End-to-end tests | `make test-e2e` | Changes touching alarm flows or controller logic |
+| Envtest | `make test-envtest` | PR 5 ConfigMap LIST/WATCH and reconciliation changes; also run by `make ci-job` |
+| Repository end-to-end tests | `make test-e2e` | Controller logic, hardware manager, or provisioning workflow changes |
 | Go lint | `make golangci-lint` | Go file changes |
 | YAML lint | `make yamllint` | OpenAPI spec changes |
 | Markdown lint | `make markdownlint` | Documentation changes |
 
 ### Functional Verification (Monitoring)
+
+The checks below describe the already merged Monitoring API work in PRs 2–3.
+PR 5's unit and envtest scope is listed above.
 
 | Test | Description |
 |------|-------------|
@@ -830,6 +1372,15 @@ resources under the current (v2) monitoring path:
 | 3.5 | Pivot M-14 to code-only id (PR 5196) | Code-only `probableCauseId = UUIDv5(ns, code)`; `indeterminate` a reserved code in every dictionary. Retires the (impossible, resource-scoped) reserved fallback dictionary, the record dict-id column, revisions, pruning, and backfill. |
 | 3.6 | M-14 resolution contract (PR 5196) | Clarify resolution: append-only probable-cause catalog is the authoritative source (codes never removed/repurposed) so historical ids stay resolvable; `indeterminate` is a documented global built-in resolvable without a dictionary. No new machinery. |
 | 3.7 | Sync status with merged v13 work (PR 5196) | Address @rauherna review: (1) refresh §5.2 — M-1/M-2/M-4/M-6–M-10 merged in [#5179](https://github.com/openshift-kni/oran-o2ims/pull/5179) (API now v2.2.0, `/v2/` path), M-3 shipped without ETag, M-5 emits root-relative `objectRef`, only M-11–M-14 open; mark PRs 1–3 merged and split M-14 into PR 5. (2) Appendix C targets `/v2/` directly (PR 3 cutover merged). (3) Fold the `task_operation` table + `one_active_purge` index into the existing `000002` baseline per AGENTS.md (drop the `000005` migration). |
+| 3.8 | Use one operator-managed ConfigMap for M-14 | Replace the embedded mapping and optional extension with one complete cause registry and one code per alert name. Use code `"0"` as the Indeterminate fallback; describe validation, reload, and cache propagation requirements. |
+| 3.9 | Split M-14 configuration into two ConfigMaps | Place the shared cause registry and alert-name mapping in separate operator-supplied ConfigMaps; validate and apply them as a pair, with retry after partial edits and unready startup until a valid pair is available. |
+| 3.10 | Version M-14 payloads independently | Give the cause registry and alert mapping separate schemas and independent `schemaVersion` values; retain cross-ConfigMap code validation before applying the pair. |
+| 3.11 | Keep services available during an invalid ConfigMap pair | Replace the unready startup policy from 3.9: log the error, retain the persisted catalog, and retry without applying fallback codes or changing Pod readiness. |
+| 3.12 | Detail M-14 packaging and reconciliation contract | Document two OLM-owned ConfigMaps, namespaced RBAC in the generated CSV, two embedded schemas, strict validation, empty-map behavior, and per-type reconciliation. |
+| 3.13 | Describe M-14 change propagation | Explain why independent refresh timers prevent immediate hot reload, then add the four-stage path from ConfigMap watches to a proposed private alarms refresh endpoint. |
+| 3.14 | Clarify M-14 dictionary REST contract | Identify the implementation-defined code field, the required deduplicated per-dictionary cause list, both exposed routes, and the shared OpenAPI types. |
+| 3.15 | Accept M-14 historical-resolution limit | Refresh caches without backfilling stored events or replaying notifications; document that older cause IDs may no longer resolve through current dictionaries after mapping changes. |
+| 3.16 | Return M-14 to one ConfigMap | Supersede the two-object design in 3.9–3.12: combine the cause registry and alert mappings under one YAML payload and one schema; retain per-type reconciliation and cache propagation. |
 
 ---
 
@@ -848,7 +1399,8 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
   `405` for undefined methods on a defined path, matching the rest of the file.
 - `anyOf` is the closest OpenAPI 3.0 expression of "at least one of
   `alarmRecordId`/`purgeConditions`"; intersection semantics and the
-  `endWindowTime`-required rule are enforced in the handler.
+  `endWindowTime`-required and window-ordering rules are enforced in the
+  handler. A reversed window returns `400` before task creation.
 - `202` carries no body, only the `Location` header (spec §3.3.4.7.3.1).
 - `operationParams`/`error` use sibling `$ref` + `description`; if oapi-codegen
   rejects `$ref` siblings, wrap each in `allOf`.
@@ -889,7 +1441,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
                 type: string
                 format: uri
         '400':
-          description: Bad request
+          description: Invalid purge request, including a reversed time window.
           content:
             application/problem+json:
               schema:
@@ -907,7 +1459,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
               schema:
                 $ref: '../../common/api/openapi.yaml#/components/schemas/ProblemDetails'
         '409':
-          description: Conflict — another purge task operation is already in progress.
+          description: Conflict — a purge task is already processing; only one purge may process at a time, regardless of the alarms selected.
           content:
             application/problem+json:
               schema:
@@ -927,6 +1479,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
       - oauth2:
         - role:o2ims-admin
         - role:o2ims-reader
+        - role:o2ims-maintainer
       tags:
       - taskOperations
       parameters:
@@ -976,6 +1529,7 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
       - oauth2:
         - role:o2ims-admin
         - role:o2ims-reader
+        - role:o2ims-maintainer
       tags:
       - taskOperations
       parameters:
@@ -992,7 +1546,12 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TaskOperationInfo'
+                # V13 §3.3.6.2.7 requires operationParams on individual reads;
+                # list field selection may omit it.
+                allOf:
+                - $ref: '#/components/schemas/TaskOperationInfo'
+                - type: object
+                  required: [operationParams]
         '400':
           description: Bad request
           content:
@@ -1033,7 +1592,9 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
       description: >-
         Identifies the AlarmEventRecord(s) to purge. At least one of
         alarmRecordId or purgeConditions must be provided; if both are provided,
-        the purge conditions are applied only to the listed records (intersection).
+        the purge conditions are applied only to the listed records
+        (intersection). A time window selects only resolved alarms, so it
+        excludes an acknowledged firing alarm even if its ID is listed.
       anyOf:
       - required: [alarmRecordId]
       - required: [purgeConditions]
@@ -1047,8 +1608,12 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
         purgeConditions:
           type: object
           description: >-
-            Time window for inactive/acknowledged alarms to be purged. Times
-            refer to the alarmClearedTime of the AlarmEventRecord.
+            Time window over the alarmClearedTime of the AlarmEventRecord.
+            Only resolved alarms match this selector. This implementation uses
+            [startWindowTime,
+            endWindowTime): the start is inclusive and the end is exclusive.
+            A start later than the end is rejected with 400 Bad Request before
+            a task is created.
           required:
           - endWindowTime
           properties:
@@ -1056,14 +1621,15 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
               type: string
               format: date-time
               description: >-
-                Start of the window. If omitted, all cleared alarms older than
-                endWindowTime are considered.
+                Inclusive start of the window. If omitted, all cleared alarms
+                older than endWindowTime are considered.
             endWindowTime:
               type: string
               format: date-time
               description: >-
-                End of the window. If only this is provided, all cleared alarms
-                older than this time are considered.
+                Exclusive end of the window. An alarm cleared exactly at this
+                time does not match. If only this is provided, all cleared
+                alarms older than this time are considered.
 
     TaskOperationInfo:
       type: object
@@ -1111,3 +1677,81 @@ role-based `security`. The paths use the `/v2/` prefix: PR 3's `v1`→`v2` cutov
 - name: taskOperations
   description: Asynchronous task operations (alarm purge)
 ```
+
+---
+
+## Appendix D: Alarm probable-cause mapping review
+
+The [review manifest](o2ims-v13-assets/probable-cause-mapping-review.yaml) proposes one
+ConfigMap with `standard` cause-registry and `mapping` alert-name sections.
+It replaces the embedded candidate and optional ConfigMap extension. The
+current services do not load this ConfigMap yet.
+
+The [CSV evidence ledger](o2ims-v13-assets/probable-cause-mapping-review.csv) records each
+observed `(alertName, severity)` pair, its rule expression, and the rationale
+for the proposed cause. It is review evidence, not a runtime mapping input.
+The [M-14 section](#521-probablecauseid-population-m-14) defines
+the ConfigMap format, validation, dictionary REST contract, and change
+propagation. The [single payload schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml)
+validates the parsed YAML in the review manifest.
+
+### Coverage and review status
+
+The 2026-11-30 collector-input snapshot contains **500 rule rows, 290 distinct
+alert/severity pairs, and 268 alert names**. No alert name was assigned
+different cause codes across its observed severities, so the ConfigMap's
+`mapping` section has one code per alert name. Its `standard` section has
+**37 cause codes**, including `"0"`.
+
+Across the 290 observed pairs, the CSV's `mappingAssessment` column marks
+**108** as `direct`, **181** as `closest-match`, and **1** as `indeterminate`.
+The closest-match pairs cover 174 alert names. Their rationales explain where
+the selected nonzero code is a plausible fit but the rule does not establish
+that cause directly. The only explicit `"0"` mapping is `Watchdog`. The
+ConfigMap retains proposed codes for all 268 names. Other OpenShift versions,
+operator updates, and custom rules may introduce more names.
+
+All **290** CSV rows, including `Watchdog`, now have
+`reviewStatus=reviewed-rauherna`. This records human review separately from how
+directly the rule supports the cause.
+
+### Review workflow
+
+The CSV records evidence classification and human review separately:
+
+| Column and value | Meaning |
+| --- | --- |
+| `mappingAssessment=direct` | The rule directly supports the proposed nonzero cause. |
+| `mappingAssessment=closest-match` | The proposed nonzero code is the closest assessed fit; the rule does not prove that cause directly. |
+| `mappingAssessment=indeterminate` | The proposed code is `"0"`; the rule does not establish a more specific cause. |
+| `reviewStatus=reviewed-rauherna` | Raúl reviewed the proposed code and rationale; this does not make a closest match direct. |
+
+Before deploying the ConfigMap, assess the closest-match rows against their
+rule expressions, summaries, and the cited standard. If a proposed cause
+changes, update the CSV's code, description, rationale, and assessment, then
+regenerate the ConfigMap. Because the runtime ConfigMap maps by alert name
+rather than severity, all observed rows for one alert name must agree on its
+code. The same name also uses that code across Cluster and Inventory; distinct
+causes require distinct alert names. Editing the evidence CSV alone does not
+change runtime behavior.
+
+### Selected mapping assessments
+
+The [3GPP TS 28.111 V18.8.0 Annex B](https://www.etsi.org/deliver/etsi_ts/128100_128199/128111/18.08.00_60/ts_128111v180800p.pdf#page=44)
+defines probable causes, but does not assign them to Prometheus alert names.
+The CSV records those proposed assignments and their rationale. These examples
+show why some nonzero mappings are closest matches:
+
+| Alert name | Proposed code | Review point |
+| --- | --- | --- |
+| `BaremetalDriveHealth`, `NodeRAIDDiskFailure` | `508` Disk problem | Confirm that a code from the wireless-systems table applies to O-Cloud disks. |
+| `BaremetalTemperatureHealth` | `350` Temperature Unacceptable | Sensor health does not prove that the measured temperature is unacceptable. |
+| `NodeBondingDegraded`, `NodeRAIDDegraded` | `519` Lost redundancy | Confirm that this code's original taxonomy scope fits these alerts. |
+| `DiskBufferUsage` | `343` Resource at or Nearing Capacity | Confirm that its buffer threshold means the resource is nearing capacity. |
+| `SimpleContentAccessNotAvailable` | `356` Underlying Resource Unavailable | Verify that the rule establishes an unavailable dependency. |
+| `BaremetalStaleMetrics` | `704` Delayed Information | Confirm that a security-alarm cause is suitable for late hardware metrics. |
+
+`Watchdog` uses Indeterminate `"0"` because it is a monitoring heartbeat,
+not a fault.
+`CollectorHigh403ForbiddenResponseRate` uses `"203"` for its measured error
+rate; an HTTP 403 alone does not establish an authentication failure.
