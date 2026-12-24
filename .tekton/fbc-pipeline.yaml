@@ -142,7 +142,7 @@ spec:
     - name: ociArtifactExpiresAfter
       value: $(params.image-expires-after)
     - name: SCRIPT_RUNNER_IMAGE
-      value: quay.io/konflux-ci/yq@sha256:95a2bcda1ee99328d64c870bb9e39bf089ab38eadfd52ae4afe25064ea9028b8
+      value: quay.io/konflux-ci/yq@sha256:7ef0e0d0dd7f48b17b3b626bc27f3da902b34c3757a22d27a36ba1f02db7dfb5
         # update catalog template
     - name: SCRIPT
       value: ./telco5g-konflux/scripts/catalog/konflux-update-catalog-template.sh --set-catalog-template-input-file .konflux/catalog/catalog-template.in.yaml --set-bundle-builds-file .konflux/catalog/bundle.builds.in.yaml
