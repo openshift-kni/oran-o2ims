@@ -86,6 +86,17 @@ func StartMigration(pgc PgConfig, source source.Driver) error {
 	return nil
 }
 
+// MigrateFromEnv reads the service password from envName, builds its PostgreSQL
+// config, and runs the migrations in src. Callers wrap the returned error with
+// their service context.
+func MigrateFromEnv(envName, username, database string, src source.Driver) error {
+	password, exists := os.LookupEnv(envName)
+	if !exists {
+		return fmt.Errorf("missing %s environment variable", envName)
+	}
+	return StartMigration(GetPgConfig(username, password, database), src)
+}
+
 // PGtoMigrateConfig convert postgres conn config to migration conn config
 func PGtoMigrateConfig(pgc PgConfig, source source.Driver) MigrationConfig {
 	return MigrationConfig{
