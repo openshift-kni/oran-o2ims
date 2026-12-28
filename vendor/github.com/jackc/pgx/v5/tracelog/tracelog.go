@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -91,27 +92,21 @@ func LogLevelFromString(s string) (LogLevel, error) {
 	}
 }
 
-func logQueryArgs(args []any) []any {
+const defaultMaxLogArgsLen = 64
+
+func logQueryArgs(args []any, maxLen int) []any {
+	if maxLen <= 0 {
+		maxLen = defaultMaxLogArgsLen
+	}
+
 	logArgs := make([]any, 0, len(args))
 
 	for _, a := range args {
 		switch v := a.(type) {
 		case []byte:
-			if len(v) < 64 {
-				a = hex.EncodeToString(v)
-			} else {
-				a = fmt.Sprintf("%x (truncated %d bytes)", v[:64], len(v)-64)
-			}
+			a = truncateBytes(v, maxLen)
 		case string:
-			if len(v) > 64 {
-				l := 0
-				for w := 0; l < 64; l += w {
-					_, w = utf8.DecodeRuneInString(v[l:])
-				}
-				if len(v) > l {
-					a = fmt.Sprintf("%s (truncated %d bytes)", v[:l], len(v)-l)
-				}
-			}
+			a = truncateString(v, maxLen)
 		}
 		logArgs = append(logArgs, a)
 	}
@@ -119,27 +114,97 @@ func logQueryArgs(args []any) []any {
 	return logArgs
 }
 
-// TraceLogConfig holds the configuration for key names
+func truncationNote(omittedBytes int) string {
+	return fmt.Sprintf(" (truncated %d bytes)", omittedBytes)
+}
+
+// truncateString returns the longest prefix of s that is at most maxLen bytes and ends on a UTF-8 character boundary,
+// followed by a note of how many bytes were omitted. s is returned whole if it fits in maxLen bytes or if truncating it
+// would not make it shorter.
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+
+	n := 0
+	for n < maxLen {
+		_, width := utf8.DecodeRuneInString(s[n:])
+		if n+width > maxLen {
+			break
+		}
+		n += width
+	}
+
+	note := truncationNote(len(s) - n)
+	if n+len(note) >= len(s) {
+		return s
+	}
+	return s[:n] + note
+}
+
+// truncateBytes returns the hex encoding of the first maxLen bytes of b, followed by a note of how many bytes were
+// omitted. All of b is encoded if it fits in maxLen bytes or if truncating it would not make the result shorter.
+func truncateBytes(b []byte, maxLen int) string {
+	if len(b) <= maxLen {
+		return hex.EncodeToString(b)
+	}
+
+	note := truncationNote(len(b) - maxLen)
+	if hex.EncodedLen(maxLen)+len(note) >= hex.EncodedLen(len(b)) {
+		return hex.EncodeToString(b)
+	}
+	return hex.EncodeToString(b[:maxLen]) + note
+}
+
+// TraceLogConfig holds the configuration for key names and query argument logging.
 type TraceLogConfig struct {
 	TimeKey string
+
+	// MaxLogArgsLen is how many bytes of a string or []byte query argument are logged. A longer argument is cut to at
+	// most this many bytes, on a UTF-8 character boundary for a string, and followed by a note of how many bytes were
+	// omitted. An argument is logged whole if cutting it would not make it shorter. []byte arguments are logged as hex,
+	// so MaxLogArgsLen bytes take twice as many characters. Zero or negative means the default of 64.
+	MaxLogArgsLen int
 }
 
 // DefaultTraceLogConfig returns the default configuration for TraceLog
 func DefaultTraceLogConfig() *TraceLogConfig {
 	return &TraceLogConfig{
-		TimeKey: "time",
+		TimeKey:       "time",
+		MaxLogArgsLen: defaultMaxLogArgsLen,
 	}
 }
 
 // TraceLog implements pgx.QueryTracer, pgx.BatchTracer, pgx.ConnectTracer, pgx.CopyFromTracer, pgxpool.AcquireTracer,
 // and pgxpool.ReleaseTracer. Logger and LogLevel are required. Config will be automatically initialized on the
-// first use if nil.
+// first use if nil. QuerySuccessLogLevel optionally changes the level at which successful queries are logged.
 type TraceLog struct {
 	Logger   Logger
 	LogLevel LogLevel
 
+	// QuerySuccessLogLevel is the level at which a successfully completed query is logged: both the "Query" message
+	// and the "BatchQuery" message logged for each query in a batch. Defaults to LogLevelInfo if unset (the zero
+	// value). LogLevelNone disables logging of successful queries. As with any other message, the query is logged
+	// only if LogLevel is at least QuerySuccessLogLevel. Failed queries are always logged at LogLevelError, and the
+	// levels of all other messages are unaffected.
+	QuerySuccessLogLevel LogLevel
+
 	Config           *TraceLogConfig
 	ensureConfigOnce sync.Once
+}
+
+// querySuccessLogLevel returns the level at which a successful query should be logged and whether it should be
+// logged at all.
+func (tl *TraceLog) querySuccessLogLevel() (LogLevel, bool) {
+	lvl := tl.QuerySuccessLogLevel
+	if lvl == 0 {
+		lvl = LogLevelInfo
+	}
+	// LogLevelNone, or an invalid level below it, means do not log. shouldLog alone would admit it.
+	if lvl <= LogLevelNone {
+		return 0, false
+	}
+	return lvl, tl.shouldLog(lvl)
 }
 
 // ensureConfig initializes the Config field with default values if it is nil.
@@ -188,13 +253,13 @@ func (tl *TraceLog) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, data pgx.
 
 	if data.Err != nil {
 		if tl.shouldLog(LogLevelError) {
-			tl.log(ctx, conn, LogLevelError, "Query", map[string]any{"sql": queryData.sql, "args": logQueryArgs(queryData.args), "err": data.Err, tl.Config.TimeKey: interval})
+			tl.log(ctx, conn, LogLevelError, "Query", map[string]any{"sql": queryData.sql, "args": logQueryArgs(queryData.args, tl.Config.MaxLogArgsLen), "err": data.Err, tl.Config.TimeKey: interval})
 		}
 		return
 	}
 
-	if tl.shouldLog(LogLevelInfo) {
-		tl.log(ctx, conn, LogLevelInfo, "Query", map[string]any{"sql": queryData.sql, "args": logQueryArgs(queryData.args), tl.Config.TimeKey: interval, "commandTag": data.CommandTag.String()})
+	if lvl, ok := tl.querySuccessLogLevel(); ok {
+		tl.log(ctx, conn, lvl, "Query", map[string]any{"sql": queryData.sql, "args": logQueryArgs(queryData.args, tl.Config.MaxLogArgsLen), tl.Config.TimeKey: interval, "commandTag": data.CommandTag.String()})
 	}
 }
 
@@ -220,13 +285,13 @@ func (tl *TraceLog) TraceBatchQuery(ctx context.Context, conn *pgx.Conn, data pg
 
 	if data.Err != nil {
 		if tl.shouldLog(LogLevelError) {
-			tl.log(ctx, conn, LogLevelError, "BatchQuery", map[string]any{"sql": data.SQL, "args": logQueryArgs(data.Args), "err": data.Err, tl.Config.TimeKey: interval})
+			tl.log(ctx, conn, LogLevelError, "BatchQuery", map[string]any{"sql": data.SQL, "args": logQueryArgs(data.Args, tl.Config.MaxLogArgsLen), "err": data.Err, tl.Config.TimeKey: interval})
 		}
 		return
 	}
 
-	if tl.shouldLog(LogLevelInfo) {
-		tl.log(ctx, conn, LogLevelInfo, "BatchQuery", map[string]any{"sql": data.SQL, "args": logQueryArgs(data.Args), tl.Config.TimeKey: interval, "commandTag": data.CommandTag.String()})
+	if lvl, ok := tl.querySuccessLogLevel(); ok {
+		tl.log(ctx, conn, lvl, "BatchQuery", map[string]any{"sql": data.SQL, "args": logQueryArgs(data.Args, tl.Config.MaxLogArgsLen), tl.Config.TimeKey: interval, "commandTag": data.CommandTag.String()})
 	}
 }
 
@@ -300,6 +365,34 @@ func (tl *TraceLog) TraceConnectEnd(ctx context.Context, data pgx.TraceConnectEn
 
 	endTime := time.Now()
 	interval := endTime.Sub(connectData.startTime)
+
+	if connectData.connConfig.Connect2Options != nil {
+		fields := map[string]any{tl.Config.TimeKey: interval}
+		level := LogLevelInfo
+		if data.Err != nil {
+			level = LogLevelError
+			fields["err"] = data.Err
+		}
+		var info pgconn.ConnectionInfo
+		if data.Conn != nil {
+			info = data.Conn.PgConn().ConnectionInfo()
+		} else {
+			var ce *pgconn.ConnectionError
+			if errors.As(data.Err, &ce) {
+				info = ce.Info
+			}
+		}
+		if info.Address != "" {
+			fields["host"] = info.Host
+			fields["port"] = info.Port
+			fields["database"] = info.Database
+			fields["address"] = info.Address
+		}
+		if tl.shouldLog(level) {
+			tl.Logger.Log(ctx, level, "Connect", fields)
+		}
+		return
+	}
 
 	if data.Err != nil {
 		if tl.shouldLog(LogLevelError) {
