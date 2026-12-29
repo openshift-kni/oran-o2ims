@@ -189,6 +189,31 @@ correct, media-type-defined behavior.
 - **`deepObject` requires `explode: true`.** Non-exploded `deepObject` has
   no well-defined wire format; an error is returned.
 
+#### `label`
+
+- **A `.` inside a value of an exploded `label` is sent as `%2E`.** The
+  style separates array elements and object properties with `.`, which is
+  also an ordinary character in a value: a decimal point, a version, a host
+  name. Path escaping leaves it alone as an unreserved character, so
+  `[1.5, 2.5]` would be written as `.1.5.2.5`, which reads as four elements.
+  `StyleParam*` writes `.1%2E5.2%2E5` for a path parameter instead, and
+  `BindStyledParameterWithOptions` splits an exploded label into its parts
+  before it unescapes them.
+- **Array elements holding a `.` need the raw path on the server.** A router
+  which hands over a path parameter it has already unescaped
+  (`BindStyledParameterOptions.ValueIsUnescaped`) has turned `%2E` back into
+  `.`, and so has a proxy which normalizes the URL, as RFC 3986 allows for
+  an unreserved character. Nothing then tells `1.5` from the two elements
+  `1` and `5`, and it binds as the two elements, without an error. A client
+  which follows RFC 6570, and so doesn't escape the `.`, gets the same.
+- **Object properties bind either way.** Each property starts with its name
+  and a `=`, so a part with no `=` is taken as the rest of the value before
+  it: `.ratio=0.25.version=1.2.3` binds as two properties, escaped or not.
+  Only a value which itself holds a `.` followed by something with a `=` in
+  it is misread.
+- **Primitives, and labels which aren't exploded, are unaffected.** Neither
+  is split on `.`.
+
 #### `spaceDelimited` / `pipeDelimited`
 
 - **Array-only.** Per the OpenAPI spec, these styles only apply to arrays
@@ -203,6 +228,17 @@ correct, media-type-defined behavior.
   conformant; `+` would be the form-urlencoded canonical form for space,
   but `spaceDelimited` is defined to use literal `%20`-equivalent space
   (the value bytes themselves are then encoded normally).
+
+#### Arrays inside styled objects
+
+- **Only exploded `form` query parameters support them.** OpenAPI leaves
+  arrays nested in styled objects undefined. An exploded `form` object writes
+  each property as a query parameter of its own, so this package writes and
+  reads an array property as a top-level exploded array: `{limit: 5, orderBy:
+  ["a", "b"]}` is `limit=5&orderBy=a&orderBy=b`. Every other style except
+  `deepObject`, which indexes the elements, returns an error.
+- **An empty array can not be told from an absent one**, since neither writes
+  anything. A null element is an error.
 
 #### Type-conversion edge cases
 
