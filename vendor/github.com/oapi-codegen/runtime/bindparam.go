@@ -15,10 +15,12 @@ package runtime
 
 import (
 	"encoding"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,26 +118,36 @@ func BindStyledParameterWithOptions(style string, paramName string, value string
 		}
 	}
 
-	// Unless the caller says the router already unescaped the value, it is
-	// unescaped here according to the location of the parameter. Undefined
-	// locations are query-unescaped for older generated code, which always
-	// bound query-unescaped values.
-	if !opts.ValueIsUnescaped {
-		var err error
-		switch opts.ParamLocation {
-		case ParamLocationQuery, ParamLocationUndefined:
-			value, err = url.QueryUnescape(value)
-			if err != nil {
-				return fmt.Errorf("error unescaping query parameter '%s': %w", paramName, err)
-			}
-		case ParamLocationPath:
-			value, err = url.PathUnescape(value)
-			if err != nil {
-				return fmt.Errorf("error unescaping path parameter '%s': %w", paramName, err)
-			}
-		default:
-			// Headers and cookies aren't escaped.
+	escaped := value
+	value, err := unescapeStyledParameterValue(paramName, escaped, opts)
+	if err != nil {
+		return err
+	}
+
+	// split chops an array or an object into its parts, as its style packs
+	// them.
+	split := func(object bool) ([]string, error) {
+		if style != "label" || !opts.Explode {
+			return splitStyledParameter(style, opts.Explode, object, paramName, value)
 		}
+		// An exploded label separates its parts with '.', which a value may
+		// hold too, and which escaping leaves alone. A '.' inside a value can
+		// only arrive as %2E, so the parts are split before they are
+		// unescaped, while the two can still be told apart. See
+		// https://github.com/oapi-codegen/runtime/issues/214
+		parts, err := splitStyledParameter(style, opts.Explode, object, paramName, escaped)
+		if err != nil {
+			return nil, err
+		}
+		for i := range parts {
+			if parts[i], err = unescapeStyledParameterValue(paramName, parts[i], opts); err != nil {
+				return nil, err
+			}
+		}
+		if object {
+			parts = joinExplodedLabelProperties(parts)
+		}
+		return parts, nil
 	}
 
 	// If the destination implements encoding.TextUnmarshaler we use it for binding
@@ -156,7 +168,7 @@ func BindStyledParameterWithOptions(style string, paramName string, value string
 	if t.Kind() == reflect.Struct || t.Kind() == reflect.Map {
 		// We've got a destination object, we'll create a JSON representation
 		// of the input value, and let the json library deal with the unmarshaling
-		parts, err := splitStyledParameter(style, opts.Explode, true, paramName, value)
+		parts, err := split(true)
 		if err != nil {
 			return err
 		}
@@ -166,7 +178,7 @@ func BindStyledParameterWithOptions(style string, paramName string, value string
 
 	if t.Kind() == reflect.Slice {
 		if opts.Format == "byte" && isByteSlice(t) {
-			parts, err := splitStyledParameter(style, opts.Explode, false, paramName, value)
+			parts, err := split(false)
 			if err != nil {
 				return fmt.Errorf("error splitting input '%s' into parts: %w", value, err)
 			}
@@ -182,7 +194,7 @@ func BindStyledParameterWithOptions(style string, paramName string, value string
 		}
 
 		// Chop up the parameter into parts based on its style
-		parts, err := splitStyledParameter(style, opts.Explode, false, paramName, value)
+		parts, err := split(false)
 		if err != nil {
 			return fmt.Errorf("error splitting input '%s' into parts: %w", value, err)
 		}
@@ -226,6 +238,34 @@ func BindStyledParameterWithOptions(style string, paramName string, value string
 		Format: opts.Format,
 		Types:  opts.Types,
 	})
+}
+
+// unescapeStyledParameterValue removes the escaping which the location of a
+// parameter puts on its value, or on one part of it. Unless the caller says
+// the router already unescaped the value, it is unescaped here. Undefined
+// locations are query-unescaped for older generated code, which always bound
+// query-unescaped values.
+func unescapeStyledParameterValue(paramName string, value string, opts BindStyledParameterOptions) (string, error) {
+	if opts.ValueIsUnescaped {
+		return value, nil
+	}
+	switch opts.ParamLocation {
+	case ParamLocationQuery, ParamLocationUndefined:
+		unescaped, err := url.QueryUnescape(value)
+		if err != nil {
+			return "", fmt.Errorf("error unescaping query parameter '%s': %w", paramName, err)
+		}
+		return unescaped, nil
+	case ParamLocationPath:
+		unescaped, err := url.PathUnescape(value)
+		if err != nil {
+			return "", fmt.Errorf("error unescaping path parameter '%s': %w", paramName, err)
+		}
+		return unescaped, nil
+	default:
+		// Headers and cookies aren't escaped.
+		return value, nil
+	}
 }
 
 // This is a complex set of operations, but each given parameter style can be
@@ -319,6 +359,23 @@ func splitStyledParameter(style string, explode bool, object bool, paramName str
 	return nil, fmt.Errorf("unhandled parameter style: %s", style)
 }
 
+// joinExplodedLabelProperties puts back together the properties of an exploded
+// label object which were split at a '.' inside a value. A property is
+// "name=value", so a part with no '=' isn't one: it is the rest of the value
+// before it, as in ".ratio=0.25" or ".version=1.2.3". The first part has no
+// value before it, and is left for the caller to reject.
+func joinExplodedLabelProperties(parts []string) []string {
+	properties := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if len(properties) > 0 && !strings.Contains(part, "=") {
+			properties[len(properties)-1] += "." + part
+			continue
+		}
+		properties = append(properties, part)
+	}
+	return properties
+}
+
 // Given a set of values as a slice, create a slice to hold them all, and
 // assign to each one by one.
 func bindSplitPartsToDestinationArray(parts []string, dest interface{}) error {
@@ -357,31 +414,133 @@ func bindSplitPartsToDestinationArray(parts []string, dest interface{}) error {
 func bindSplitPartsToDestinationStruct(paramName string, parts []string, explode bool, dest interface{}) error {
 	// We've got a destination object, we'll create a JSON representation
 	// of the input value, and let the json library deal with the unmarshaling
-	var fields []string
+	destType := reflect.TypeOf(dest)
+	for destType.Kind() == reflect.Pointer {
+		destType = destType.Elem()
+	}
+	var keys, values []string
 	if explode {
-		fields = make([]string, len(parts))
+		keys = make([]string, len(parts))
+		values = make([]string, len(parts))
 		for i, property := range parts {
 			propertyParts := strings.Split(property, "=")
 			if len(propertyParts) != 2 {
 				return fmt.Errorf("parameter '%s' has invalid exploded format", paramName)
 			}
-			fields[i] = "\"" + propertyParts[0] + "\":\"" + propertyParts[1] + "\""
+			keys[i], values[i] = propertyParts[0], propertyParts[1]
 		}
 	} else {
 		if len(parts)%2 != 0 {
 			return fmt.Errorf("parameter '%s' has invalid format, property/values need to be pairs", paramName)
 		}
-		fields = make([]string, len(parts)/2)
+		keys = make([]string, len(parts)/2)
+		values = make([]string, len(parts)/2)
 		for i := 0; i < len(parts); i += 2 {
-			key := parts[i]
-			value := parts[i+1]
-			fields[i/2] = "\"" + key + "\":\"" + value + "\""
+			keys[i/2], values[i/2] = parts[i], parts[i+1]
 		}
 	}
-	jsonParam := "{" + strings.Join(fields, ",") + "}"
+	jsonParam := jsonObject(destType, keys, values)
+
+	// A destination which unmarshals itself reads its properties however it
+	// likes, whatever the types of its fields, and it was only ever given
+	// strings. It still gets strings first, and typed properties only when
+	// it rejects those, as the UnmarshalJSON generated for an object with
+	// additionalProperties does when a property is a number.
+	if reflect.PointerTo(destType).Implements(reflect.TypeFor[json.Unmarshaler]()) {
+		asStrings := jsonObject(nil, keys, values)
+		if asStrings != jsonParam && JSONUnmarshal([]byte(asStrings), dest) == nil {
+			return nil
+		}
+	}
+
 	err := JSONUnmarshal([]byte(jsonParam), dest)
 	if err != nil {
 		return fmt.Errorf("error binding parameter %s fields: %w", paramName, err)
+	}
+	return nil
+}
+
+// jsonObject writes the properties of a styled object as a JSON object, for
+// unmarshaling into an object of type t. With a nil t, every value is written
+// as a JSON string.
+func jsonObject(t reflect.Type, keys, values []string) string {
+	fields := make([]string, len(keys))
+	for i, key := range keys {
+		fields[i] = jsonObjectMember(t, key, values[i])
+	}
+	return "{" + strings.Join(fields, ",") + "}"
+}
+
+// jsonObjectMember writes one property of a styled object as a JSON object
+// member, for unmarshaling into an object of type t. The property's value
+// arrives as text. When the property binds into a number or a boolean and the
+// text is one, it is written as that JSON literal, so that "R,100" binds into
+// struct{ R int }. Anything else, including a property whose type unmarshals
+// itself or which is tagged ",string", and every property when t is nil, is
+// written as an escaped JSON string.
+func jsonObjectMember(t reflect.Type, key, value string) string {
+	// Marshaling a string can't fail.
+	k, _ := json.Marshal(key)
+	if pt := objectPropertyType(t, key); pt != nil {
+		for pt.Kind() == reflect.Pointer {
+			pt = pt.Elem()
+		}
+		// A type which unmarshals itself may expect a string, as it always got.
+		ptr := reflect.PointerTo(pt)
+		if ptr.Implements(reflect.TypeFor[json.Unmarshaler]()) ||
+			ptr.Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
+			pt = reflect.TypeFor[string]()
+		}
+		switch pt.Kind() {
+		case reflect.Bool:
+			if value == "true" || value == "false" {
+				return string(k) + ":" + value
+			}
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+			reflect.Float32, reflect.Float64:
+			// A single valid JSON value which starts like a number is one.
+			if value != "" && (value[0] == '-' || (value[0] >= '0' && value[0] <= '9')) && json.Valid([]byte(value)) {
+				return string(k) + ":" + value
+			}
+		}
+	}
+	v, _ := json.Marshal(value)
+	return string(k) + ":" + string(v)
+}
+
+// objectPropertyType returns the type a JSON object member named key
+// unmarshals into, within an object of type t, or nil if it can't tell. Like
+// encoding/json, it prefers a field whose name matches exactly over one which
+// matches regardless of case.
+func objectPropertyType(t reflect.Type, key string) reflect.Type {
+	if t == nil {
+		return nil
+	}
+	switch t.Kind() {
+	case reflect.Map:
+		return t.Elem()
+	case reflect.Struct:
+		var folded reflect.Type
+		for i := range t.NumField() {
+			f := t.Field(i)
+			if !f.IsExported() || f.Anonymous || f.Tag.Get("json") == "-" {
+				continue
+			}
+			ft := f.Type
+			// A ",string" field reads its number or boolean from a JSON string.
+			if _, opts, _ := strings.Cut(f.Tag.Get("json"), ","); slices.Contains(strings.Split(opts, ","), "string") {
+				ft = reflect.TypeFor[string]()
+			}
+			name := getFieldName(f)
+			if name == key {
+				return ft
+			}
+			if folded == nil && strings.EqualFold(name, key) {
+				folded = ft
+			}
+		}
+		return folded
 	}
 	return nil
 }
