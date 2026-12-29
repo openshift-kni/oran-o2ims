@@ -1,5 +1,5 @@
 # Build stage
-FROM registry.redhat.io/openshift/golang-builder:golang-builder-v1.25-rhel9@sha256:ba5f848e704b3e72ec421846b31899afcc0e41814222d6193658eca4f20aacc9 AS builder
+FROM registry.redhat.io/openshift/golang-builder:golang-builder-v1.25-rhel9@sha256:fde26895dc7137ca3cfe553d31836ad9926911f1e73f81f398e5f843060ba7ba AS builder
 
 WORKDIR /app
 COPY . .
