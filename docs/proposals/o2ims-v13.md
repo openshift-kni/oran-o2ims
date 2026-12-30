@@ -2,7 +2,7 @@
 
 ```yaml
 title: o2ims-v13
-version: "3.17"
+version: "3.18"
 authors:
   - @rauherna
 reviewers:
@@ -619,18 +619,47 @@ and failure behavior.
 | 1. Detect the change | Cluster and resources LIST at startup and WATCH subsequent edits. The Reflector restarts a closed watch and relists when needed. Publish only a validated document; an invalid edit does not proceed to stages 2–4. |
 | 2. Reconcile catalogs | Serialize writers. Apply all code changes from a ConfigMap revision in one transaction per service; retain per-type rule writes. A standard-only edit needs no definition write. Retry a failed revision as a whole. |
 | 3. Invalidate REST cache | After stage 2, invalidate the cluster or inventory REST dictionary cache. This marks it stale; the next dictionary GET loads the updated data. |
-| 4. Refresh the alarms pod | After a ConfigMap revision changes dictionary responses, cluster or resources sends one private request identifying which service's dictionaries to refetch. The alarms pod installs new lookup maps; failures retain the prior maps and are retried. |
+| 4. Refresh the alarms pod | After a ConfigMap revision changes dictionary responses, cluster or resources requests a source-specific refresh. That source's existing `Sync` loop handles queued refreshes and hourly fetches sequentially; failures retain the prior map and are retried. |
 
 After a service applies a ConfigMap revision and invalidates its REST
-dictionary cache, send one refresh request identifying `cluster` or
-`inventory` if dictionary responses changed. Do not signal after a rolled-back
-transaction. The alarms pod then refetches that service's dictionaries. Cluster
-and inventory may apply the revision at different times because their
-transactions are independent.
-Coalesce overlapping refresh requests for the same service. Retry failed
-requests; the existing hourly alarms fetch remains a recovery path. Resources
-releases its catalog mutex before making the HTTP refresh call, so a slow call
-does not delay later catalog reconciliations.
+dictionary cache, send one private refresh POST identifying `cluster` or
+`inventory` if dictionary responses changed. Do not send the POST after a
+rolled-back transaction. Cluster and inventory may apply the revision at
+different times because their transactions are independent. The POST carries
+only the source, not a ConfigMap revision; no order across the two sources is
+required.
+
+The alarms pod already runs a `Sync` goroutine for each infrastructure client:
+one for `cluster` and one for `inventory`. Extend each loop to wait for either
+its hourly timer or a request to refetch. The private HTTP handler records
+that request for the named source and returns `202 Accepted`. Represent the
+pending request with a buffered Go `chan struct{}` of capacity one: its empty
+value carries no HTTP body, revision, or dictionary data. The handler sends
+without blocking; if a request is already pending, another POST can share it.
+A POST received during `FetchAll` leaves another pass pending. That pass reads
+current REST data when it starts. For example, if a fetch read the old catalog
+and another POST arrives after a new revision is applied, the pending fetch
+then reads and publishes the new catalog. Retry failed refreshes with backoff
+without losing pending work. The hourly timer remains a recovery path. No
+additional goroutine is needed. Resources releases its
+catalog mutex before making the HTTP refresh call, so a slow call does not
+delay later catalog reconciliations.
+
+After the startup `FetchAll`, which completes before the alarms HTTP server
+starts, each source's `Sync` loop performs its full fetches one at a time:
+REST reads, map construction, and publication finish before it handles another
+hourly tick or refresh request. This prevents an older hourly fetch from
+publishing after a completed refresh without a separate fetch mutex. Keep the
+existing map mutex for map access; do not hold it over the whole REST fetch.
+Cluster and inventory loops remain independent. Both clients must bound their
+REST requests and publish replacement maps only after a complete, successful
+fetch; a failure leaves the previous maps intact. Cluster's full-fetch list
+calls already have timeouts and return errors before map replacement.
+Inventory's resource-type list has a timeout, but its per-type dictionary GETs
+need one. Inventory `FetchAll` must also return an error on a required
+dictionary fetch failure instead of skipping that type and publishing a
+partial map. Timeouts prevent a stalled fetch from blocking later refreshes
+indefinitely.
 
 Implementation note: Use the project's existing logging conventions to record
 when each stage succeeds or fails, so a ConfigMap edit can be traced through
@@ -676,16 +705,19 @@ normally trigger that load unless another API client makes a GET first. If
 loading fails, the proposed refresh must retry rather than publish a partial
 map.
 
-Stage 4 proposes `POST /internal/v1/alarm-catalog/refresh` in the alarms
-service's internal API overlay. The request identifies whether to refetch
+Stage 4 proposes an asynchronous private
+`POST /internal/v1/alarm-catalog/refresh` in the alarms service's internal API
+overlay. The request identifies whether to refetch
 `cluster` or `inventory` dictionaries. Cluster and resources use one shared
 lightweight HTTP sender with the existing service URL, TLS transport, and
 audience-scoped token helpers; authorize only their service accounts on this
-route. The endpoint queues a refresh through the alarms pod's existing REST
-clients, and its worker retries failed fetches. A required inventory
-dictionary fetch failure must return an error rather than publish a partial
-map. Startup and hourly fetches remain recovery paths. The refresh itself
-does not rewrite existing `alarm_event_record` rows.
+route. The endpoint records a pending refresh and returns `202 Accepted` when
+that source has work queued; the response does not mean a mapping was applied.
+The source's existing `Sync` loop uses the REST client and treats the
+refresh as successful only after the serialized `FetchAll` publishes the full
+map. It retries failed fetches. Startup and hourly fetches remain recovery
+paths. The refresh itself does not rewrite existing
+`alarm_event_record` rows.
 
 ##### 5.2.1.5 Dictionary REST contract
 
@@ -1353,8 +1385,8 @@ event UUIDs.
 | Catalog reconciliation | Reuse the cluster collector loop and share one resources mutex across catalog write paths. Apply ConfigMap code changes in one transaction per service, preserve definition IDs, and retry a failed revision as a whole. Normal rule collection retains per-type writes. See [ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation). |
 | Dictionary REST | Extend the shared OpenAPI schema with `probableCauses`, `ProbableCause`, and `StandardReference`; regenerate clients. Build all six dictionary GET responses from persisted codes and the registry, without new Cluster or Inventory columns. |
 | Event conversion and database | Cache the code beside each definition ID, derive `probableCauseId` with the fixed code-only UUIDv5 namespace, and use the nonzero Indeterminate UUID on every lookup miss. Tighten the existing alarms database baseline to reject NULL and zero cause IDs. |
-| Cache propagation | Invalidate Cluster and Inventory REST dictionary caches after their respective ConfigMap revisions are applied. Add the private, source-specific alarms refresh endpoint and sender; retry failed GETs without replacing a valid alarms map with a partial one. Keep the hourly fetch as recovery. See [ConfigMap change propagation](#5214-configmap-change-propagation). |
-| Unit tests | Use fake clients, mocked repositories, and `httptest` for validation, conversion, UUID fallback, transaction rollback, cache ordering, and failed-fetch retention. Verify interleaved rule and ConfigMap changes converge to the newer revision. |
+| Cache propagation | After REST cache invalidation, request an alarms refresh. Route it into the source's existing `Sync` loop alongside the hourly timer; retain prior maps on failure and retry. See [ConfigMap change propagation](#5214-configmap-change-propagation). |
+| Unit tests | Use fake clients, mocked repositories, and `httptest` for validation, conversion, UUID fallback, and transaction rollback. |
 | Envtest | Verify ConfigMap LIST/WATCH and reconciliation behavior where fake clients cannot establish API-server event semantics. |
 
 ### Ordering Rationale
@@ -1467,6 +1499,7 @@ PR 5's unit and envtest scope is listed above.
 | 3.15 | Accept M-14 historical-resolution limit | Refresh caches without backfilling stored events or replaying notifications; document that older cause IDs may no longer resolve through current dictionaries after mapping changes. |
 | 3.16 | Return M-14 to one ConfigMap | Supersede the two-object design in 3.9–3.12: combine the cause registry and alert mappings under one YAML payload and one schema; retain per-type reconciliation and cache propagation. |
 | 3.17 | Apply ConfigMap revisions atomically per service | Keep per-type writes for normal rule collection; apply all definition-code changes from one ConfigMap revision in one transaction per service. Replace per-type progress tracking with one applied revision per service. |
+| 3.18 | Serialize alarms map publishers | Reuse each source's existing `Sync` goroutine for queued refreshes and hourly fetches so an older result cannot replace a completed refresh. |
 
 ---
 
