@@ -2,7 +2,7 @@
 
 ```yaml
 title: o2ims-v13
-version: "3.14"
+version: "3.17"
 authors:
   - @rauherna
 reviewers:
@@ -10,7 +10,7 @@ reviewers:
 approvers:
   - TBD
 creation-date: 2026-09-21
-last-updated: 2026-12-14
+last-updated: 2026-12-30
 change-history: "#appendix-b-document-version-history"
 ```
 
@@ -378,9 +378,9 @@ a cause).
 | Packaging | Maintain one source manifest under `config/`, include it in `config/default`, and generate it in the OLM bundle. OLM owns the complete payload. |
 | Validation | Use one shared loader and one embedded schema for the YAML document. Cross-check mapping codes against its cause registry. |
 | Loading and permissions | Cluster and resources maintain a validated snapshot from a named ConfigMap LIST/WATCH. Add namespaced `list` and `watch` Roles and bindings under `config/rbac/`; verify the generated CSV permissions. |
-| Catalog and REST refresh | Serialize catalog writes in the cluster collector loop and with one shared mutex in resources. Reconcile affected types with retry, then invalidate REST dictionary caches so the next GET loads updated data. Track desired and applied revisions. |
+| Catalog and REST refresh | Serialize catalog writers. Apply ConfigMap code edits in one transaction per service; keep per-type writes for rule changes. After commit, publish metadata and invalidate REST caches. Retry failed revisions. |
 | Alarms pod and database | The alarms pod reads codes through dictionary REST, caches them with definition IDs, derives event UUIDs, and refreshes its maps when signaled after catalog changes. |
-| Developer tests | Use unit tests for strict YAML parsing, code references within the document, missing and empty mappings, last-valid-snapshot retention, and failed type retries; use envtest for ConfigMap LIST/WATCH semantics. |
+| Developer tests | Use unit tests for strict YAML parsing, code references within the document, missing and empty mappings, last-valid-snapshot retention, transaction rollback, and stale-write prevention; use envtest for ConfigMap LIST/WATCH semantics. |
 
 Keep one source manifest under `config/alarms/` named
 `probable-cause-mapping`. Include it through
@@ -461,11 +461,11 @@ The alarms pod does not watch this ConfigMap.
 
 Both services validate the complete document and mapping-code references on
 each changed resource version. A valid document becomes an immutable desired
-snapshot; an invalid or missing one leaves the last valid snapshot in use.
+snapshot; an invalid or missing one leaves the last applied snapshot in use.
 Without a valid startup snapshot, neither service writes cause-coded
 definitions. Use the valid ConfigMap's resource version to identify the desired
 update and report errors; it does not change `alarmDictionaryVersion`. Normal
-rule collection uses the snapshot without another Kubernetes GET. Both
+rule collection uses the applied snapshot without another Kubernetes GET. Both
 services use the same alert-name-to-code resolver for
 rule collection and ConfigMap reconciliation.
 
@@ -478,11 +478,12 @@ The handler validates the ConfigMap and signals a dedicated, coalescing
 `configChanged` channel. The existing `asyncChangeEvents` payload requires a
 database model and data-source UUID, so it must not carry the ConfigMap. The
 collector's main loop handles the signal alongside rule polling, Thanos sync,
-and new-NodeClusterType events. It captures one validated snapshot per pass;
-per-dictionary goroutines may share that snapshot, but the loop waits for all
-their writes and errors before handling another event. An edit during a pass
-queues another reconciliation. Load and validate the initial ConfigMap before
-the collector's first catalog sync; the Reflector handles subsequent edits.
+and new-NodeClusterType events. A ConfigMap edit that changes definition codes
+updates all affected rows in one cluster-database transaction; normal rule
+collection retains per-type writes.
+The loop finishes a pass before handling another event. An edit during a pass
+queues another reconciliation. Load and apply the initial ConfigMap before the
+collector's first catalog sync; the Reflector handles subsequent edits.
 
 ###### 5.2.1.3.2 Inventory service
 
@@ -492,11 +493,14 @@ The handler requests reconciliation directly rather than sending a ConfigMap
 through the hardware collector's `AsyncChangeEvents` channel. The existing
 PostgreSQL listener still handles only `resource_type_changed`; its startup
 sync, notification callback, and 15-minute catch-up remain separate goroutines.
-Each of those paths and the ConfigMap handler calls the same catalog
-reconciler. Under the one-pod-per-service assumption, one process-local mutex
-covers capture of the latest validated snapshot, catalog writes, database
-commit, and REST cache invalidation. Load and validate the initial ConfigMap
-before the listener's startup sync. No additional catalog worker is required.
+Each of those paths and the ConfigMap handler enters the same catalog-write
+boundary. Normal collection retains per-type transactions; a ConfigMap edit
+that changes definition codes updates all affected rows in one
+resources-database transaction. Under
+the one-pod-per-service assumption, one process-local mutex covers mapping
+selection, catalog writes, database commit, and REST cache invalidation. Load
+and apply the initial ConfigMap before the listener's startup sync. No
+additional catalog worker is required.
 
 These boundaries prevent a later normal collection from restoring an older
 code. Multiple writer pods would need cross-pod serialization or a database
@@ -504,79 +508,88 @@ revision check.
 
 ###### 5.2.1.3.3 Applying a ConfigMap revision
 
-The latest valid ConfigMap resource version identifies the update the services
-want to apply. In memory, track the last successfully applied resource version
-for each affected `NodeClusterType` or `ResourceType` UUID. No new database
-column or content digest is required. On restart, reconcile the current
-ConfigMap against all stored types because this progress map was lost.
-A type reaches the desired revision only after its required definition
-changes commit, its matching standard metadata is published, and its REST
-dictionary cache is invalidated. A description or standard-reference edit may
-change only the published metadata and dictionary response, without updating
-definition rows. Invalidating a cache does not eagerly rebuild it: the next
-dictionary GET loads the committed rows and applied metadata.
+The latest valid ConfigMap resource version identifies the desired update.
+Each service tracks one applied resource version and its immutable mapping and
+`standard` snapshot in memory. No per-type progress map, database column, or
+content digest is required. On restart, reconcile the current ConfigMap with
+stored definitions before treating its revision as applied.
 
-For example, suppose a ConfigMap edit changes `BaremetalFanHealth` from code
-`"321"` to `"0"`, and two resource types have that alert in their dictionaries.
-If reconciliation succeeds for the first type but fails for the second, record
-the new resource version for the first type only. Its dictionary may expose
-code `"0"` while the second still exposes `"321"`. Retry the second type; report the
-ConfigMap revision as fully applied only when both succeed. This is targeted
-reconciliation, not an atomic switch across types or services. The same rule
-applies independently to node cluster types.
+For a mapping edit or startup reconciliation, resolve the desired code for
+each stored definition from the new mapping. A name absent from
+`mapping.alertMappings` resolves to the schema's fixed default, `"0"`; thus
+removing an entry changes its existing definitions to `"0"`. Compare each
+desired code with the stored code and update only rows that differ. Existing
+definitions supply their alert names, so no PrometheusRule fetch is needed.
+Under the service's catalog lock, update all differing `alarm_definition` rows
+in one transaction in that service's database. Include shared Thanos
+definitions in the cluster transaction and preserve every
+`alarm_definition_id`. Commit only if every update succeeds; otherwise roll
+back the entire revision. Normal rule collection keeps its per-type writes.
 
-Keep REST-serving cause metadata tied to each type's applied catalog revision.
-A dictionary GET must not combine a pending `standard` section with definition
-codes from an earlier revision. Until a type is reconciled, serve its last
-applied dictionary or return a temporary error rather than an incomplete
-`probableCauses` list.
+For example, suppose a ConfigMap edit removes the `BaremetalFanHealth` mapping
+that supplied code `"321"`, and two resource types have that alert in their
+dictionaries. The new mapping resolves both to the default code `"0"`. Both
+rows change to `"0"` in the resources transaction, or both retain `"321"`
+if it rolls back. The cluster service applies the same rule in its own
+database. The transaction is atomic within one service, not across both
+services or the alarms pod's cache.
 
-The previous REST cache is not an input to the new dictionary. On a mapping
-edit, commit the affected `alarm_definition` codes, publish the matching
-per-type applied `standard` snapshot, and then invalidate the REST cache. On a
-standard-only edit, publish the new applied metadata and invalidate without a
-definition-row write. The next dictionary GET rebuilds the response from the
-committed catalog rows and each type's applied standard metadata. The alarms
-pod's later GET triggers this load if no other client has done so.
+After commit, publish the matching `standard` snapshot, invalidate the REST
+dictionary cache, and record the applied resource version while holding the
+same lock. A standard-only edit publishes the new snapshot and invalidates the
+cache under that lock without updating definition rows. Normal rule collection
+fetches rules outside the lock, then selects codes from the applied snapshot
+and writes under the lock; it cannot restore a code from an older revision.
+
+The previous REST cache is not an input to the new dictionary. Invalidation
+does not eagerly rebuild it: the next dictionary GET loads committed rows and
+the applied `standard` metadata. The alarms pod's later GET triggers this load
+if no other client has done so.
 
 A cold or expired cache can also reload while catalog reconciliation runs.
 Coordinate all dictionary GET handlers with catalog writes using a
-service-level lock: acquire it before `AlarmDicts.Get`, and hold it for catalog
-commit, applied-snapshot publication, and `AlarmDicts.Invalidate`. Acquire the
-service lock before the cache entry's internal lock in both paths. The cluster
-collector loop still serializes its writes; this lock also coordinates them
-with REST reads. Resources uses its proposed catalog mutex for both purposes.
-Thus a loader does not overlap an M-14 catalog write and uses matching applied
-metadata, or returns a temporary error; it never rebuilds from the old cache.
+service-level lock: acquire it before `AlarmDicts.Get`, and hold it through the
+ConfigMap transaction, applied-snapshot publication, and
+`AlarmDicts.Invalidate`. Acquire the service lock before the cache entry's
+internal lock in both paths. The cluster collector loop still serializes its
+writes; this lock also coordinates them with REST reads. Resources uses its
+proposed catalog mutex for both purposes. A GET therefore uses committed codes
+and matching applied metadata, never a pending `standard` section.
 
 ###### 5.2.1.3.4 Retries and invalid configuration
 
-Both services retry failed type reconciliations with backoff without waiting
-for another ConfigMap event. Each retry enters the same serialization boundary
-and uses the latest valid desired snapshot, so a newer valid edit supersedes
-pending work.
+Both services retry a failed ConfigMap revision as a whole with backoff,
+without waiting for another ConfigMap event. A failed transaction rolls back;
+the service retains its last applied snapshot and REST cache and does not
+signal the alarms pod. Each retry enters the same serialization boundary and
+uses the latest valid desired snapshot, so a newer valid edit supersedes
+pending work. If the service exits after commit but before cache invalidation,
+startup reconciliation reapplies the current document idempotently. A failed
+post-commit signal is retried separately; it does not roll back the database.
 
 The Reflector handles watch restarts and relisting. Catalog retries handle
 failed writes.
 
 A single ConfigMap update makes its `standard` and `mapping` sections visible
-together. On an invalid edit or deletion, a running pod keeps its last valid
+together. On an invalid edit or deletion, a running pod keeps its last applied
 snapshot and persisted catalog. It logs the ConfigMap name, available resource
 version, and error at a bounded rate, then waits for a corrected watch event.
 The invalid document does not regenerate definitions, invalidate REST caches,
 or signal the alarms pod. Independent rule collection may continue with the
-retained valid snapshot.
+retained applied snapshot.
 
 At startup, if the ConfigMap or data key is missing or invalid, there is no
 last valid in-memory snapshot. The service logs the error; the Reflector
 retries failed LIST/WATCH calls and observes later creation or correction
 events. It retains its persisted catalog, does not assign fallback codes from
 invalid configuration, and keeps unrelated REST operations available. Once a
-valid document is read, it reconciles affected types, invalidates REST caches,
-and signals the alarms pod. An invalid document alone does not change Pod
-readiness; M-14 adds no readiness probe. Without a valid snapshot, a dictionary
-GET cannot construct the required cause descriptions and reference; it returns
-a temporary error until a valid document is loaded.
+valid document is read, it reconciles existing definitions in one transaction
+if codes need updating, publishes the applied snapshot, and invalidates the
+REST cache. It signals the alarms pod if dictionary responses changed. An
+invalid document alone does not change Pod readiness; M-14 adds no readiness
+probe. Without an applied snapshot, a dictionary GET cannot construct the
+required cause descriptions and reference; it returns a temporary error until
+a valid document is applied.
 
 ##### 5.2.1.4 ConfigMap change propagation
 
@@ -604,20 +617,20 @@ and failure behavior.
 | Stage | Proposed changes |
 |-------|------------------|
 | 1. Detect the change | Cluster and resources LIST at startup and WATCH subsequent edits. The Reflector restarts a closed watch and relists when needed. Publish only a validated document; an invalid edit does not proceed to stages 2–4. |
-| 2. Reconcile catalogs | The cluster loop and resources mutex serialize catalog writes using one captured ConfigMap revision. A mapping edit may change definition codes; a standard edit may change dictionary metadata without definition writes. Retry failed types. |
+| 2. Reconcile catalogs | Serialize writers. Apply all code changes from a ConfigMap revision in one transaction per service; retain per-type rule writes. A standard-only edit needs no definition write. Retry a failed revision as a whole. |
 | 3. Invalidate REST cache | After stage 2, invalidate the cluster or inventory REST dictionary cache. This marks it stale; the next dictionary GET loads the updated data. |
-| 4. Refresh the alarms pod | After a pass changes dictionaries, cluster or resources sends one private request identifying which service's dictionaries to refetch. The alarms pod installs new lookup maps; failures retain the prior maps and are retried. |
+| 4. Refresh the alarms pod | After a ConfigMap revision changes dictionary responses, cluster or resources sends one private request identifying which service's dictionaries to refetch. The alarms pod installs new lookup maps; failures retain the prior maps and are retried. |
 
-After a reconciliation pass commits successful type updates and invalidates its
-REST dictionary cache, send one refresh request identifying `cluster` or
-`inventory`, not one request per type. The alarms pod then refetches that
-service's dictionaries. If some types fail, the fetched dictionaries may have
-different applied revisions. Retry those types and request another refresh
-only after a later pass changes their dictionaries. Coalesce overlapping
-refresh requests for the same service. Retry failed requests; the existing
-hourly alarms fetch remains a recovery path. Resources releases its catalog
-mutex before making the HTTP refresh call, so a slow call does not delay later
-catalog reconciliations.
+After a service applies a ConfigMap revision and invalidates its REST
+dictionary cache, send one refresh request identifying `cluster` or
+`inventory` if dictionary responses changed. Do not signal after a rolled-back
+transaction. The alarms pod then refetches that service's dictionaries. Cluster
+and inventory may apply the revision at different times because their
+transactions are independent.
+Coalesce overlapping refresh requests for the same service. Retry failed
+requests; the existing hourly alarms fetch remains a recovery path. Resources
+releases its catalog mutex before making the HTTP refresh call, so a slow call
+does not delay later catalog reconciliations.
 
 Implementation note: Use the project's existing logging conventions to record
 when each stage succeeds or fails, so a ConfigMap edit can be traced through
@@ -632,7 +645,7 @@ validation before stage 2.
 
 Severity still distinguishes definitions and live alerts, but no longer
 selects a cause code. Update affected rows by `alarm_definition_id` so their
-IDs remain stable, including shared Thanos rows. The targeted reconciliation
+IDs remain stable, including shared Thanos rows. The ConfigMap reconciliation
 must return write failures for retry; the current cluster collector logs and
 swallows some per-dictionary errors and cannot be reused unchanged for this
 step.
@@ -1336,12 +1349,12 @@ event UUIDs.
 | Item | Change |
 |------|--------|
 | ConfigMap and RBAC | Bundle the one OLM-owned probable-cause ConfigMap. Grant cluster and resources named ConfigMap `list` and `watch` access. |
-| Validation and loading | Embed one payload schema, validate the whole document and its code references, and retry invalid updates without replacing the last valid snapshot. |
-| Catalog reconciliation | Reuse the cluster collector loop and share one resources mutex across catalog write paths. Use one validated snapshot, preserve definition IDs, retry failures, and build dictionary causes. See [ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation). |
+| Validation and loading | Embed one payload schema, validate the whole document and its code references, and retain the last applied snapshot until an invalid update is corrected. |
+| Catalog reconciliation | Reuse the cluster collector loop and share one resources mutex across catalog write paths. Apply ConfigMap code changes in one transaction per service, preserve definition IDs, and retry a failed revision as a whole. Normal rule collection retains per-type writes. See [ConfigMap watches and reconciliation](#5213-configmap-watches-and-reconciliation). |
 | Dictionary REST | Extend the shared OpenAPI schema with `probableCauses`, `ProbableCause`, and `StandardReference`; regenerate clients. Build all six dictionary GET responses from persisted codes and the registry, without new Cluster or Inventory columns. |
 | Event conversion and database | Cache the code beside each definition ID, derive `probableCauseId` with the fixed code-only UUIDv5 namespace, and use the nonzero Indeterminate UUID on every lookup miss. Tighten the existing alarms database baseline to reject NULL and zero cause IDs. |
-| Cache propagation | Invalidate affected Cluster and Inventory REST dictionaries after reconciliation. Add the private, source-specific alarms refresh endpoint and sender; retry failed GETs without replacing a valid alarms map with a partial one. Keep the hourly fetch as recovery. See [ConfigMap change propagation](#5214-configmap-change-propagation). |
-| Unit tests | Use fake clients, mocked repositories, and `httptest` for validation, conversion, UUID fallback, cache ordering, and failed-fetch retention. Verify interleaved rule and ConfigMap changes converge to the newer revision. |
+| Cache propagation | Invalidate Cluster and Inventory REST dictionary caches after their respective ConfigMap revisions are applied. Add the private, source-specific alarms refresh endpoint and sender; retry failed GETs without replacing a valid alarms map with a partial one. Keep the hourly fetch as recovery. See [ConfigMap change propagation](#5214-configmap-change-propagation). |
+| Unit tests | Use fake clients, mocked repositories, and `httptest` for validation, conversion, UUID fallback, transaction rollback, cache ordering, and failed-fetch retention. Verify interleaved rule and ConfigMap changes converge to the newer revision. |
 | Envtest | Verify ConfigMap LIST/WATCH and reconciliation behavior where fake clients cannot establish API-server event semantics. |
 
 ### Ordering Rationale
@@ -1453,6 +1466,7 @@ PR 5's unit and envtest scope is listed above.
 | 3.14 | Clarify M-14 dictionary REST contract | Identify the implementation-defined code field, the required deduplicated per-dictionary cause list, both exposed routes, and the shared OpenAPI types. |
 | 3.15 | Accept M-14 historical-resolution limit | Refresh caches without backfilling stored events or replaying notifications; document that older cause IDs may no longer resolve through current dictionaries after mapping changes. |
 | 3.16 | Return M-14 to one ConfigMap | Supersede the two-object design in 3.9–3.12: combine the cause registry and alert mappings under one YAML payload and one schema; retain per-type reconciliation and cache propagation. |
+| 3.17 | Apply ConfigMap revisions atomically per service | Keep per-type writes for normal rule collection; apply all definition-code changes from one ConfigMap revision in one transaction per service. Replace per-type progress tracking with one applied revision per service. |
 
 ---
 
