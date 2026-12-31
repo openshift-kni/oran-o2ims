@@ -307,7 +307,6 @@ data:
         V6SubnetAllocationThresholdExceeded: '343'
         ViolatedPolicyReport: '715'
         VolumeAttributesClassParameterMismatch: '307'
-        Watchdog: '0'
         etcdDatabaseHighFragmentationRatio: '343'
         etcdDatabaseQuotaLowSpace: '343'
         etcdExcessiveDatabaseGrowth: '343'
