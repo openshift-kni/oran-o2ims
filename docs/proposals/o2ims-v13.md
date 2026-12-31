@@ -764,6 +764,9 @@ copy the entire cause registry into every dictionary. Every definition code
 must have a matching entry in its dictionary's list. The list describes the
 causes this implementation may assign to alarm events for that dictionary;
 the per-definition extension links an alarm kind to one of those causes.
+A client can derive the UUID for any listed code using the
+[published cause-ID rule](#5216-event-identity-storage-and-coverage) and match
+it to an event's `probableCauseId`.
 
 | Example dictionary | Codes on its definitions | Codes in `probableCauses` |
 |--------------------|--------------------------|---------------------------|
@@ -804,12 +807,42 @@ and their clients from the changed schema.
 ##### 5.2.1.6 Event identity, storage, and coverage
 
 **`probableCauseId` identity — derived from the code alone.** `ProbableCause`
-uses a String `probableCauseCode`, while the event stores a UUID. Define a
-fixed, committed namespace constant and compute
-`probableCauseId = UUIDv5(oranProbableCauseNamespace, probableCauseCode)`.
-The input is the canonical decimal code string only, never a dictionary,
-cluster, O-Cloud, or severity. Code `"0"` yields a stable, nonzero fallback
-UUID that the alarms pod can calculate without a dictionary lookup.
+uses a String `probableCauseCode`, while this implementation exposes a UUID
+for the event's `probableCauseId`. Derive the project namespace `N` from the
+fixed name `"oran-o2ims-cause-codes"` and the
+[RFC 9562 DNS namespace](https://www.rfc-editor.org/rfc/rfc9562.html#section-6.6),
+then derive the cause ID from `N`:
+
+```text
+N = UUIDv5(6ba7b810-9dad-11d1-80b4-00c04fd430c8,
+           UTF-8("oran-o2ims-cause-codes"))
+probableCauseId = UUIDv5(N, UTF-8(probableCauseCode))
+```
+
+Both calculations follow
+[RFC 9562 §5.5](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.5).
+In Go, use `uuid.NewSHA1(uuid.NameSpaceDNS, []byte("oran-o2ims-cause-codes"))`
+to calculate `N`, then `uuid.NewSHA1(N, []byte(probableCauseCode))` for the ID.
+The resulting `N` is `e947da66-67cb-57ac-899f-356c61359ada`; this value is
+published for clients to verify their implementation, not hardcoded as an
+independent input. The name is a fixed project-wide identifier, independent of
+the Kubernetes namespace where the operator runs.
+The input is the canonical decimal code string validated by the
+[ConfigMap schema](o2ims-v13-assets/probable-cause-mapping.schema.yaml): `"0"`
+or a nonzero decimal number without leading zeros. No dictionary, cluster,
+O-Cloud, alert name, severity, or ConfigMap revision enters the calculation.
+For interoperability, these are test vectors:
+
+| `probableCauseCode` | `probableCauseId` |
+|---------------------|-------------------|
+| `"0"` | `072258c1-4f89-591e-a802-0dde206ea106` |
+| `"321"` | `96416283-1bf5-51ea-92c1-3e05c01692b7` |
+
+Code `"0"` yields a stable, nonzero fallback UUID that the alarms pod can
+calculate without a dictionary lookup. The namespace name and derivation
+rule are fixed public contract values; clients can calculate the ID from a
+dictionary's `probableCauseCode` without an additional REST field. V13 does
+not prescribe this UUIDv5 derivation.
 
 **Effect of a valid ConfigMap change.** Cluster and resources reconcile the
 catalog from the document's `mapping` and `standard` sections. After those
