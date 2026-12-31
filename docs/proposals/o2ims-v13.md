@@ -563,9 +563,17 @@ without waiting for another ConfigMap event. A failed transaction rolls back;
 the service retains its last applied snapshot and REST cache and does not
 signal the alarms pod. Each retry enters the same serialization boundary and
 uses the latest valid desired snapshot, so a newer valid edit supersedes
-pending work. If the service exits after commit but before cache invalidation,
-startup reconciliation reapplies the current document idempotently. A failed
-post-commit signal is retried separately; it does not roll back the database.
+pending work.
+
+- If the service exits after commit but before cache invalidation, startup
+  reconciliation reapplies the current document idempotently and invalidates
+  the REST cache.
+- If the service exits before sending or completing the alarms refresh signal,
+  its next successful startup reconciliation sends a new one even when no
+  definition row changes. A failed post-commit signal is retried separately
+  while the service runs; it does not roll back the database. No pending signal
+  needs to be persisted: startup reissues the idempotent refresh, and the
+  alarms pod's hourly fetch remains a fallback.
 
 The Reflector handles watch restarts and relisting. Catalog retries handle
 failed writes.
@@ -585,8 +593,9 @@ events. It retains its persisted catalog, does not assign fallback codes from
 invalid configuration, and keeps unrelated REST operations available. Once a
 valid document is read, it reconciles existing definitions in one transaction
 if codes need updating, publishes the applied snapshot, and invalidates the
-REST cache. It signals the alarms pod if dictionary responses changed. An
-invalid document alone does not change Pod readiness; M-14 adds no readiness
+REST cache. It requests an alarms refresh after every successful startup
+reconciliation, even if no definition rows changed. An invalid document alone
+does not change Pod readiness; M-14 adds no readiness
 probe. Without an applied snapshot, a dictionary GET cannot construct the
 required cause descriptions and reference; it returns a temporary error until
 a valid document is applied.
@@ -619,12 +628,15 @@ and failure behavior.
 | 1. Detect the change | Cluster and resources LIST at startup and WATCH subsequent edits. The Reflector restarts a closed watch and relists when needed. Publish only a validated document; an invalid edit does not proceed to stages 2–4. |
 | 2. Reconcile catalogs | Serialize writers. Apply all code changes from a ConfigMap revision in one transaction per service; retain per-type rule writes. A standard-only edit needs no definition write. Retry a failed revision as a whole. |
 | 3. Invalidate REST cache | After stage 2, invalidate the cluster or inventory REST dictionary cache. This marks it stale; the next dictionary GET loads the updated data. |
-| 4. Refresh the alarms pod | After a ConfigMap revision changes dictionary responses, cluster or resources requests a source-specific refresh. That source's existing `Sync` loop handles queued refreshes and hourly fetches sequentially; failures retain the prior map and are retried. |
+| 4. Refresh the alarms pod | Request a source-specific refresh after every successful startup reconciliation, even with no row changes, and after later dictionary changes. The source's `Sync` loop serializes refreshes and hourly fetches and retries failures. |
 
 After a service applies a ConfigMap revision and invalidates its REST
 dictionary cache, send one private refresh POST identifying `cluster` or
-`inventory` if dictionary responses changed. Do not send the POST after a
-rolled-back transaction. Cluster and inventory may apply the revision at
+`inventory` if dictionary responses changed. Also send one after every
+successful startup reconciliation, regardless of row changes: a previous
+process may have committed the catalog but exited before signaling. Do not
+send the POST after a rolled-back transaction. Cluster and inventory may apply
+the revision at
 different times because their transactions are independent. The POST carries
 only the source, not a ConfigMap revision; no order across the two sources is
 required.
