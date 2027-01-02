@@ -9,7 +9,6 @@ package resources
 import (
 	"embed"
 	"fmt"
-	"os"
 
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	ctlrutils "github.com/openshift-kni/oran-o2ims/internal/controllers/utils"
@@ -25,16 +24,8 @@ func StartResourcesMigration() error {
 	if err != nil {
 		return fmt.Errorf("failed to create migrations source: %w", err)
 	}
-
-	password, exists := os.LookupEnv(ctlrutils.ResourcesPasswordEnvName)
-	if !exists {
-		return fmt.Errorf("missing %s environment variable", ctlrutils.ResourcesPasswordEnvName)
-	}
-
-	err = db.StartMigration(db.GetPgConfig(username, password, database), driver)
-	if err != nil {
+	if err := db.MigrateFromEnv(ctlrutils.ResourcesPasswordEnvName, username, database, driver); err != nil {
 		return fmt.Errorf("failed to start migrations: %w", err)
 	}
-
 	return nil
 }

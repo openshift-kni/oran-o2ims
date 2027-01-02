@@ -13,14 +13,10 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"os/signal"
-	"runtime/debug"
-
-	"syscall"
 	"time"
 
-	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -37,278 +33,165 @@ import (
 	"github.com/openshift-kni/oran-o2ims/internal/service/alarms/internal/serviceconfig"
 	common "github.com/openshift-kni/oran-o2ims/internal/service/common/api"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/api/middleware"
-	"github.com/openshift-kni/oran-o2ims/internal/service/common/auth"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/clients/k8s"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/db"
-	"github.com/openshift-kni/oran-o2ims/internal/service/common/metrics"
 	"github.com/openshift-kni/oran-o2ims/internal/service/common/notifier"
+	commonserver "github.com/openshift-kni/oran-o2ims/internal/service/common/server"
 )
 
 // Alarm server config values
 const (
-	readTimeout  = 5 * time.Second
-	writeTimeout = 10 * time.Second
-	idleTimeout  = 120 * time.Second
-
 	username = "alarms"
 	database = "alarms"
 )
 
 func wrapAlarmHandler(inner http.Handler) http.Handler {
-	return middleware.ChainHandlers(inner,
-		middleware.ErrorJsonifier(),
-		middleware.TrailingSlashStripper(),
-		middleware.VersionHeader(
-			api.CurrentVersion,
-			constants.O2IMSMonitoringBaseURL,
-			constants.O2IMSMonitoringAPIPath+"/api_versions",
-		),
-	)
+	return commonserver.WrapHandler(inner, api.CurrentVersion, constants.O2IMSMonitoringBaseURL, constants.O2IMSMonitoringAPIPath)
 }
 
 // Serve start alarms server
 func Serve(config *api.AlarmsServerConfig) error {
-	slog.Info("Starting Alarm server")
-	auth.ServiceName = "alarms-server"
-
-	// Get and validate the openapi spec file
 	swagger, err := generated.GetSwagger()
 	if err != nil {
 		return fmt.Errorf("failed to get swagger: %w", err)
 	}
-	if err := swagger.Validate(context.Background(),
-		openapi3.EnableSchemaDefaultsValidation(), // Validate default values
-		openapi3.EnableSchemaFormatValidation(),   // Validate standard formats
-		openapi3.EnableSchemaPatternValidation(),  // Validate regex patterns
-		openapi3.EnableExamplesValidation(),       // Validate examples
-		openapi3.ProhibitExtensionsWithRef(),      // Prevent x- extension fields
-	); err != nil {
-		return fmt.Errorf("failed validate swagger: %w", err)
-	}
 
-	// Channel for shutdown signals
-	shutdown := make(chan os.Signal, 1)
-	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Recovery defer to print panic strace
-	defer func() {
-		if r := recover(); r != nil {
-			slog.ErrorContext(ctx, "something went wrong", slog.String("stacktrace", string(debug.Stack())))
-		}
-	}()
-
-	go func() {
-		sig := <-shutdown
-		slog.InfoContext(ctx, "Shutdown signal received", slog.Any("signal", sig))
-		cancel()
-	}()
-
-	password, exists := os.LookupEnv(ctlrutils.AlarmsPasswordEnvName)
-	if !exists {
-		return fmt.Errorf("missing %s environment variable", ctlrutils.AlarmsPasswordEnvName)
-	}
-
-	// Init DB client and alarm repository
-	pgConfig := db.GetPgConfig(username, password, database)
-	pool, err := db.NewPgxPool(ctx, pgConfig)
-	if err != nil {
-		return fmt.Errorf("failed to connected to DB: %w", err)
-	}
-	defer func() {
-		// Try to close the pool with a timeout
-		closeComplete := make(chan struct{})
-		go func() {
-			pool.Close()
-			close(closeComplete)
-		}()
-
-		// If there's panic during server init, DB pool.Close() may deadlock - handling this with timeout
-		// Wait for either close completion or timeout
-		select {
-		case <-closeComplete:
-			slog.InfoContext(ctx, "Closed DB connection")
-		case <-time.After(5 * time.Second):
-			slog.WarnContext(ctx, "DB connection close timed out")
-		}
-	}()
-	alarmRepository := &repo.AlarmsRepository{
-		Db: pool,
-	}
-
-	// Create a Kubernetes clientset for audience-scoped token requests
-	restConfig, err := rest.InClusterConfig()
-	if err != nil {
-		return fmt.Errorf("failed to get in-cluster config: %w", err)
-	}
-	clientset, err := kubernetes.NewForConfig(restConfig)
-	if err != nil {
-		return fmt.Errorf("failed to create kubernetes clientset: %w", err)
-	}
-
-	// Init infrastructure clients
-	infrastructureClients, err := infrastructure.Init(ctx, clientset)
-	if err != nil {
-		return fmt.Errorf("error setting up and collecting objects from infrastructure servers: %w", err)
-	}
-
-	// Parse global cloud id
-	var globalCloudID uuid.UUID
-	if config.GlobalCloudID != constants.DefaultOCloudID {
-		globalCloudID, err = uuid.Parse(config.GlobalCloudID)
-		if err != nil {
-			return fmt.Errorf("failed to parse global cloud id: %w", err)
-		}
-	}
-
-	// Init server
-	// Create the handler
-	alarmServer := api.AlarmsServer{
-		Config:           config,
-		GlobalCloudID:    globalCloudID,
-		AlarmsRepository: alarmRepository,
-		Infrastructure:   infrastructureClients,
-	}
-
-	// Create the OAuth client config
-	oauthConfig, err := config.CommonServerConfig.CreateOAuthConfig(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to create oauth client configuration for alarms subscribers: %w", err)
-	}
-
-	newNotifier := notifier.NewNotifier(
-		notifier_provider.NewSubscriptionStorageProvider(alarmRepository),
-		notifier_provider.NewNotificationStorageProvider(alarmRepository, globalCloudID),
-		notifier.NewClientFactory(oauthConfig),
+	var (
+		pool          *pgxpool.Pool
+		alarmServer   *api.AlarmsServer
+		strictHandler generated.ServerInterface
 	)
 
-	// Attribute needed when subscription event happens
-	alarmServer.SubscriptionEventHandler = newNotifier
+	err = commonserver.Serve(commonserver.Config{
+		ServiceName:   "alarms-server",
+		Swagger:       swagger,
+		Version:       api.CurrentVersion,
+		BaseURL:       constants.O2IMSMonitoringBaseURL,
+		APIPath:       constants.O2IMSMonitoringAPIPath,
+		Common:        &config.CommonServerConfig,
+		RecoverPanics: true,
+		Setup: func(ctx context.Context) error {
+			password, exists := os.LookupEnv(ctlrutils.AlarmsPasswordEnvName)
+			if !exists {
+				return fmt.Errorf("missing %s environment variable", ctlrutils.AlarmsPasswordEnvName)
+			}
 
-	// Start alarms notifier
-	alarmServer.Wg.Add(1)
-	go func() {
-		defer alarmServer.Wg.Done()
-		slog.InfoContext(ctx, "Starting alarms subs notifier")
-		if err := newNotifier.Run(ctx); err != nil {
-			slog.ErrorContext(ctx, "notifier error", slog.Any("error", err))
-		}
-	}()
+			var err error
+			pool, err = db.NewPgxPool(ctx, db.GetPgConfig(username, password, database))
+			if err != nil {
+				return fmt.Errorf("failed to connected to DB: %w", err)
+			}
+			alarmRepository := &repo.AlarmsRepository{Db: pool}
 
-	// Start listening for alarms events using pg listen/notify
-	alarmServer.Wg.Add(1)
-	go func() {
-		defer alarmServer.Wg.Done()
-		listener.ListenForAlarmsPgChannels(ctx, pool, newNotifier, globalCloudID)
-		slog.InfoContext(ctx, "Done listening to alarms pg channels")
-	}()
+			// Create a Kubernetes clientset for audience-scoped token requests
+			restConfig, err := rest.InClusterConfig()
+			if err != nil {
+				return fmt.Errorf("failed to get in-cluster config: %w", err)
+			}
+			clientset, err := kubernetes.NewForConfig(restConfig)
+			if err != nil {
+				return fmt.Errorf("failed to create kubernetes clientset: %w", err)
+			}
 
-	// Configure and start the in-process alarms events cleanup
-	if err := ConfigAlarmServerCleanup(ctx, &alarmServer); err != nil {
-		return fmt.Errorf("failed to configure and start alarms events cleanup: %w", err)
-	}
+			infrastructureClients, err := infrastructure.Init(ctx, clientset)
+			if err != nil {
+				return fmt.Errorf("error setting up and collecting objects from infrastructure servers: %w", err)
+			}
 
-	alarmServerStrictHandler := generated.NewStrictHandlerWithOptions(&alarmServer, nil,
-		generated.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc:  middleware.GetOranReqErrFunc(),
-			ResponseErrorHandlerFunc: middleware.GetOranRespErrFunc(),
+			var globalCloudID uuid.UUID
+			if config.GlobalCloudID != constants.DefaultOCloudID {
+				globalCloudID, err = uuid.Parse(config.GlobalCloudID)
+				if err != nil {
+					return fmt.Errorf("failed to parse global cloud id: %w", err)
+				}
+			}
+
+			alarmServer = &api.AlarmsServer{
+				Config:           config,
+				GlobalCloudID:    globalCloudID,
+				AlarmsRepository: alarmRepository,
+				Infrastructure:   infrastructureClients,
+			}
+
+			oauthConfig, err := config.CommonServerConfig.CreateOAuthConfig(ctx)
+			if err != nil {
+				return fmt.Errorf("failed to create oauth client configuration for alarms subscribers: %w", err)
+			}
+
+			newNotifier := notifier.NewNotifier(
+				notifier_provider.NewSubscriptionStorageProvider(alarmRepository),
+				notifier_provider.NewNotificationStorageProvider(alarmRepository, globalCloudID),
+				notifier.NewClientFactory(oauthConfig),
+			)
+			alarmServer.SubscriptionEventHandler = newNotifier
+
+			// Start the notifier and the outbox listener before anything can write
+			// alarm events (cleanup, initial alert sync), so the LISTEN is in place
+			// and no pg_notify is lost to the 15-minute catch-up loop.
+			alarmServer.Wg.Add(1)
+			go func() {
+				defer alarmServer.Wg.Done()
+				slog.InfoContext(ctx, "Starting alarms subs notifier")
+				if err := newNotifier.Run(ctx); err != nil {
+					slog.ErrorContext(ctx, "notifier error", slog.Any("error", err))
+				}
+			}()
+
+			alarmServer.Wg.Add(1)
+			go func() {
+				defer alarmServer.Wg.Done()
+				listener.ListenForAlarmsPgChannels(ctx, pool, newNotifier, globalCloudID)
+				slog.InfoContext(ctx, "Done listening to alarms pg channels")
+			}()
+
+			if err := ConfigAlarmServerCleanup(ctx, alarmServer); err != nil {
+				return fmt.Errorf("failed to configure and start alarms events cleanup: %w", err)
+			}
+
+			// Configure webhook and init DB with CaaS alerts using AM right before the server starts listening.
+			if err := startAlertmanager(ctx, alarmServer, clientset); err != nil {
+				return fmt.Errorf("failed to start alertmanager: %w", err)
+			}
+
+			strictHandler = generated.NewStrictHandlerWithOptions(alarmServer, nil,
+				generated.StrictHTTPServerOptions{
+					RequestErrorHandlerFunc:  middleware.GetOranReqErrFunc(),
+					ResponseErrorHandlerFunc: middleware.GetOranRespErrFunc(),
+				},
+			)
+			return nil
 		},
-	)
-
-	// Use the default logger (configured with context support in cmd/serve.go)
-	logger := slog.Default()
-	filterAdapter, err := middleware.NewFilterAdapterFromSwagger(logger, swagger)
-	if err != nil {
-		return fmt.Errorf("error creating filter filterAdapter: %w", err)
-	}
-
-	// Extract paths marked with x-allow-default-audience from the OpenAPI
-	// spec. These endpoints accept both the service-specific audience and the
-	// default Kubernetes API server audience, because their callers (e.g.,
-	// ACM alertmanager) may use default-audience SA tokens.
-	config.AudienceExemptPaths = append(auth.GetAudienceExemptPaths(swagger), metrics.MetricsPath)
-
-	// Create authn/authz middleware
-	authn, err := auth.GetAuthenticator(ctx, &config.CommonServerConfig)
-	if err != nil {
-		return fmt.Errorf("error setting up authenticator middleware: %w", err)
-	}
-
-	authz, err := auth.GetAuthorizer()
-	if err != nil {
-		return fmt.Errorf("error setting up authorizer middleware: %w", err)
-	}
-
-	baseRouter := http.NewServeMux()
-	metrics.RegisterMetricsHandler(baseRouter, authn, authz)
-	opt := generated.StdHTTPServerOptions{
-		BaseRouter: baseRouter,
-		Middlewares: []generated.MiddlewareFunc{ // Add middlewares here
-			middleware.OpenAPIValidation(swagger),
-			middleware.ResponseFilter(filterAdapter),
-			authz,
-			authn,
-			middleware.LogDuration(),
+		Teardown: func() {
+			if pool == nil {
+				return
+			}
+			// If there's a panic during server init, pool.Close() may deadlock; wait with a timeout.
+			closeComplete := make(chan struct{})
+			go func() {
+				pool.Close()
+				close(closeComplete)
+			}()
+			select {
+			case <-closeComplete:
+				slog.Info("Closed DB connection")
+			case <-time.After(5 * time.Second):
+				slog.Warn("DB connection close timed out")
+			}
 		},
-		ErrorHandlerFunc: middleware.GetOranReqErrFunc(),
-	}
-
-	// Register the handler
-	generated.HandlerWithOptions(alarmServerStrictHandler, opt)
-
-	// Server config
-	// Wrap base router with additional middlewares, including the outermost path-scoped
-	// Version response-header middleware.
-	handler := wrapAlarmHandler(baseRouter)
-
-	serverTLSConfig, err := ctlrutils.GetServerTLSConfig(ctx, config.TLS.CertFile, config.TLS.KeyFile)
+		Shutdown: func(srv *http.Server) error {
+			return gracefulShutdownWithTasks(srv, alarmServer)
+		},
+		Register: func(baseRouter *http.ServeMux, mws []middleware.Middleware) {
+			generated.HandlerWithOptions(strictHandler, generated.StdHTTPServerOptions{
+				BaseRouter:       baseRouter,
+				Middlewares:      commonserver.HandlerFuncs[generated.MiddlewareFunc](mws),
+				ErrorHandlerFunc: middleware.GetOranReqErrFunc(),
+			})
+		},
+	})
 	if err != nil {
-		return fmt.Errorf("failed to get server TLS config: %w", err)
+		return fmt.Errorf("alarms server: %w", err)
 	}
-
-	srv := &http.Server{
-		Handler:      handler,
-		Addr:         config.Listener.Address,
-		TLSConfig:    serverTLSConfig,
-		ReadTimeout:  readTimeout,
-		WriteTimeout: writeTimeout,
-		IdleTimeout:  idleTimeout,
-		ErrorLog: slog.NewLogLogger(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-			AddSource: true,
-		}), slog.LevelError),
-	}
-
-	// Channel to listen for errors coming from the listener.
-	serverErrors := make(chan error, 1)
-
-	// Configure webhook and init DB with CaaS alerts using AM right before the server starts listening
-	// Also start alert sync scheduler
-	if err := startAlertmanager(ctx, &alarmServer, clientset); err != nil {
-		return fmt.Errorf("failed to start alertmanager: %w", err)
-
-	}
-	// Init server
-	go func() {
-		slog.InfoContext(ctx, fmt.Sprintf("Listening on %s", srv.Addr))
-		// Cert/Key files aren't needed here since they've been added to the tls.Config above.
-		if err := srv.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErrors <- err
-		}
-	}()
-
-	// Blocking select
-	select {
-	case err := <-serverErrors:
-		return fmt.Errorf("error starting server: %w", err)
-	case <-ctx.Done():
-		slog.InfoContext(ctx, "Shutting down server")
-		if err := gracefulShutdownWithTasks(srv, &alarmServer); err != nil {
-			return fmt.Errorf("error shutting down server: %w", err)
-		}
-	}
-
 	return nil
 }
 

@@ -77,42 +77,12 @@ const CurrentVersion = "2.2.0"
 
 // GetAllVersions receives the API request to this endpoint, executes the request, and responds appropriately
 func (a *AlarmsServer) GetAllVersions(ctx context.Context, request api.GetAllVersionsRequestObject) (api.GetAllVersionsResponseObject, error) {
-	// We currently only support a single version. Go cannot take the address of a constant,
-	// so copy it into an addressable local before taking its pointer.
-	version := CurrentVersion
-	versions := []common.APIVersion{
-		{
-			Version: &version,
-		},
-	}
-
-	// uriPrefix is advertised with a trailing slash per the spec; store it in an addressable
-	// local before taking its pointer (baseURL itself has no trailing slash).
-	uriPrefix := baseURL + "/"
-	return api.GetAllVersions200JSONResponse(common.APIVersions{
-		ApiVersions: &versions,
-		UriPrefix:   &uriPrefix,
-	}), nil
+	return api.GetAllVersions200JSONResponse(commonapi.Versions(CurrentVersion, baseURL+"/")), nil
 }
 
 // GetMinorVersions receives the API request to this endpoint, executes the request, and responds appropriately
 func (a *AlarmsServer) GetMinorVersions(ctx context.Context, request api.GetMinorVersionsRequestObject) (api.GetMinorVersionsResponseObject, error) {
-	// We currently only support a single version. Go cannot take the address of a constant,
-	// so copy it into an addressable local before taking its pointer.
-	version := CurrentVersion
-	versions := []common.APIVersion{
-		{
-			Version: &version,
-		},
-	}
-
-	// uriPrefix is advertised with a trailing slash per the spec; store it in an addressable
-	// local before taking its pointer (baseURL itself has no trailing slash).
-	uriPrefix := baseURL + "/"
-	return api.GetMinorVersions200JSONResponse(common.APIVersions{
-		ApiVersions: &versions,
-		UriPrefix:   &uriPrefix,
-	}), nil
+	return api.GetMinorVersions200JSONResponse(commonapi.Versions(CurrentVersion, baseURL+"/")), nil
 }
 
 // GetSubscriptions handles an API request to fetch Alarm Subscriptions

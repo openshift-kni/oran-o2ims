@@ -47,32 +47,12 @@ var CurrentVersion = "1.0.0"
 
 // GetAllVersions receives the API request to this endpoint, executes the request, and responds appropriately.
 func (a *ArtifactsServer) GetAllVersions(ctx context.Context, request api.GetAllVersionsRequestObject) (api.GetAllVersionsResponseObject, error) {
-	// We currently only support a single version
-	versions := []common.APIVersion{
-		{
-			Version: &CurrentVersion,
-		},
-	}
-
-	return api.GetAllVersions200JSONResponse(common.APIVersions{
-		ApiVersions: &versions,
-		UriPrefix:   &baseURL,
-	}), nil
+	return api.GetAllVersions200JSONResponse(commonapi.Versions(CurrentVersion, baseURL)), nil
 }
 
 // GetMinorVersions receives the API request to this endpoint, executes the request, and responds appropriately.
 func (a *ArtifactsServer) GetMinorVersions(ctx context.Context, request api.GetMinorVersionsRequestObject) (api.GetMinorVersionsResponseObject, error) {
-	// We currently only support a single version
-	versions := []common.APIVersion{
-		{
-			Version: &CurrentVersion,
-		},
-	}
-
-	return api.GetMinorVersions200JSONResponse(common.APIVersions{
-		ApiVersions: &versions,
-		UriPrefix:   &baseURL,
-	}), nil
+	return api.GetMinorVersions200JSONResponse(commonapi.Versions(CurrentVersion, baseURL)), nil
 }
 
 // Get managed infrastructure templates

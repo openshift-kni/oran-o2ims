@@ -45,6 +45,8 @@ packages:
   internal/service/common/db: 1
   internal/service/common/notifier: 71
   internal/service/common/repo: 5
+  internal/service/common/server: 64
+  internal/service/common/servercmd: 42
   internal/service/common/utils: 12
   internal/service/provisioning/api: 66
   internal/service/resources/api: 87
